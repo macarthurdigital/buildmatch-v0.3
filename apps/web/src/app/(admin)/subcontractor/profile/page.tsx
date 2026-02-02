@@ -1,0 +1,473 @@
+"use client";
+import { Briefcase, Receipt, Save, Shield, User } from "lucide-react";
+import { useEffect, useState } from "react";
+import PortalLayout from "@/components/portal/PortalLayout";
+import PortfolioUploader from "@/components/profile/PortfolioUploader";
+import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { GSTRegistrationBadge } from "@/components/ui/gst-breakdown";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { useProfileRating } from "@/hooks/useProfileRating";
+import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+import {
+	AUSTRALIAN_STATES,
+	type SubcontractorProfile,
+	TRADE_TYPE_LABELS,
+	type TradeType,
+} from "@/lib/types";
+
+export default function SubcontractorProfilePage() {
+	const { profile, refreshProfile } = useAuth();
+	const profileRating = useProfileRating(profile?.id);
+	const [loading, setLoading] = useState(true);
+	const [saving, setSaving] = useState(false);
+	const [subProfile, setSubProfile] = useState<SubcontractorProfile | null>(
+		null,
+	);
+
+	const [fullName, setFullName] = useState("");
+	const [phone, setPhone] = useState("");
+	const [companyName, setCompanyName] = useState("");
+	const [abn, setAbn] = useState("");
+	const [bio, setBio] = useState("");
+	const [trades, setTrades] = useState<TradeType[]>([]);
+	const [serviceAreas, setServiceAreas] = useState<string[]>([]);
+	const [yearsExperience, setYearsExperience] = useState("");
+	const [hourlyRate, setHourlyRate] = useState("");
+	const [licenseNumber, setLicenseNumber] = useState("");
+	const [businessAddress, setBusinessAddress] = useState("");
+	const [website, setWebsite] = useState("");
+	const [insuranceProvider, setInsuranceProvider] = useState("");
+	const [insuranceExpiry, setInsuranceExpiry] = useState("");
+	const [isGstRegistered, setIsGstRegistered] = useState(false);
+	const [portfolioImages, setPortfolioImages] = useState<string[]>([]);
+
+	useEffect(() => {
+		if (profile) {
+			setFullName(profile.full_name);
+			setPhone(profile.phone || "");
+			setCompanyName(profile.company_name || "");
+			setAbn(profile.abn || "");
+			fetchSubcontractorProfile();
+		}
+	}, [profile]);
+
+	const fetchSubcontractorProfile = async () => {
+		if (!profile) return;
+		try {
+			const { data } = await supabase
+				.from("subcontractor_profiles")
+				.select("*")
+				.eq("profile_id", profile.id)
+				.maybeSingle();
+
+			if (data) {
+				setSubProfile(data as SubcontractorProfile);
+				setBio(data.bio || "");
+				setTrades(data.trades as TradeType[]);
+				setServiceAreas(data.service_areas || []);
+				setYearsExperience(data.years_experience?.toString() || "");
+				setHourlyRate(data.hourly_rate?.toString() || "");
+				setLicenseNumber(data.license_number || "");
+				setBusinessAddress(data.business_address || "");
+				setWebsite(data.website || "");
+				setInsuranceProvider(data.insurance_provider || "");
+				setInsuranceExpiry(data.insurance_expiry || "");
+				setIsGstRegistered((data as any).is_gst_registered || false);
+				setPortfolioImages(data.portfolio_images || []);
+			}
+		} catch (error) {
+			logger.error("Error fetching profile:", error);
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	const handleTradeToggle = (trade: TradeType) => {
+		setTrades((prev) =>
+			prev.includes(trade) ? prev.filter((t) => t !== trade) : [...prev, trade],
+		);
+	};
+
+	const handleAreaToggle = (area: string) => {
+		setServiceAreas((prev) =>
+			prev.includes(area) ? prev.filter((a) => a !== area) : [...prev, area],
+		);
+	};
+
+	const handleSave = async () => {
+		if (!profile) return;
+		setSaving(true);
+
+		try {
+			// Update main profile
+			const { error: profileError } = await supabase
+				.from("profiles")
+				.update({
+					full_name: fullName,
+					phone: phone || null,
+					company_name: companyName || null,
+					abn: abn || null,
+				})
+				.eq("id", profile.id);
+
+			if (profileError) throw profileError;
+
+			// Update subcontractor profile
+			const subData = {
+				profile_id: profile.id,
+				bio: bio || null,
+				trades,
+				service_areas: serviceAreas,
+				years_experience: yearsExperience
+					? Number.parseInt(yearsExperience)
+					: null,
+				hourly_rate: hourlyRate ? Number.parseFloat(hourlyRate) : null,
+				license_number: licenseNumber || null,
+				business_address: businessAddress || null,
+				website: website || null,
+				insurance_provider: insuranceProvider || null,
+				insurance_expiry: insuranceExpiry || null,
+				is_gst_registered: isGstRegistered,
+				portfolio_images: portfolioImages,
+			};
+
+			if (subProfile) {
+				const { error } = await supabase
+					.from("subcontractor_profiles")
+					.update(subData)
+					.eq("id", subProfile.id);
+				if (error) throw error;
+			} else {
+				const { error } = await supabase
+					.from("subcontractor_profiles")
+					.insert(subData);
+				if (error) throw error;
+			}
+
+			await refreshProfile();
+			toast({ title: "Success", description: "Your profile has been updated" });
+		} catch (error: any) {
+			toast({
+				title: "Error",
+				description: error.message,
+				variant: "destructive",
+			});
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	if (loading) {
+		return (
+			<PortalLayout type="subcontractor">
+				<div className="space-y-6">
+					<div className="h-8 w-48 animate-pulse rounded bg-muted" />
+					<Card>
+						<CardContent className="pt-6">
+							<div className="h-96 animate-pulse rounded-lg bg-muted" />
+						</CardContent>
+					</Card>
+				</div>
+			</PortalLayout>
+		);
+	}
+
+	return (
+		<PortalLayout type="subcontractor">
+			<div className="space-y-6">
+				<div className="flex items-center justify-between">
+					<div className="flex items-center gap-4">
+						<div>
+							<h1 className="font-bold text-2xl text-foreground">My Profile</h1>
+							<p className="text-muted-foreground">
+								Manage your professional profile
+							</p>
+						</div>
+						{!profileRating.loading && profile && (
+							<ProfileRatingBadge
+								avgRating={profileRating.avgRating}
+								totalReviews={profileRating.totalReviews}
+								size="md"
+								profileId={profile.id}
+								profileName={profile.full_name}
+							/>
+						)}
+					</div>
+					<Button onClick={handleSave} disabled={saving} className="gap-2">
+						<Save className="h-4 w-4" />
+						{saving ? "Saving..." : "Save Changes"}
+					</Button>
+				</div>
+
+				<div className="grid gap-6 lg:grid-cols-2">
+					<Card>
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<User className="h-5 w-5" /> Personal Information
+							</CardTitle>
+						</CardHeader>
+						<CardContent className="space-y-4">
+							<div className="space-y-2">
+								<Label htmlFor="fullName">Full Name</Label>
+								<Input
+									id="fullName"
+									value={fullName}
+									onChange={(e) => setFullName(e.target.value)}
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="email">Email</Label>
+								<Input
+									id="email"
+									value={profile?.email || ""}
+									disabled
+									className="bg-muted"
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="phone">Phone</Label>
+								<Input
+									id="phone"
+									value={phone}
+									onChange={(e) => setPhone(e.target.value)}
+									placeholder="0400 000 000"
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="company">Company Name</Label>
+								<Input
+									id="company"
+									value={companyName}
+									onChange={(e) => setCompanyName(e.target.value)}
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="abn">ABN *</Label>
+								<Input
+									id="abn"
+									value={abn}
+									onChange={(e) => setAbn(e.target.value)}
+									placeholder="XX XXX XXX XXX"
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="businessAddress">
+									Registered Business Address *
+								</Label>
+								<Input
+									id="businessAddress"
+									value={businessAddress}
+									onChange={(e) => setBusinessAddress(e.target.value)}
+									placeholder="123 Main St, Sydney NSW 2000"
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="website">Website (optional)</Label>
+								<Input
+									id="website"
+									value={website}
+									onChange={(e) => setWebsite(e.target.value)}
+									placeholder="https://www.yourcompany.com.au"
+								/>
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<Receipt className="h-5 w-5" /> GST Registration
+							</CardTitle>
+							<CardDescription>
+								Your GST registration status affects how quotes are displayed
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="space-y-4">
+							<div className="flex items-center justify-between">
+								<div className="space-y-1">
+									<Label htmlFor="gst-registered">Registered for GST</Label>
+									<p className="text-muted-foreground text-sm">
+										If registered, 10% GST will be shown on all your quotes
+									</p>
+								</div>
+								<Switch
+									id="gst-registered"
+									checked={isGstRegistered}
+									onCheckedChange={setIsGstRegistered}
+								/>
+							</div>
+							<div className="pt-2">
+								<GSTRegistrationBadge isRegistered={isGstRegistered} />
+							</div>
+							{isGstRegistered && (
+								<p className="rounded-lg bg-primary/10 p-3 text-muted-foreground text-sm">
+									Your quotes will display GST breakdowns. Builders will see the
+									ex-GST amount, GST component, and total inc-GST.
+								</p>
+							)}
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<Briefcase className="h-5 w-5" /> Professional Details
+							</CardTitle>
+						</CardHeader>
+						<CardContent className="space-y-4">
+							<div className="space-y-2">
+								<Label htmlFor="bio">Bio</Label>
+								<Textarea
+									id="bio"
+									value={bio}
+									onChange={(e) => setBio(e.target.value)}
+									placeholder="Tell builders about yourself and your experience..."
+									rows={4}
+								/>
+							</div>
+							<div className="grid grid-cols-2 gap-4">
+								<div className="space-y-2">
+									<Label htmlFor="experience">Years of Experience</Label>
+									<Input
+										id="experience"
+										type="number"
+										value={yearsExperience}
+										onChange={(e) => setYearsExperience(e.target.value)}
+										min="0"
+									/>
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="rate">Hourly Rate ($)</Label>
+									<Input
+										id="rate"
+										type="number"
+										value={hourlyRate}
+										onChange={(e) => setHourlyRate(e.target.value)}
+										min="0"
+									/>
+								</div>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="license">License Number</Label>
+								<Input
+									id="license"
+									value={licenseNumber}
+									onChange={(e) => setLicenseNumber(e.target.value)}
+								/>
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<Briefcase className="h-5 w-5" /> Trades
+							</CardTitle>
+							<CardDescription>
+								Select all trades you can perform
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<div className="grid grid-cols-2 gap-2">
+								{Object.entries(TRADE_TYPE_LABELS).map(([value, label]) => (
+									<div key={value} className="flex items-center space-x-2">
+										<Checkbox
+											id={value}
+											checked={trades.includes(value as TradeType)}
+											onCheckedChange={() =>
+												handleTradeToggle(value as TradeType)
+											}
+										/>
+										<Label htmlFor={value} className="cursor-pointer text-sm">
+											{label}
+										</Label>
+									</div>
+								))}
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardHeader>
+							<CardTitle>Service Areas</CardTitle>
+							<CardDescription>
+								Select states where you can work
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<div className="grid grid-cols-4 gap-2">
+								{AUSTRALIAN_STATES.map((state) => (
+									<div key={state} className="flex items-center space-x-2">
+										<Checkbox
+											id={state}
+											checked={serviceAreas.includes(state)}
+											onCheckedChange={() => handleAreaToggle(state)}
+										/>
+										<Label htmlFor={state} className="cursor-pointer text-sm">
+											{state}
+										</Label>
+									</div>
+								))}
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card className="lg:col-span-2">
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<Shield className="h-5 w-5" /> Insurance Details
+							</CardTitle>
+						</CardHeader>
+						<CardContent>
+							<div className="grid gap-4 sm:grid-cols-2">
+								<div className="space-y-2">
+									<Label htmlFor="insurer">Insurance Provider</Label>
+									<Input
+										id="insurer"
+										value={insuranceProvider}
+										onChange={(e) => setInsuranceProvider(e.target.value)}
+										placeholder="e.g. AAMI, QBE, CGU"
+									/>
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="insuranceExpiry">Insurance Expiry Date</Label>
+									<Input
+										id="insuranceExpiry"
+										type="date"
+										value={insuranceExpiry}
+										onChange={(e) => setInsuranceExpiry(e.target.value)}
+									/>
+								</div>
+							</div>
+						</CardContent>
+					</Card>
+
+					{/* Portfolio / Highlighted Work */}
+					{profile && (
+						<PortfolioUploader
+							profileId={profile.id}
+							images={portfolioImages}
+							onImagesChange={setPortfolioImages}
+							maxImages={9}
+						/>
+					)}
+				</div>
+			</div>
+		</PortalLayout>
+	);
+}

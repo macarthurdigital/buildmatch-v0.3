@@ -1,391 +1,487 @@
-import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { CheckCircle, Clock, DollarSign, AlertCircle, Hammer, XCircle, Timer, Info, Camera, X } from 'lucide-react';
-import { format, formatDistanceToNow, addHours, isPast, differenceInHours } from 'date-fns';
-import { getSignedUrls } from '@/hooks/useSignedUrl';
+import {
+	addHours,
+	differenceInHours,
+	format,
+	formatDistanceToNow,
+	isPast,
+} from "date-fns";
+import {
+	AlertCircle,
+	Camera,
+	CheckCircle,
+	Clock,
+	DollarSign,
+	Hammer,
+	Info,
+	Timer,
+	X,
+	XCircle,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+	Dialog,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { getSignedUrls } from "@/hooks/useSignedUrl";
 
 export interface JobMilestone {
-  id: string;
-  job_id: string;
-  title: string;
-  description: string | null;
-  amount: number;
-  order_index: number;
-  status: 'pending' | 'work_complete' | 'approved' | 'disputed' | 'paid';
-  requested_at: string | null;
-  approved_at: string | null;
-  paid_at: string | null;
-  created_at: string;
-  progress_photos?: string[];
+	id: string;
+	job_id: string;
+	title: string;
+	description: string | null;
+	amount: number;
+	order_index: number;
+	status: "pending" | "work_complete" | "approved" | "disputed" | "paid";
+	requested_at: string | null;
+	approved_at: string | null;
+	paid_at: string | null;
+	created_at: string;
+	progress_photos?: string[];
 }
 
 interface MilestoneListProps {
-  milestones: JobMilestone[];
-  userType: 'builder' | 'subcontractor';
-  onMarkComplete?: (milestone: JobMilestone) => void;
-  onApprove?: (milestone: JobMilestone) => void;
-  onDispute?: (milestone: JobMilestone) => void;
-  onPay?: (milestone: JobMilestone) => void;
-  loading?: boolean;
+	milestones: JobMilestone[];
+	userType: "builder" | "subcontractor";
+	onMarkComplete?: (milestone: JobMilestone) => void;
+	onApprove?: (milestone: JobMilestone) => void;
+	onDispute?: (milestone: JobMilestone) => void;
+	onPay?: (milestone: JobMilestone) => void;
+	loading?: boolean;
 }
 
 const statusConfig = {
-  pending: { 
-    label: 'Awaiting Work', 
-    icon: Clock, 
-    variant: 'secondary' as const,
-    color: 'text-muted-foreground'
-  },
-  work_complete: { 
-    label: 'Work Complete', 
-    icon: Hammer, 
-    variant: 'default' as const,
-    color: 'text-orange-600'
-  },
-  approved: { 
-    label: 'Approved', 
-    icon: CheckCircle, 
-    variant: 'default' as const,
-    color: 'text-blue-600'
-  },
-  disputed: { 
-    label: 'Disputed', 
-    icon: XCircle, 
-    variant: 'destructive' as const,
-    color: 'text-red-600'
-  },
-  paid: { 
-    label: 'Paid', 
-    icon: DollarSign, 
-    variant: 'outline' as const,
-    color: 'text-green-600'
-  }
+	pending: {
+		label: "Awaiting Work",
+		icon: Clock,
+		variant: "secondary" as const,
+		color: "text-muted-foreground",
+	},
+	work_complete: {
+		label: "Work Complete",
+		icon: Hammer,
+		variant: "default" as const,
+		color: "text-orange-600",
+	},
+	approved: {
+		label: "Approved",
+		icon: CheckCircle,
+		variant: "default" as const,
+		color: "text-blue-600",
+	},
+	disputed: {
+		label: "Disputed",
+		icon: XCircle,
+		variant: "destructive" as const,
+		color: "text-red-600",
+	},
+	paid: {
+		label: "Paid",
+		icon: DollarSign,
+		variant: "outline" as const,
+		color: "text-green-600",
+	},
 };
 
 export default function MilestoneList({
-  milestones,
-  userType,
-  onMarkComplete,
-  onApprove,
-  onDispute,
-  onPay,
-  loading = false
+	milestones,
+	userType,
+	onMarkComplete,
+	onApprove,
+	onDispute,
+	onPay,
+	loading = false,
 }: MilestoneListProps) {
-  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
-  const [signedPhotos, setSignedPhotos] = useState<Record<string, string[]>>({});
-  
-  const totalAmount = milestones.reduce((sum, m) => sum + m.amount, 0);
-  const paidAmount = milestones
-    .filter(m => m.status === 'paid')
-    .reduce((sum, m) => sum + m.amount, 0);
-  const pendingApprovalAmount = milestones
-    .filter(m => m.status === 'work_complete' || m.status === 'approved')
-    .reduce((sum, m) => sum + m.amount, 0);
+	const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+	const [signedPhotos, setSignedPhotos] = useState<Record<string, string[]>>(
+		{},
+	);
 
-  // Load signed URLs for progress photos
-  const loadSignedPhotos = async (milestoneId: string, photos: string[]) => {
-    if (signedPhotos[milestoneId]) return; // Already loaded
-    try {
-      const signed = await getSignedUrls(photos);
-      setSignedPhotos(prev => ({ ...prev, [milestoneId]: signed }));
-    } catch (error) {
-      console.error('Error loading signed photo URLs:', error);
-    }
-  };
+	const totalAmount = milestones.reduce((sum, m) => sum + m.amount, 0);
+	const paidAmount = milestones
+		.filter((m) => m.status === "paid")
+		.reduce((sum, m) => sum + m.amount, 0);
+	const pendingApprovalAmount = milestones
+		.filter((m) => m.status === "work_complete" || m.status === "approved")
+		.reduce((sum, m) => sum + m.amount, 0);
 
-  // Load photos for milestones that have them (avoid setState during render)
-  useEffect(() => {
-    const targets = milestones.filter(
-      (m) => (m.progress_photos?.length ?? 0) > 0 && !signedPhotos[m.id]
-    );
-    if (targets.length === 0) return;
+	// Load signed URLs for progress photos
+	const loadSignedPhotos = async (milestoneId: string, photos: string[]) => {
+		if (signedPhotos[milestoneId]) return; // Already loaded
+		try {
+			const signed = await getSignedUrls(photos);
+			setSignedPhotos((prev) => ({ ...prev, [milestoneId]: signed }));
+		} catch (error) {
+			console.error("Error loading signed photo URLs:", error);
+		}
+	};
 
-    // Fire-and-forget; each call guards against duplicates.
-    targets.forEach((m) => {
-      loadSignedPhotos(m.id, m.progress_photos || []);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [milestones, signedPhotos]);
+	// Load photos for milestones that have them (avoid setState during render)
+	useEffect(() => {
+		const targets = milestones.filter(
+			(m) => (m.progress_photos?.length ?? 0) > 0 && !signedPhotos[m.id],
+		);
+		if (targets.length === 0) return;
 
-  const getTimeRemaining = (requestedAt: string) => {
-    const deadline = addHours(new Date(requestedAt), 72);
-    if (isPast(deadline)) return null;
-    return formatDistanceToNow(deadline, { addSuffix: false });
-  };
+		// Fire-and-forget; each call guards against duplicates.
+		targets.forEach((m) => {
+			loadSignedPhotos(m.id, m.progress_photos || []);
+		});
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [milestones, signedPhotos]);
 
-  const getHoursRemaining = (requestedAt: string) => {
-    const deadline = addHours(new Date(requestedAt), 72);
-    return Math.max(0, differenceInHours(deadline, new Date()));
-  };
+	const getTimeRemaining = (requestedAt: string) => {
+		const deadline = addHours(new Date(requestedAt), 72);
+		if (isPast(deadline)) return null;
+		return formatDistanceToNow(deadline, { addSuffix: false });
+	};
 
-  const hasUrgentMilestones = milestones.some(m => {
-    if (m.status !== 'work_complete' || !m.requested_at) return false;
-    const hoursLeft = getHoursRemaining(m.requested_at);
-    return hoursLeft <= 24;
-  });
+	const getHoursRemaining = (requestedAt: string) => {
+		const deadline = addHours(new Date(requestedAt), 72);
+		return Math.max(0, differenceInHours(deadline, new Date()));
+	};
 
-  return (
-    <div className="space-y-4">
-      {/* 72-hour rule explanation */}
-      <Alert className="bg-muted/50">
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-sm">
-          <strong>72-Hour Payment Protection:</strong> Builders have 72 hours to review and approve/dispute completed work. 
-          If no action is taken, payment is automatically released to the subcontractor.
-        </AlertDescription>
-      </Alert>
+	const hasUrgentMilestones = milestones.some((m) => {
+		if (m.status !== "work_complete" || !m.requested_at) return false;
+		const hoursLeft = getHoursRemaining(m.requested_at);
+		return hoursLeft <= 24;
+	});
 
-      {/* Urgent warning for builder */}
-      {userType === 'builder' && hasUrgentMilestones && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            <strong>Action Required:</strong> You have milestones requiring review within 24 hours or payment will be auto-released.
-          </AlertDescription>
-        </Alert>
-      )}
+	return (
+		<div className="space-y-4">
+			{/* 72-hour rule explanation */}
+			<Alert className="bg-muted/50">
+				<Info className="h-4 w-4" />
+				<AlertDescription className="text-sm">
+					<strong>72-Hour Payment Protection:</strong> Builders have 72 hours to
+					review and approve/dispute completed work. If no action is taken,
+					payment is automatically released to the subcontractor.
+				</AlertDescription>
+			</Alert>
 
-      <div className="grid grid-cols-3 gap-3 text-center">
-        <div className="p-3 bg-secondary/50 rounded-lg">
-          <p className="text-xs text-muted-foreground">Total</p>
-          <p className="text-lg font-bold">${totalAmount.toLocaleString()}</p>
-        </div>
-        <div className="p-3 bg-green-500/10 rounded-lg">
-          <p className="text-xs text-muted-foreground">Paid</p>
-          <p className="text-lg font-bold text-green-600">${paidAmount.toLocaleString()}</p>
-        </div>
-        <div className="p-3 bg-primary/10 rounded-lg">
-          <p className="text-xs text-muted-foreground">Remaining</p>
-          <p className="text-lg font-bold text-primary">${(totalAmount - paidAmount).toLocaleString()}</p>
-        </div>
-      </div>
+			{/* Urgent warning for builder */}
+			{userType === "builder" && hasUrgentMilestones && (
+				<Alert variant="destructive">
+					<AlertCircle className="h-4 w-4" />
+					<AlertDescription>
+						<strong>Action Required:</strong> You have milestones requiring
+						review within 24 hours or payment will be auto-released.
+					</AlertDescription>
+				</Alert>
+			)}
 
-      <div className="space-y-3">
-        {milestones
-          .sort((a, b) => a.order_index - b.order_index)
-          .map((milestone, index) => {
-            const config = statusConfig[milestone.status];
-            const StatusIcon = config.icon;
-            
-            // Subcontractor can mark work complete on pending milestones (must complete in order)
-            const canMarkComplete = 
-              userType === 'subcontractor' && 
-              milestone.status === 'pending' && 
-              milestones.filter(m => m.order_index < milestone.order_index).every(m => m.status === 'paid');
-            
-            // Builder can approve/dispute work_complete milestones
-            const canReview = userType === 'builder' && milestone.status === 'work_complete';
-            
-            // Builder can pay approved milestones
-            const canPay = userType === 'builder' && milestone.status === 'approved';
+			<div className="grid grid-cols-3 gap-3 text-center">
+				<div className="rounded-lg bg-secondary/50 p-3">
+					<p className="text-muted-foreground text-xs">Total</p>
+					<p className="font-bold text-lg">${totalAmount.toLocaleString()}</p>
+				</div>
+				<div className="rounded-lg bg-green-500/10 p-3">
+					<p className="text-muted-foreground text-xs">Paid</p>
+					<p className="font-bold text-green-600 text-lg">
+						${paidAmount.toLocaleString()}
+					</p>
+				</div>
+				<div className="rounded-lg bg-primary/10 p-3">
+					<p className="text-muted-foreground text-xs">Remaining</p>
+					<p className="font-bold text-lg text-primary">
+						${(totalAmount - paidAmount).toLocaleString()}
+					</p>
+				</div>
+			</div>
 
-            // Calculate 72-hour deadline for builder review
-            const timeRemaining = milestone.status === 'work_complete' && milestone.requested_at
-              ? getTimeRemaining(milestone.requested_at)
-              : null;
-            const hoursLeft = milestone.status === 'work_complete' && milestone.requested_at
-              ? getHoursRemaining(milestone.requested_at)
-              : null;
-            const isUrgent = hoursLeft !== null && hoursLeft <= 24;
+			<div className="space-y-3">
+				{milestones
+					.sort((a, b) => a.order_index - b.order_index)
+					.map((milestone, index) => {
+						const config = statusConfig[milestone.status];
+						const StatusIcon = config.icon;
 
-            return (
-              <Card key={milestone.id} className={`${milestone.status === 'paid' ? 'opacity-70' : ''} ${isUrgent ? 'border-orange-500 bg-orange-500/5' : ''}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-3">
-                      <div className={`h-8 w-8 rounded-full flex items-center justify-center ${
-                        milestone.status === 'paid' ? 'bg-green-500/20' : 
-                        milestone.status === 'work_complete' ? 'bg-orange-500/20' :
-                        milestone.status === 'approved' ? 'bg-blue-500/20' :
-                        milestone.status === 'disputed' ? 'bg-red-500/20' :
-                        'bg-secondary'
-                      }`}>
-                        <span className={`text-sm font-medium ${config.color}`}>{index + 1}</span>
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-medium">{milestone.title}</p>
-                          <Badge variant={config.variant} className="text-xs">
-                            <StatusIcon className="h-3 w-3 mr-1" />
-                            {config.label}
-                          </Badge>
-                        </div>
-                        {milestone.description && (
-                          <p className="text-sm text-muted-foreground mt-1">{milestone.description}</p>
-                        )}
-                        
-                        {/* Status-specific messages */}
-                        {milestone.status === 'work_complete' && milestone.requested_at && (
-                          <div className="mt-2 space-y-1">
-                            <p className="text-xs text-orange-600">
-                              Marked complete {formatDistanceToNow(new Date(milestone.requested_at), { addSuffix: true })}
-                            </p>
-                            {timeRemaining && (
-                              <p className={`text-xs flex items-center gap-1 ${isUrgent ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}>
-                                <Timer className="h-3 w-3" />
-                                {isUrgent ? `⚠️ Only ${timeRemaining} left!` : `${timeRemaining} left to review`}
-                                {userType === 'subcontractor' && ' (auto-pays if no response)'}
-                              </p>
-                            )}
-                            {!timeRemaining && (
-                              <p className="text-xs text-green-600 font-medium">
-                                ✓ 72-hour window passed - payment processing
-                              </p>
-                            )}
-                          </div>
-                        )}
-                        {milestone.status === 'approved' && milestone.approved_at && (
-                          <p className="text-xs text-blue-600 mt-1">
-                            Approved {formatDistanceToNow(new Date(milestone.approved_at), { addSuffix: true })}
-                          </p>
-                        )}
-                        {milestone.status === 'disputed' && (
-                          <p className="text-xs text-red-600 mt-1">
-                            Builder has raised a dispute - please contact to resolve
-                          </p>
-                        )}
-                        {milestone.paid_at && (
-                          <p className="text-xs text-green-600 mt-1">
-                            Paid on {format(new Date(milestone.paid_at), 'dd MMM yyyy')}
-                          </p>
-                        )}
-                        
-                        {/* Progress Photos */}
-                        {milestone.progress_photos && milestone.progress_photos.length > 0 && (
-                          <div className="mt-3">
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
-                              <Camera className="h-3 w-3" />
-                              <span>Progress Photos ({milestone.progress_photos.length})</span>
-                            </div>
-                            <div className="flex gap-2 flex-wrap">
-                              {(signedPhotos[milestone.id] || milestone.progress_photos).slice(0, 4).map((photo, idx) => (
-                                <button
-                                  key={idx}
-                                  type="button"
-                                  onClick={() => setSelectedPhoto(signedPhotos[milestone.id]?.[idx] || photo)}
-                                  className="relative w-16 h-16 rounded-lg overflow-hidden border hover:ring-2 hover:ring-primary transition-all"
-                                >
-                                  <img
-                                    src={signedPhotos[milestone.id]?.[idx] || photo}
-                                    alt={`Progress photo ${idx + 1}`}
-                                    className="w-full h-full object-cover"
-                                  />
-                                  {idx === 3 && milestone.progress_photos.length > 4 && (
-                                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                      <span className="text-white text-sm font-medium">
-                                        +{milestone.progress_photos.length - 4}
-                                      </span>
-                                    </div>
-                                  )}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className={`text-lg font-bold ${config.color}`}>
-                        ${milestone.amount.toLocaleString()}
-                      </p>
-                      
-                      {/* Subcontractor: Mark work complete */}
-                      {canMarkComplete && onMarkComplete && (
-                        <Button 
-                          size="sm" 
-                          className="mt-2" 
-                          onClick={() => onMarkComplete(milestone)}
-                          disabled={loading}
-                        >
-                          <Hammer className="h-3 w-3 mr-1" />
-                          Mark Complete
-                        </Button>
-                      )}
-                      
-                      {/* Builder: Approve or Dispute */}
-                      {canReview && (
-                        <div className="flex flex-col gap-2 mt-2">
-                          {onApprove && (
-                            <Button 
-                              size="sm"
-                              onClick={() => onApprove(milestone)}
-                              disabled={loading}
-                            >
-                              <CheckCircle className="h-3 w-3 mr-1" />
-                              Approve
-                            </Button>
-                          )}
-                          {onDispute && (
-                            <Button 
-                              size="sm"
-                              variant="outline"
-                              onClick={() => onDispute(milestone)}
-                              disabled={loading}
-                            >
-                              <XCircle className="h-3 w-3 mr-1" />
-                              Dispute
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                      
-                      {/* Builder: Pay approved milestone */}
-                      {canPay && onPay && (
-                        <Button 
-                          size="sm" 
-                          className="mt-2" 
-                          onClick={() => onPay(milestone)}
-                          disabled={loading}
-                        >
-                          <DollarSign className="h-3 w-3 mr-1" />
-                          Pay Now
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-      </div>
+						// Subcontractor can mark work complete on pending milestones (must complete in order)
+						const canMarkComplete =
+							userType === "subcontractor" &&
+							milestone.status === "pending" &&
+							milestones
+								.filter((m) => m.order_index < milestone.order_index)
+								.every((m) => m.status === "paid");
 
-      {pendingApprovalAmount > 0 && userType === 'builder' && (
-        <div className="flex items-center gap-2 p-3 bg-orange-500/10 rounded-lg text-sm">
-          <AlertCircle className="h-4 w-4 text-orange-600" />
-          <span>${pendingApprovalAmount.toLocaleString()} awaiting your review/payment</span>
-        </div>
-      )}
-      
-      {pendingApprovalAmount > 0 && userType === 'subcontractor' && (
-        <div className="flex items-center gap-2 p-3 bg-blue-500/10 rounded-lg text-sm">
-          <AlertCircle className="h-4 w-4 text-blue-600" />
-          <span>${pendingApprovalAmount.toLocaleString()} awaiting builder approval/payment</span>
-        </div>
-      )}
+						// Builder can approve/dispute work_complete milestones
+						const canReview =
+							userType === "builder" && milestone.status === "work_complete";
 
-      {/* Photo Viewing Dialog */}
-      <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
-        <DialogContent className="max-w-3xl p-0">
-          <DialogHeader className="p-4 pb-0">
-            <DialogTitle className="flex items-center justify-between">
-              Progress Photo
-            </DialogTitle>
-          </DialogHeader>
-          {selectedPhoto && (
-            <div className="p-4 pt-2">
-              <img
-                src={selectedPhoto}
-                alt="Progress photo"
-                className="w-full max-h-[70vh] object-contain rounded-lg"
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
+						// Builder can pay approved milestones
+						const canPay =
+							userType === "builder" && milestone.status === "approved";
+
+						// Calculate 72-hour deadline for builder review
+						const timeRemaining =
+							milestone.status === "work_complete" && milestone.requested_at
+								? getTimeRemaining(milestone.requested_at)
+								: null;
+						const hoursLeft =
+							milestone.status === "work_complete" && milestone.requested_at
+								? getHoursRemaining(milestone.requested_at)
+								: null;
+						const isUrgent = hoursLeft !== null && hoursLeft <= 24;
+
+						return (
+							<Card
+								key={milestone.id}
+								className={`${milestone.status === "paid" ? "opacity-70" : ""} ${isUrgent ? "border-orange-500 bg-orange-500/5" : ""}`}
+							>
+								<CardContent className="p-4">
+									<div className="flex items-start justify-between gap-4">
+										<div className="flex items-start gap-3">
+											<div
+												className={`flex h-8 w-8 items-center justify-center rounded-full ${
+													milestone.status === "paid"
+														? "bg-green-500/20"
+														: milestone.status === "work_complete"
+															? "bg-orange-500/20"
+															: milestone.status === "approved"
+																? "bg-blue-500/20"
+																: milestone.status === "disputed"
+																	? "bg-red-500/20"
+																	: "bg-secondary"
+												}`}
+											>
+												<span className={`font-medium text-sm ${config.color}`}>
+													{index + 1}
+												</span>
+											</div>
+											<div className="flex-1">
+												<div className="flex flex-wrap items-center gap-2">
+													<p className="font-medium">{milestone.title}</p>
+													<Badge variant={config.variant} className="text-xs">
+														<StatusIcon className="mr-1 h-3 w-3" />
+														{config.label}
+													</Badge>
+												</div>
+												{milestone.description && (
+													<p className="mt-1 text-muted-foreground text-sm">
+														{milestone.description}
+													</p>
+												)}
+
+												{/* Status-specific messages */}
+												{milestone.status === "work_complete" &&
+													milestone.requested_at && (
+														<div className="mt-2 space-y-1">
+															<p className="text-orange-600 text-xs">
+																Marked complete{" "}
+																{formatDistanceToNow(
+																	new Date(milestone.requested_at),
+																	{ addSuffix: true },
+																)}
+															</p>
+															{timeRemaining && (
+																<p
+																	className={`flex items-center gap-1 text-xs ${isUrgent ? "font-medium text-red-600" : "text-muted-foreground"}`}
+																>
+																	<Timer className="h-3 w-3" />
+																	{isUrgent
+																		? `⚠️ Only ${timeRemaining} left!`
+																		: `${timeRemaining} left to review`}
+																	{userType === "subcontractor" &&
+																		" (auto-pays if no response)"}
+																</p>
+															)}
+															{!timeRemaining && (
+																<p className="font-medium text-green-600 text-xs">
+																	✓ 72-hour window passed - payment processing
+																</p>
+															)}
+														</div>
+													)}
+												{milestone.status === "approved" &&
+													milestone.approved_at && (
+														<p className="mt-1 text-blue-600 text-xs">
+															Approved{" "}
+															{formatDistanceToNow(
+																new Date(milestone.approved_at),
+																{ addSuffix: true },
+															)}
+														</p>
+													)}
+												{milestone.status === "disputed" && (
+													<p className="mt-1 text-red-600 text-xs">
+														Builder has raised a dispute - please contact to
+														resolve
+													</p>
+												)}
+												{milestone.paid_at && (
+													<p className="mt-1 text-green-600 text-xs">
+														Paid on{" "}
+														{format(new Date(milestone.paid_at), "dd MMM yyyy")}
+													</p>
+												)}
+
+												{/* Progress Photos */}
+												{milestone.progress_photos &&
+													milestone.progress_photos.length > 0 && (
+														<div className="mt-3">
+															<div className="mb-2 flex items-center gap-1 text-muted-foreground text-xs">
+																<Camera className="h-3 w-3" />
+																<span>
+																	Progress Photos (
+																	{milestone.progress_photos.length})
+																</span>
+															</div>
+															<div className="flex flex-wrap gap-2">
+																{(
+																	signedPhotos[milestone.id] ||
+																	milestone.progress_photos
+																)
+																	.slice(0, 4)
+																	.map((photo, idx) => (
+																		<button
+																			key={idx}
+																			type="button"
+																			onClick={() =>
+																				setSelectedPhoto(
+																					signedPhotos[milestone.id]?.[idx] ||
+																						photo,
+																				)
+																			}
+																			className="relative h-16 w-16 overflow-hidden rounded-lg border transition-all hover:ring-2 hover:ring-primary"
+																		>
+																			<img
+																				src={
+																					signedPhotos[milestone.id]?.[idx] ||
+																					photo
+																				}
+																				alt={`Progress photo ${idx + 1}`}
+																				className="h-full w-full object-cover"
+																			/>
+																			{idx === 3 &&
+																				milestone.progress_photos.length >
+																					4 && (
+																					<div className="absolute inset-0 flex items-center justify-center bg-black/60">
+																						<span className="font-medium text-sm text-white">
+																							+
+																							{milestone.progress_photos
+																								.length - 4}
+																						</span>
+																					</div>
+																				)}
+																		</button>
+																	))}
+															</div>
+														</div>
+													)}
+											</div>
+										</div>
+										<div className="shrink-0 text-right">
+											<p className={`font-bold text-lg ${config.color}`}>
+												${milestone.amount.toLocaleString()}
+											</p>
+
+											{/* Subcontractor: Mark work complete */}
+											{canMarkComplete && onMarkComplete && (
+												<Button
+													size="sm"
+													className="mt-2"
+													onClick={() => onMarkComplete(milestone)}
+													disabled={loading}
+												>
+													<Hammer className="mr-1 h-3 w-3" />
+													Mark Complete
+												</Button>
+											)}
+
+											{/* Builder: Approve or Dispute */}
+											{canReview && (
+												<div className="mt-2 flex flex-col gap-2">
+													{onApprove && (
+														<Button
+															size="sm"
+															onClick={() => onApprove(milestone)}
+															disabled={loading}
+														>
+															<CheckCircle className="mr-1 h-3 w-3" />
+															Approve
+														</Button>
+													)}
+													{onDispute && (
+														<Button
+															size="sm"
+															variant="outline"
+															onClick={() => onDispute(milestone)}
+															disabled={loading}
+														>
+															<XCircle className="mr-1 h-3 w-3" />
+															Dispute
+														</Button>
+													)}
+												</div>
+											)}
+
+											{/* Builder: Pay approved milestone */}
+											{canPay && onPay && (
+												<Button
+													size="sm"
+													className="mt-2"
+													onClick={() => onPay(milestone)}
+													disabled={loading}
+												>
+													<DollarSign className="mr-1 h-3 w-3" />
+													Pay Now
+												</Button>
+											)}
+										</div>
+									</div>
+								</CardContent>
+							</Card>
+						);
+					})}
+			</div>
+
+			{pendingApprovalAmount > 0 && userType === "builder" && (
+				<div className="flex items-center gap-2 rounded-lg bg-orange-500/10 p-3 text-sm">
+					<AlertCircle className="h-4 w-4 text-orange-600" />
+					<span>
+						${pendingApprovalAmount.toLocaleString()} awaiting your
+						review/payment
+					</span>
+				</div>
+			)}
+
+			{pendingApprovalAmount > 0 && userType === "subcontractor" && (
+				<div className="flex items-center gap-2 rounded-lg bg-blue-500/10 p-3 text-sm">
+					<AlertCircle className="h-4 w-4 text-blue-600" />
+					<span>
+						${pendingApprovalAmount.toLocaleString()} awaiting builder
+						approval/payment
+					</span>
+				</div>
+			)}
+
+			{/* Photo Viewing Dialog */}
+			<Dialog
+				open={!!selectedPhoto}
+				onOpenChange={() => setSelectedPhoto(null)}
+			>
+				<DialogContent className="max-w-3xl p-0">
+					<DialogHeader className="p-4 pb-0">
+						<DialogTitle className="flex items-center justify-between">
+							Progress Photo
+						</DialogTitle>
+					</DialogHeader>
+					{selectedPhoto && (
+						<div className="p-4 pt-2">
+							<img
+								src={selectedPhoto}
+								alt="Progress photo"
+								className="max-h-[70vh] w-full rounded-lg object-contain"
+							/>
+						</div>
+					)}
+				</DialogContent>
+			</Dialog>
+		</div>
+	);
 }

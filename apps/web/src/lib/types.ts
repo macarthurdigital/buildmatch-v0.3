@@ -1,220 +1,300 @@
-export type UserRole = 'builder' | 'subcontractor';
+export type UserRole = "builder" | "subcontractor";
 
-export type JobStatus = 'open' | 'in_progress' | 'completed' | 'cancelled';
+export type JobStatus = "open" | "in_progress" | "completed" | "cancelled";
 
-export type BidStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';
+export type BidStatus = "pending" | "accepted" | "rejected" | "withdrawn";
 
-export type TradeType = 
-  | 'venetian_plaster'
-  | 'silicone'
-  | 'waterproofing'
-  | 'electrician' 
-  | 'plumber' 
-  | 'carpenter' 
-  | 'joinery'
-  | 'painter' 
-  | 'tiler' 
-  | 'roofer' 
-  | 'windows_doors'
-  | 'landscaper' 
-  | 'concreter' 
-  | 'metal_fabrication'
-  | 'bricklayer' 
-  | 'plasterer'
-  | 'aircon_refrigeration'
-  | 'glazier' 
-  | 'home_automation'
-  | 'flooring' 
-  | 'demolition' 
-  | 'excavation' 
-  | 'other';
+export type TradeType =
+	| "venetian_plaster"
+	| "silicone"
+	| "waterproofing"
+	| "electrician"
+	| "plumber"
+	| "carpenter"
+	| "joinery"
+	| "painter"
+	| "tiler"
+	| "roofer"
+	| "windows_doors"
+	| "landscaper"
+	| "concreter"
+	| "metal_fabrication"
+	| "bricklayer"
+	| "plasterer"
+	| "aircon_refrigeration"
+	| "glazier"
+	| "home_automation"
+	| "flooring"
+	| "demolition"
+	| "excavation"
+	| "other";
 
 export const TRADE_TYPE_LABELS: Record<TradeType, string> = {
-  venetian_plaster: 'Venetian Plaster / Micro Cement',
-  silicone: 'Silicone',
-  waterproofing: 'Waterproofing',
-  electrician: 'Electrician',
-  plumber: 'Plumber',
-  carpenter: 'Carpenter',
-  joinery: 'Joinery',
-  painter: 'Painter',
-  tiler: 'Tiler',
-  roofer: 'Roofer',
-  windows_doors: 'Windows / Doors',
-  landscaper: 'Landscaper',
-  concreter: 'Concreter',
-  metal_fabrication: 'Metal Fabrication',
-  bricklayer: 'Bricklayer',
-  plasterer: 'Plasterer',
-  aircon_refrigeration: 'Air Conditioning / Refrigeration',
-  glazier: 'Glazier',
-  home_automation: 'Home Automation',
-  flooring: 'Flooring',
-  demolition: 'Demolition',
-  excavation: 'Excavation',
-  other: 'Other',
+	venetian_plaster: "Venetian Plaster / Micro Cement",
+	silicone: "Silicone",
+	waterproofing: "Waterproofing",
+	electrician: "Electrician",
+	plumber: "Plumber",
+	carpenter: "Carpenter",
+	joinery: "Joinery",
+	painter: "Painter",
+	tiler: "Tiler",
+	roofer: "Roofer",
+	windows_doors: "Windows / Doors",
+	landscaper: "Landscaper",
+	concreter: "Concreter",
+	metal_fabrication: "Metal Fabrication",
+	bricklayer: "Bricklayer",
+	plasterer: "Plasterer",
+	aircon_refrigeration: "Air Conditioning / Refrigeration",
+	glazier: "Glazier",
+	home_automation: "Home Automation",
+	flooring: "Flooring",
+	demolition: "Demolition",
+	excavation: "Excavation",
+	other: "Other",
 };
 
 // Review category types for builders reviewing subcontractors
-export type SubcontractorReviewCategory = 'job_quality' | 'cleanliness' | 'reliability_timeliness' | 'communication';
+export type SubcontractorReviewCategory =
+	| "job_quality"
+	| "cleanliness"
+	| "reliability_timeliness"
+	| "communication";
 
 // Review category types for subcontractors reviewing builders
 // NOTE: payment_on_time is auto-calculated, not manually rated
-export type BuilderReviewCategory = 'site_readiness' | 'communication';
+export type BuilderReviewCategory = "site_readiness" | "communication";
 
 // Special type for the auto-calculated payment rating (not user-selectable)
-export type BuilderAutoCategory = 'payment_on_time';
+export type BuilderAutoCategory = "payment_on_time";
 
-export const SUBCONTRACTOR_REVIEW_CATEGORIES: Record<SubcontractorReviewCategory, { label: string; description: string }> = {
-  job_quality: { label: 'Job Quality', description: 'Quality of work delivered' },
-  cleanliness: { label: 'Cleanliness', description: 'Site cleanliness and tidiness' },
-  reliability_timeliness: { label: 'Reliability & Timeliness', description: 'Punctuality and reliability' },
-  communication: { label: 'Communication', description: 'Clear and timely communication' },
+export const SUBCONTRACTOR_REVIEW_CATEGORIES: Record<
+	SubcontractorReviewCategory,
+	{ label: string; description: string }
+> = {
+	job_quality: {
+		label: "Job Quality",
+		description: "Quality of work delivered",
+	},
+	cleanliness: {
+		label: "Cleanliness",
+		description: "Site cleanliness and tidiness",
+	},
+	reliability_timeliness: {
+		label: "Reliability & Timeliness",
+		description: "Punctuality and reliability",
+	},
+	communication: {
+		label: "Communication",
+		description: "Clear and timely communication",
+	},
 };
 
 // Manual categories that subcontractors rate (25% weight each)
-export const BUILDER_REVIEW_CATEGORIES: Record<BuilderReviewCategory, { label: string; description: string }> = {
-  site_readiness: { label: 'Site Readiness', description: 'Site was prepared and ready for work' },
-  communication: { label: 'Communication', description: 'Clear and timely communication throughout the job' },
+export const BUILDER_REVIEW_CATEGORIES: Record<
+	BuilderReviewCategory,
+	{ label: string; description: string }
+> = {
+	site_readiness: {
+		label: "Site Readiness",
+		description: "Site was prepared and ready for work",
+	},
+	communication: {
+		label: "Communication",
+		description: "Clear and timely communication throughout the job",
+	},
 };
 
 // Auto-calculated category (50% weight) - displayed but not manually rated
-export const BUILDER_AUTO_CATEGORIES: Record<BuilderAutoCategory, { label: string; description: string }> = {
-  payment_on_time: { label: 'Payment Speed', description: 'Based on actual payment timing' },
+export const BUILDER_AUTO_CATEGORIES: Record<
+	BuilderAutoCategory,
+	{ label: string; description: string }
+> = {
+	payment_on_time: {
+		label: "Payment Speed",
+		description: "Based on actual payment timing",
+	},
 };
 
 // Badge types for subcontractors
-export type SubcontractorBadge = 'top_5_trade' | 'always_on_time' | 'site_perfect' | 'consistently_5_star';
+export type SubcontractorBadge =
+	| "top_5_trade"
+	| "always_on_time"
+	| "site_perfect"
+	| "consistently_5_star";
 
 // Badge types for builders
-export type BuilderBadge = 'pays_on_time' | 'fast_approver' | 'clear_scope' | 'highly_rated';
+export type BuilderBadge =
+	| "pays_on_time"
+	| "fast_approver"
+	| "clear_scope"
+	| "highly_rated";
 
-export const BADGE_CONFIG: Record<string, { label: string; icon: string; color: string }> = {
-  // Subcontractor badges
-  top_5_trade: { label: 'Top 5% Trade', icon: '✅', color: 'bg-emerald-100 text-emerald-800' },
-  always_on_time: { label: 'Always On Time', icon: '⏱', color: 'bg-blue-100 text-blue-800' },
-  site_perfect: { label: 'Site-Perfect', icon: '🧹', color: 'bg-purple-100 text-purple-800' },
-  consistently_5_star: { label: 'Consistently 5★ Rated', icon: '⭐', color: 'bg-amber-100 text-amber-800' },
-  // Builder badges
-  pays_on_time: { label: 'Pays On Time', icon: '💸', color: 'bg-green-100 text-green-800' },
-  fast_approver: { label: 'Fast Approver', icon: '⚡', color: 'bg-yellow-100 text-yellow-800' },
-  clear_scope: { label: 'Clear Scope Builder', icon: '🧠', color: 'bg-indigo-100 text-indigo-800' },
-  highly_rated: { label: 'Highly Rated by Subbies', icon: '🤝', color: 'bg-pink-100 text-pink-800' },
+export const BADGE_CONFIG: Record<
+	string,
+	{ label: string; icon: string; color: string }
+> = {
+	// Subcontractor badges
+	top_5_trade: {
+		label: "Top 5% Trade",
+		icon: "✅",
+		color: "bg-emerald-100 text-emerald-800",
+	},
+	always_on_time: {
+		label: "Always On Time",
+		icon: "⏱",
+		color: "bg-blue-100 text-blue-800",
+	},
+	site_perfect: {
+		label: "Site-Perfect",
+		icon: "🧹",
+		color: "bg-purple-100 text-purple-800",
+	},
+	consistently_5_star: {
+		label: "Consistently 5★ Rated",
+		icon: "⭐",
+		color: "bg-amber-100 text-amber-800",
+	},
+	// Builder badges
+	pays_on_time: {
+		label: "Pays On Time",
+		icon: "💸",
+		color: "bg-green-100 text-green-800",
+	},
+	fast_approver: {
+		label: "Fast Approver",
+		icon: "⚡",
+		color: "bg-yellow-100 text-yellow-800",
+	},
+	clear_scope: {
+		label: "Clear Scope Builder",
+		icon: "🧠",
+		color: "bg-indigo-100 text-indigo-800",
+	},
+	highly_rated: {
+		label: "Highly Rated by Subbies",
+		icon: "🤝",
+		color: "bg-pink-100 text-pink-800",
+	},
 };
 
 export const AUSTRALIAN_STATES = [
-  'NSW',
-  'VIC',
-  'QLD',
-  'WA',
-  'SA',
-  'TAS',
-  'ACT',
-  'NT',
+	"NSW",
+	"VIC",
+	"QLD",
+	"WA",
+	"SA",
+	"TAS",
+	"ACT",
+	"NT",
 ];
 
 export interface Profile {
-  id: string;
-  user_id: string;
-  role: UserRole;
-  full_name: string;
-  email: string;
-  phone: string | null;
-  company_name: string | null;
-  abn: string | null;
-  referred_by: string | null;
-  created_at: string;
-  updated_at: string;
+	id: string;
+	user_id: string;
+	role: UserRole;
+	full_name: string;
+	email: string;
+	phone: string | null;
+	company_name: string | null;
+	abn: string | null;
+	referred_by: string | null;
+	created_at: string;
+	updated_at: string;
 }
 
 // SECURITY: Public profile type for connected users (excludes sensitive fields)
-export type PublicProfile = Pick<Profile, 'id' | 'full_name' | 'company_name' | 'role'>;
+export type PublicProfile = Pick<
+	Profile,
+	"id" | "full_name" | "company_name" | "role"
+>;
 
 export interface SubcontractorProfile {
-  id: string;
-  profile_id: string;
-  trades: TradeType[];
-  service_areas: string[];
-  license_number: string | null;
-  insurance_provider: string | null;
-  insurance_expiry: string | null;
-  bio: string | null;
-  years_experience: number | null;
-  hourly_rate: number | null;
-  portfolio_images: string[];
-  created_at: string;
-  updated_at: string;
+	id: string;
+	profile_id: string;
+	trades: TradeType[];
+	service_areas: string[];
+	license_number: string | null;
+	insurance_provider: string | null;
+	insurance_expiry: string | null;
+	bio: string | null;
+	years_experience: number | null;
+	hourly_rate: number | null;
+	portfolio_images: string[];
+	created_at: string;
+	updated_at: string;
 }
 
 export interface Job {
-  id: string;
-  builder_id: string;
-  title: string;
-  description: string;
-  trade_type: TradeType;
-  location: string;
-  suburb: string | null;
-  state: string | null;
-  street_name?: string | null;
-  budget_min: number | null;
-  budget_max: number | null;
-  start_date: string | null;
-  end_date: string | null;
-  status: JobStatus;
-  site_access_details: string | null;
-  insurance_required: boolean;
-  images: string[];
-  original_budget_max?: number | null;
-  variation_total?: number | null;
-  created_at: string;
-  updated_at: string;
-  builder?: Profile | PublicProfile;
-  bids_count?: number;
+	id: string;
+	builder_id: string;
+	title: string;
+	description: string;
+	trade_type: TradeType;
+	location: string;
+	suburb: string | null;
+	state: string | null;
+	street_name?: string | null;
+	budget_min: number | null;
+	budget_max: number | null;
+	start_date: string | null;
+	end_date: string | null;
+	status: JobStatus;
+	site_access_details: string | null;
+	insurance_required: boolean;
+	images: string[];
+	original_budget_max?: number | null;
+	variation_total?: number | null;
+	created_at: string;
+	updated_at: string;
+	builder?: Profile | PublicProfile;
+	bids_count?: number;
 }
 
 export interface Bid {
-  id: string;
-  job_id: string;
-  subcontractor_id: string;
-  amount: number;
-  message: string | null;
-  estimated_days: number | null;
-  status: BidStatus;
-  created_at: string;
-  updated_at: string;
-  job?: Job;
-  subcontractor?: Profile & { subcontractor_profile?: SubcontractorProfile };
+	id: string;
+	job_id: string;
+	subcontractor_id: string;
+	amount: number;
+	message: string | null;
+	estimated_days: number | null;
+	status: BidStatus;
+	created_at: string;
+	updated_at: string;
+	job?: Job;
+	subcontractor?: Profile & { subcontractor_profile?: SubcontractorProfile };
 }
 
 export interface Review {
-  id: string;
-  job_id: string;
-  reviewer_id: string;
-  reviewee_id: string;
-  rating: number;
-  comment: string | null;
-  created_at: string;
-  is_visible?: boolean;
-  weighted_score?: number | null;
-  overall_rating?: number | null;
-  reveal_at?: string | null;
-  reviewer?: Profile | PublicProfile;
-  reviewee?: Profile | PublicProfile;
-  job?: Job;
+	id: string;
+	job_id: string;
+	reviewer_id: string;
+	reviewee_id: string;
+	rating: number;
+	comment: string | null;
+	created_at: string;
+	is_visible?: boolean;
+	weighted_score?: number | null;
+	overall_rating?: number | null;
+	reveal_at?: string | null;
+	reviewer?: Profile | PublicProfile;
+	reviewee?: Profile | PublicProfile;
+	job?: Job;
 }
 
 export interface ReviewCategory {
-  id: string;
-  review_id: string;
-  category: string;
-  rating: number;
-  created_at: string;
+	id: string;
+	review_id: string;
+	category: string;
+	rating: number;
+	created_at: string;
 }
 
 export interface UserBadge {
-  id: string;
-  profile_id: string;
-  badge_type: string;
-  awarded_at: string;
-  expires_at?: string | null;
+	id: string;
+	profile_id: string;
+	badge_type: string;
+	awarded_at: string;
+	expires_at?: string | null;
 }

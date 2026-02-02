@@ -1,23 +1,21 @@
 import type { Metadata } from "next";
-import { Navbar } from "./_components/layout/Navbar";
 import { Footer } from "./_components/layout/Footer";
+import { Navbar } from "./_components/layout/Navbar";
 export const metadata: Metadata = {
-  title: "buildmatch",
-  description: "buildmatch",
+	title: "buildmatch",
+	description: "buildmatch",
 };
 
 export default function RootLayout({
-  children,
+	children,
 }: Readonly<{
-  children: React.ReactNode;
+	children: React.ReactNode;
 }>) {
-  return (
-    <>
-      <Navbar />
-    <main>
-      {children}
-    </main>
-    <Footer/>
-    </>
-  );
+	return (
+		<>
+			<Navbar />
+			<main>{children}</main>
+			<Footer />
+		</>
+	);
 }

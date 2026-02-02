@@ -6,16 +6,20 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+	"Access-Control-Allow-Origin": "*",
+	"Access-Control-Allow-Headers":
+		"authorization, x-client-info, apikey, content-type",
 };
 
 interface EmailRequest {
-  type: 'welcome' | 'application_approved' | 'application_rejected' | 'password_reset';
-  email: string;
-  name: string;
-  resetLink?: string;
+	type:
+		| "welcome"
+		| "application_approved"
+		| "application_rejected"
+		| "password_reset";
+	email: string;
+	name: string;
+	resetLink?: string;
 }
 
 // Simple in-memory rate limiting (per function instance)
@@ -25,29 +29,29 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 5; // 5 requests per minute per email
 
 function checkRateLimit(email: string): boolean {
-  const now = Date.now();
-  const key = `email:${email}`;
-  const entry = rateLimitMap.get(key);
-  
-  if (!entry || now > entry.resetTime) {
-    rateLimitMap.set(key, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-    return true;
-  }
-  
-  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
-    return false;
-  }
-  
-  entry.count++;
-  return true;
+	const now = Date.now();
+	const key = `email:${email}`;
+	const entry = rateLimitMap.get(key);
+
+	if (!entry || now > entry.resetTime) {
+		rateLimitMap.set(key, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
+		return true;
+	}
+
+	if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+		return false;
+	}
+
+	entry.count++;
+	return true;
 }
 
 const getEmailContent = (type: string, name: string, resetLink?: string) => {
-  switch (type) {
-    case 'welcome':
-      return {
-        subject: "Welcome to BuilderConnect! 🎉",
-        html: `
+	switch (type) {
+		case "welcome":
+			return {
+				subject: "Welcome to BuilderConnect! 🎉",
+				html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 30px; text-align: center;">
               <h1 style="color: white; margin: 0;">Welcome to BuilderConnect!</h1>
@@ -76,12 +80,12 @@ const getEmailContent = (type: string, name: string, resetLink?: string) => {
             </div>
           </div>
         `,
-      };
+			};
 
-    case 'application_approved':
-      return {
-        subject: "Congratulations! Your Application is Approved ✅",
-        html: `
+		case "application_approved":
+			return {
+				subject: "Congratulations! Your Application is Approved ✅",
+				html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #22c55e, #16a34a); padding: 30px; text-align: center;">
               <h1 style="color: white; margin: 0;">Application Approved!</h1>
@@ -114,12 +118,12 @@ const getEmailContent = (type: string, name: string, resetLink?: string) => {
             </div>
           </div>
         `,
-      };
+			};
 
-    case 'application_rejected':
-      return {
-        subject: "Application Update - BuilderConnect",
-        html: `
+		case "application_rejected":
+			return {
+				subject: "Application Update - BuilderConnect",
+				html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: #6b7280; padding: 30px; text-align: center;">
               <h1 style="color: white; margin: 0;">Application Update</h1>
@@ -141,12 +145,12 @@ const getEmailContent = (type: string, name: string, resetLink?: string) => {
             </div>
           </div>
         `,
-      };
+			};
 
-    case 'password_reset':
-      return {
-        subject: "Reset Your Password - BuilderConnect",
-        html: `
+		case "password_reset":
+			return {
+				subject: "Reset Your Password - BuilderConnect",
+				html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 30px; text-align: center;">
               <h1 style="color: white; margin: 0;">Password Reset</h1>
@@ -173,179 +177,221 @@ const getEmailContent = (type: string, name: string, resetLink?: string) => {
             </div>
           </div>
         `,
-      };
+			};
 
-    default:
-      return {
-        subject: "BuilderConnect Notification",
-        html: `<p>Hello ${name}, you have a new notification from BuilderConnect.</p>`,
-      };
-  }
+		default:
+			return {
+				subject: "BuilderConnect Notification",
+				html: `<p>Hello ${name}, you have a new notification from BuilderConnect.</p>`,
+			};
+	}
 };
 
 const handler = async (req: Request): Promise<Response> => {
-  // Handle CORS preflight requests
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+	// Handle CORS preflight requests
+	if (req.method === "OPTIONS") {
+		return new Response(null, { headers: corsHeaders });
+	}
 
-  try {
-    // Create Supabase client with service role for verification
-    const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    
-    const { type, email, name, resetLink }: EmailRequest = await req.json();
-    
-    // SECURITY: Rate limiting to prevent abuse
-    if (!checkRateLimit(email)) {
-      console.warn(`Rate limit exceeded for email: ${email}`);
-      return new Response(
-        JSON.stringify({ success: false, error: 'Too many requests. Please try again later.' }),
-        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' }}
-      );
-    }
-    
-    // SECURITY: Validate authentication for most email types
-    // Welcome emails are allowed during signup when user just created their account
-    const authHeader = req.headers.get('Authorization');
-    let user = null;
-    
-    if (authHeader) {
-      const token = authHeader.replace('Bearer ', '');
-      const { data: { user: authUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
-      
-      if (!authError && authUser) {
-        user = authUser;
-      }
-    }
+	try {
+		// Create Supabase client with service role for verification
+		const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // SECURITY: Validate email type permissions
-    // - 'welcome': Allowed during signup - verify email exists in profiles (created recently)
-    // - 'application_approved'/'application_rejected': Only allowed for admin users
-    // - 'password_reset': Requires authentication
-    
-    if (type === 'welcome') {
-      // For welcome emails, verify the email exists in profiles AND was created recently
-      // This prevents abuse by only allowing welcome emails for newly created accounts
-      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-      
-      const { data: targetProfile, error: profileError } = await supabaseAdmin
-        .from('profiles')
-        .select('id, email, created_at')
-        .eq('email', email)
-        .gte('created_at', fiveMinutesAgo) // Only profiles created in the last 5 minutes
-        .maybeSingle();
-      
-      if (profileError || !targetProfile) {
-        console.error("Target email not found in recent profiles for welcome email:", email);
-        return new Response(
-          JSON.stringify({ success: false, error: 'Invalid recipient or account not recently created' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }}
-        );
-      }
-      
-      console.log(`Welcome email validated for recently created profile: ${targetProfile.id}`);
-    } else if (type === 'application_approved' || type === 'application_rejected') {
-      // Require authentication for admin emails
-      if (!user) {
-        console.error("Authentication required for approval/rejection emails");
-        return new Response(
-          JSON.stringify({ success: false, error: 'Unauthorized' }),
-          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }}
-        );
-      }
-      
-      // Check if user is an admin
-      const { data: userRole, error: roleError } = await supabaseAdmin
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id)
-        .eq('role', 'admin')
-        .maybeSingle();
-      
-      if (roleError || !userRole) {
-        console.error("User is not an admin, cannot send approval/rejection emails");
-        return new Response(
-          JSON.stringify({ success: false, error: 'Forbidden: Admin access required' }),
-          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }}
-        );
-      }
-    } else if (type === 'password_reset') {
-      // Password reset requires authentication
-      if (!user) {
-        console.error("Authentication required for password reset emails");
-        return new Response(
-          JSON.stringify({ success: false, error: 'Unauthorized' }),
-          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }}
-        );
-      }
-    }
+		const { type, email, name, resetLink }: EmailRequest = await req.json();
 
-    // For non-welcome emails, validate that the target email exists in the system
-    if (type !== 'welcome') {
-      const { data: targetProfile, error: profileError } = await supabaseAdmin
-        .from('profiles')
-        .select('id, email')
-        .eq('email', email)
-        .maybeSingle();
-      
-      if (profileError || !targetProfile) {
-        console.error("Target email not found in profiles:", email);
-        return new Response(
-          JSON.stringify({ success: false, error: 'Invalid recipient' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }}
-        );
-      }
-    }
+		// SECURITY: Rate limiting to prevent abuse
+		if (!checkRateLimit(email)) {
+			console.warn(`Rate limit exceeded for email: ${email}`);
+			return new Response(
+				JSON.stringify({
+					success: false,
+					error: "Too many requests. Please try again later.",
+				}),
+				{
+					status: 429,
+					headers: { ...corsHeaders, "Content-Type": "application/json" },
+				},
+			);
+		}
 
-    console.log(`Sending ${type} email to ${email} for ${name} (requested by user ${user?.id || 'unauthenticated'})`);
+		// SECURITY: Validate authentication for most email types
+		// Welcome emails are allowed during signup when user just created their account
+		const authHeader = req.headers.get("Authorization");
+		let user = null;
 
-    if (!RESEND_API_KEY) {
-      console.error("RESEND_API_KEY is not set");
-      throw new Error("Email service not configured");
-    }
+		if (authHeader) {
+			const token = authHeader.replace("Bearer ", "");
+			const {
+				data: { user: authUser },
+				error: authError,
+			} = await supabaseAdmin.auth.getUser(token);
 
-    const emailContent = getEmailContent(type, name, resetLink);
+			if (!authError && authUser) {
+				user = authUser;
+			}
+		}
 
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-      },
-      body: JSON.stringify({
-        from: "BuilderConnect <onboarding@resend.dev>",
-        to: [email],
-        subject: emailContent.subject,
-        html: emailContent.html,
-      }),
-    });
+		// SECURITY: Validate email type permissions
+		// - 'welcome': Allowed during signup - verify email exists in profiles (created recently)
+		// - 'application_approved'/'application_rejected': Only allowed for admin users
+		// - 'password_reset': Requires authentication
 
-    if (!res.ok) {
-      const error = await res.text();
-      console.error("Resend API error:", error);
-      throw new Error(`Failed to send email: ${error}`);
-    }
+		if (type === "welcome") {
+			// For welcome emails, verify the email exists in profiles AND was created recently
+			// This prevents abuse by only allowing welcome emails for newly created accounts
+			const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
-    const data = await res.json();
-    console.log("Email sent successfully:", data);
+			const { data: targetProfile, error: profileError } = await supabaseAdmin
+				.from("profiles")
+				.select("id, email, created_at")
+				.eq("email", email)
+				.gte("created_at", fiveMinutesAgo) // Only profiles created in the last 5 minutes
+				.maybeSingle();
 
-    return new Response(JSON.stringify({ success: true, data }), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        ...corsHeaders,
-      },
-    });
-  } catch (error: any) {
-    console.error("Error in send-email function:", error);
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      }
-    );
-  }
+			if (profileError || !targetProfile) {
+				console.error(
+					"Target email not found in recent profiles for welcome email:",
+					email,
+				);
+				return new Response(
+					JSON.stringify({
+						success: false,
+						error: "Invalid recipient or account not recently created",
+					}),
+					{
+						status: 400,
+						headers: { ...corsHeaders, "Content-Type": "application/json" },
+					},
+				);
+			}
+
+			console.log(
+				`Welcome email validated for recently created profile: ${targetProfile.id}`,
+			);
+		} else if (
+			type === "application_approved" ||
+			type === "application_rejected"
+		) {
+			// Require authentication for admin emails
+			if (!user) {
+				console.error("Authentication required for approval/rejection emails");
+				return new Response(
+					JSON.stringify({ success: false, error: "Unauthorized" }),
+					{
+						status: 401,
+						headers: { ...corsHeaders, "Content-Type": "application/json" },
+					},
+				);
+			}
+
+			// Check if user is an admin
+			const { data: userRole, error: roleError } = await supabaseAdmin
+				.from("user_roles")
+				.select("role")
+				.eq("user_id", user.id)
+				.eq("role", "admin")
+				.maybeSingle();
+
+			if (roleError || !userRole) {
+				console.error(
+					"User is not an admin, cannot send approval/rejection emails",
+				);
+				return new Response(
+					JSON.stringify({
+						success: false,
+						error: "Forbidden: Admin access required",
+					}),
+					{
+						status: 403,
+						headers: { ...corsHeaders, "Content-Type": "application/json" },
+					},
+				);
+			}
+		} else if (type === "password_reset") {
+			// Password reset requires authentication
+			if (!user) {
+				console.error("Authentication required for password reset emails");
+				return new Response(
+					JSON.stringify({ success: false, error: "Unauthorized" }),
+					{
+						status: 401,
+						headers: { ...corsHeaders, "Content-Type": "application/json" },
+					},
+				);
+			}
+		}
+
+		// For non-welcome emails, validate that the target email exists in the system
+		if (type !== "welcome") {
+			const { data: targetProfile, error: profileError } = await supabaseAdmin
+				.from("profiles")
+				.select("id, email")
+				.eq("email", email)
+				.maybeSingle();
+
+			if (profileError || !targetProfile) {
+				console.error("Target email not found in profiles:", email);
+				return new Response(
+					JSON.stringify({ success: false, error: "Invalid recipient" }),
+					{
+						status: 400,
+						headers: { ...corsHeaders, "Content-Type": "application/json" },
+					},
+				);
+			}
+		}
+
+		console.log(
+			`Sending ${type} email to ${email} for ${name} (requested by user ${user?.id || "unauthenticated"})`,
+		);
+
+		if (!RESEND_API_KEY) {
+			console.error("RESEND_API_KEY is not set");
+			throw new Error("Email service not configured");
+		}
+
+		const emailContent = getEmailContent(type, name, resetLink);
+
+		const res = await fetch("https://api.resend.com/emails", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${RESEND_API_KEY}`,
+			},
+			body: JSON.stringify({
+				from: "BuilderConnect <onboarding@resend.dev>",
+				to: [email],
+				subject: emailContent.subject,
+				html: emailContent.html,
+			}),
+		});
+
+		if (!res.ok) {
+			const error = await res.text();
+			console.error("Resend API error:", error);
+			throw new Error(`Failed to send email: ${error}`);
+		}
+
+		const data = await res.json();
+		console.log("Email sent successfully:", data);
+
+		return new Response(JSON.stringify({ success: true, data }), {
+			status: 200,
+			headers: {
+				"Content-Type": "application/json",
+				...corsHeaders,
+			},
+		});
+	} catch (error: any) {
+		console.error("Error in send-email function:", error);
+		return new Response(
+			JSON.stringify({ success: false, error: error.message }),
+			{
+				status: 500,
+				headers: { "Content-Type": "application/json", ...corsHeaders },
+			},
+		);
+	}
 };
 
 serve(handler);
