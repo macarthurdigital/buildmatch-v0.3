@@ -1,0 +1,25 @@
+export interface ProjectDocument {
+  id: string;
+  name: string;
+  url: string;
+  type: 'plan' | 'schedule' | 'photo';
+  uploaded_at: string;
+}
+
+export interface BuilderProject {
+  id: string;
+  builder_id: string;
+  name: string;
+  address: string;
+  suburb: string;
+  state: string;
+  site_access_details: string | null;
+  plans: ProjectDocument[];
+  schedules: ProjectDocument[];
+  photos: ProjectDocument[];
+  status: 'active' | 'completed' | 'archived';
+  created_at: string;
+  updated_at: string;
+}
+
+export type ProjectStatus = 'active' | 'completed' | 'archived';

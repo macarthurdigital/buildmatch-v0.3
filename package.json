@@ -1,0 +1,37 @@
+{
+  "name": "buildmatch",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "check-types": "turbo check-types",
+    "dev:native": "turbo -F native dev",
+    "dev:web": "turbo -F web dev",
+    "db:push": "turbo -F @buildmatch/db db:push",
+    "db:studio": "turbo -F @buildmatch/db db:studio",
+    "db:generate": "turbo -F @buildmatch/db db:generate",
+    "db:migrate": "turbo -F @buildmatch/db db:migrate",
+    "check": "biome check --write ."
+  },
+  "dependencies": {
+    "@buildmatch/env": "*",
+    "@supabase/ssr": "^0.8.0",
+    "@supabase/supabase-js": "^2.93.3",
+    "dotenv": "^17.2.2",
+    "supabase": "^2.74.5",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.0",
+    "@buildmatch/config": "*",
+    "@types/node": "^22.13.14",
+    "turbo": "^2.6.3",
+    "typescript": "^5"
+  },
+  "packageManager": "npm@11.7.0"
+}

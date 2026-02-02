@@ -1,0 +1,172 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Search, Users, Building2 } from 'lucide-react';
+import { logger } from '@/lib/logger';
+
+interface PreferredContact {
+  id: string;
+  subcontractor_id: string;
+  subcontractor: {
+    id: string;
+    full_name: string;
+    company_name: string | null;
+  };
+}
+
+interface PreferredContactSelectorProps {
+  selectedIds: string[];
+  onSelectionChange: (ids: string[]) => void;
+}
+
+export default function PreferredContactSelector({
+  selectedIds,
+  onSelectionChange,
+}: PreferredContactSelectorProps) {
+  const { profile } = useAuth();
+  const [contacts, setContacts] = useState<PreferredContact[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    if (profile) {
+      fetchContacts();
+    }
+  }, [profile]);
+
+  const fetchContacts = async () => {
+    if (!profile) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('preferred_contacts')
+        .select(`
+          id,
+          subcontractor_id,
+          subcontractor:profiles!preferred_contacts_subcontractor_id_fkey(
+            id,
+            full_name,
+            company_name
+          )
+        `)
+        .eq('builder_id', profile.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setContacts(data as PreferredContact[]);
+    } catch (error) {
+      logger.error('Error fetching preferred contacts:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggle = (subcontractorId: string) => {
+    if (selectedIds.includes(subcontractorId)) {
+      onSelectionChange(selectedIds.filter(id => id !== subcontractorId));
+    } else {
+      onSelectionChange([...selectedIds, subcontractorId]);
+    }
+  };
+
+  const handleSelectAll = () => {
+    if (selectedIds.length === filteredContacts.length) {
+      onSelectionChange([]);
+    } else {
+      onSelectionChange(filteredContacts.map(c => c.subcontractor_id));
+    }
+  };
+
+  const filteredContacts = contacts.filter(contact =>
+    contact.subcontractor?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    contact.subcontractor?.company_name?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-12 bg-muted animate-pulse rounded-md" />
+        ))}
+      </div>
+    );
+  }
+
+  if (contacts.length === 0) {
+    return (
+      <div className="text-center py-6 text-muted-foreground">
+        <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+        <p className="text-sm">No preferred contacts yet</p>
+        <p className="text-xs mt-1">Add subcontractors to your preferred list after working with them</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search contacts..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="pl-10"
+        />
+      </div>
+
+      {/* Select All */}
+      <div className="flex items-center justify-between px-1">
+        <button
+          type="button"
+          onClick={handleSelectAll}
+          className="text-sm text-primary hover:underline"
+        >
+          {selectedIds.length === filteredContacts.length ? 'Deselect All' : 'Select All'}
+        </button>
+        <span className="text-sm text-muted-foreground">
+          {selectedIds.length} selected
+        </span>
+      </div>
+
+      {/* Contact List */}
+      <ScrollArea className="h-[200px] border rounded-md">
+        <div className="p-2 space-y-1">
+          {filteredContacts.map((contact) => (
+            <label
+              key={contact.id}
+              htmlFor={`contact-${contact.subcontractor_id}`}
+              className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted/50 cursor-pointer"
+            >
+              <Checkbox
+                id={`contact-${contact.subcontractor_id}`}
+                checked={selectedIds.includes(contact.subcontractor_id)}
+                onCheckedChange={() => handleToggle(contact.subcontractor_id)}
+              />
+              <div className="flex-1">
+                <div className="font-medium text-sm">
+                  {contact.subcontractor?.full_name}
+                </div>
+                {contact.subcontractor?.company_name && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Building2 className="h-3 w-3" />
+                    {contact.subcontractor.company_name}
+                  </div>
+                )}
+              </div>
+            </label>
+          ))}
+          {filteredContacts.length === 0 && (
+            <p className="text-center text-sm text-muted-foreground py-4">
+              No contacts match your search
+            </p>
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}
