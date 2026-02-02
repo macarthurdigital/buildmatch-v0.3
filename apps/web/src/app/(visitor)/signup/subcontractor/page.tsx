@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { z } from 'zod';
@@ -32,7 +32,7 @@ const signupSchema = z.object({
 
 type SignupFormData = z.infer<typeof signupSchema>;
 
-export default function SubcontractorSignup() {
+function SubcontractorSignupContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [applicationSubmitted, setApplicationSubmitted] = useState(false);
   const router = useRouter();
@@ -388,5 +388,17 @@ export default function SubcontractorSignup() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function SubcontractorSignup() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading signup form...</div>
+      </div>
+    }>
+      <SubcontractorSignupContent />
+    </Suspense>
   );
 }

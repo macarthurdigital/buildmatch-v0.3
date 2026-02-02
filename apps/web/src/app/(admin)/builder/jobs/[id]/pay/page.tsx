@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import PortalLayout from '@/components/portal/PortalLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -10,7 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { CreditCard, Lock, ArrowLeft, CheckCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
-export default function BuilderPayment() {
+function PaymentContent() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -248,5 +248,23 @@ export default function BuilderPayment() {
         </Card>
       </div>
     </PortalLayout>
+  );
+}
+
+export default function BuilderPayment() {
+  return (
+    <Suspense fallback={
+      <PortalLayout type="builder">
+        <div className="max-w-lg mx-auto">
+          <Card>
+            <CardContent className="py-12 flex items-center justify-center">
+              <div className="animate-pulse text-muted-foreground">Loading payment form...</div>
+            </CardContent>
+          </Card>
+        </div>
+      </PortalLayout>
+    }>
+      <PaymentContent />
+    </Suspense>
   );
 }

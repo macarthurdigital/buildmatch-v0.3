@@ -1,11 +1,12 @@
 'use client'
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import Link from "next/link";
 import { Building2, HardHat, ArrowRight, Check, Gift } from "lucide-react";
 
-export default function GetStarted() {
+function GetStartedContent() {
   const searchParams = useSearchParams();
   const referralCode = searchParams.get('ref');
 
@@ -118,5 +119,17 @@ export default function GetStarted() {
       </section>
 
     </main>
+  );
+}
+
+export default function GetStarted() {
+  return (
+    <Suspense fallback={
+      <main className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </main>
+    }>
+      <GetStartedContent />
+    </Suspense>
   );
 }

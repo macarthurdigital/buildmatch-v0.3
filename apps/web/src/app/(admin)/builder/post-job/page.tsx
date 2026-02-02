@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { z } from 'zod';
@@ -55,7 +55,7 @@ const jobSchema = z.object({
 
 type JobFormData = z.infer<typeof jobSchema>;
 
-export default function PostJob() {
+function PostJobContent() {
   const searchParams = useSearchParams();
   const preselectedProjectId = searchParams.get('project');
   
@@ -850,5 +850,23 @@ export default function PostJob() {
         </Card>
       </div>
     </PortalLayout>
+  );
+}
+
+export default function PostJob() {
+  return (
+    <Suspense fallback={
+      <PortalLayout type="builder">
+        <div className="max-w-2xl mx-auto">
+          <Card>
+            <CardContent className="py-12 flex items-center justify-center">
+              <div className="animate-pulse text-muted-foreground">Loading job form...</div>
+            </CardContent>
+          </Card>
+        </div>
+      </PortalLayout>
+    }>
+      <PostJobContent />
+    </Suspense>
   );
 }

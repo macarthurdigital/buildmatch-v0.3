@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react';
+import { useMemo, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PortalLayout from '@/components/portal/PortalLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 
-export default function BuilderJoinCompanyPage() {
+function JoinCompanyContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -77,5 +77,23 @@ export default function BuilderJoinCompanyPage() {
         </Card>
       </div>
     </PortalLayout>
+  );
+}
+
+export default function BuilderJoinCompanyPage() {
+  return (
+    <Suspense fallback={
+      <PortalLayout type="builder">
+        <div className="max-w-xl">
+          <Card>
+            <CardContent className="py-12 flex items-center justify-center">
+              <div className="animate-pulse text-muted-foreground">Loading invite form...</div>
+            </CardContent>
+          </Card>
+        </div>
+      </PortalLayout>
+    }>
+      <JoinCompanyContent />
+    </Suspense>
   );
 }

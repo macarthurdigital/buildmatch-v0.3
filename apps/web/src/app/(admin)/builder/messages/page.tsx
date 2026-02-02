@@ -1,12 +1,19 @@
 'use client'
+import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import PortalLayout from '@/components/portal/PortalLayout';
 import ChatWindow from '@/components/chat/ChatWindow';
 
-export default function BuilderMessages() {
+function MessagesContent() {
   const searchParams = useSearchParams();
   const conversationId = searchParams.get('conversation');
 
+  return (
+    <ChatWindow initialConversationId={conversationId || undefined} />
+  );
+}
+
+export default function BuilderMessages() {
   return (
     <PortalLayout type="builder">
       <div className="space-y-6">
@@ -17,7 +24,13 @@ export default function BuilderMessages() {
           </p>
         </div>
 
-        <ChatWindow initialConversationId={conversationId || undefined} />
+        <Suspense fallback={
+          <div className="flex items-center justify-center py-12">
+            <div className="animate-pulse text-muted-foreground">Loading messages...</div>
+          </div>
+        }>
+          <MessagesContent />
+        </Suspense>
       </div>
     </PortalLayout>
   );
