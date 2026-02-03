@@ -117,13 +117,16 @@ function SubcontractorSignupContent() {
 					throw profileError;
 				}
 
-				const { error: subProfileError } = await supabase
-					.from("subcontractor_profiles")
-					.insert({
-						profile_id: profileId,
-						trades: data.trades as TradeType[],
-						years_experience: Number.parseInt(data.yearsExperience),
-					});
+				// RPC added in migration 20260203120000; types updated after supabase gen types
+				const { error: subProfileError } = await (supabase.rpc as (name: string, args: object) => ReturnType<typeof supabase.rpc>)(
+					"create_subcontractor_profile_on_signup",
+					{
+						p_user_id: authData.user.id,
+						p_profile_id: profileId,
+						p_trades: data.trades as TradeType[],
+						p_years_experience: Number.parseInt(data.yearsExperience),
+					},
+				);
 
 				if (subProfileError) {
 					throw subProfileError;
