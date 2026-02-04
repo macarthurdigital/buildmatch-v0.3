@@ -46,7 +46,29 @@ function checkRateLimit(email: string): boolean {
 	return true;
 }
 
+/**
+ * Gets the site URL from environment variables
+ * Priority: Custom domain > VERCEL_URL > localhost fallback
+ * Note: VERCEL_URL does NOT automatically use custom domains - it always points to .vercel.app
+ * For custom domains, set SITE_URL or NEXT_PUBLIC_SITE_URL in Supabase Edge Function environment variables
+ */
+function getSiteUrl(): string {
+	// Check for custom domain first (set this in Supabase Edge Function environment variables)
+	const customDomain = Deno.env.get("SITE_URL") || Deno.env.get("NEXT_PUBLIC_SITE_URL");
+	if (customDomain) {
+		return customDomain;
+	}
+	// Fall back to VERCEL_URL (always .vercel.app domain, not custom domain)
+	const vercelUrl = Deno.env.get("VERCEL_URL");
+	if (vercelUrl) {
+		return `https://${vercelUrl}`;
+	}
+	// Development fallback
+	return "http://localhost:3000";
+}
+
 const getEmailContent = (type: string, name: string, resetLink?: string) => {
+	const siteUrl = getSiteUrl();
 	switch (type) {
 		case "welcome":
 			return {
@@ -105,7 +127,7 @@ const getEmailContent = (type: string, name: string, resetLink?: string) => {
                 <li>Build your reputation through reviews</li>
               </ul>
               <div style="text-align: center; margin: 30px 0;">
-                <a href="https://builderconnect.com/login" style="background: #f97316; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+                <a href="${siteUrl}/login" style="background: #f97316; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
                   Start Finding Jobs
                 </a>
               </div>

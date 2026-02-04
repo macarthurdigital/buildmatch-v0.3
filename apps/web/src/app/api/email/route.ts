@@ -49,6 +49,28 @@ function checkRateLimit(email: string): boolean {
 }
 
 /**
+ * Gets the site URL from environment variables
+ * Priority: Custom domain > VERCEL_URL > localhost fallback
+ * Note: VERCEL_URL does NOT automatically use custom domains - it always points to .vercel.app
+ * For custom domains, set NEXT_PUBLIC_SITE_URL or SITE_URL environment variable in Vercel
+ */
+function getSiteUrl(): string {
+	// Check for custom domain first (set this in Vercel environment variables)
+	if (process.env.NEXT_PUBLIC_SITE_URL) {
+		return process.env.NEXT_PUBLIC_SITE_URL;
+	}
+	if (process.env.SITE_URL) {
+		return process.env.SITE_URL;
+	}
+	// Fall back to VERCEL_URL (always .vercel.app domain, not custom domain)
+	if (process.env.VERCEL_URL) {
+		return `https://${process.env.VERCEL_URL}`;
+	}
+	// Development fallback
+	return "http://localhost:3000";
+}
+
+/**
  * Generates email content (subject and HTML) based on email type
  * @param type - Type of email to generate
  * @param name - Recipient's name
@@ -60,6 +82,7 @@ function getEmailContent(
 	name: string,
 	resetLink?: string,
 ): { subject: string; html: string } {
+	const siteUrl = getSiteUrl();
 	switch (type) {
 		case "welcome":
 			return {
@@ -118,7 +141,7 @@ function getEmailContent(
                 <li>Build your reputation through reviews</li>
               </ul>
               <div style="text-align: center; margin: 30px 0;">
-                <a href="https://builderconnect.com/login" style="background: #f97316; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+                <a href="${siteUrl}/login" style="background: #f97316; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
                   Start Finding Jobs
                 </a>
               </div>
