@@ -67,7 +67,14 @@ function BuilderSignupContent() {
 		setIsLoading(true);
 
 		try {
-			const redirectUrl = `${window.location.origin}/`;
+			// Use environment variable for production, fallback to window.location.origin for dev
+			// Priority: NEXT_PUBLIC_SITE_URL > NEXT_PUBLIC_VERCEL_URL > window.location.origin
+			const siteUrl =
+				process.env.NEXT_PUBLIC_SITE_URL ||
+				(process.env.NEXT_PUBLIC_VERCEL_URL
+					? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
+					: window.location.origin);
+			const redirectUrl = `${siteUrl}/`;
 
 			const { data: authData, error: authError } = await supabase.auth.signUp({
 				email: data.email,
