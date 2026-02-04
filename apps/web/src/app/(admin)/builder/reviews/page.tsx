@@ -2,6 +2,7 @@
 import { formatDistanceToNow } from "date-fns";
 import { Clock, Eye, EyeOff, Star, User } from "lucide-react";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import BlindReviewNotice from "@/components/reviews/BlindReviewNotice";
 import CategoryRating from "@/components/reviews/CategoryRating";
@@ -192,12 +193,10 @@ export default function BuilderReviews() {
 	return (
 		<PortalLayout type="builder">
 			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-2xl text-foreground">Reviews</h1>
-					<p className="text-muted-foreground">
-						Rate subcontractors for completed jobs
-					</p>
-				</div>
+				<PageHeader
+					title="Reviews"
+					description="Rate subcontractors for completed jobs"
+				/>
 
 				{pendingReviews.length > 0 && (
 					<Card>

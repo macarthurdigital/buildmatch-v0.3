@@ -10,12 +10,14 @@ import {
 	Star,
 } from "lucide-react";
 import Link from "next/link";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { OverduePaymentBanner } from "@/components/trust-safety/OverduePaymentBanner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useBuilderDashboard } from "@/hooks/useBuilderDashboard";
 import { useBuilderPaymentStatus } from "@/hooks/useBuilderPaymentStatus";
@@ -67,22 +69,18 @@ export default function BuilderDashboard() {
 					</Alert>
 				)}
 
-				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<h1 className="font-bold text-2xl text-foreground">
-							Welcome back, {profile?.full_name?.split(" ")[0]}
-						</h1>
-						<p className="text-muted-foreground">
-							Here's what's happening with your jobs
-						</p>
-					</div>
-					<Link href="/builder/post-job">
-						<Button disabled={isBlocked}>
-							<Plus className="mr-2 h-4 w-4" />
-							Post a Job
-						</Button>
-					</Link>
-				</div>
+				<PageHeader
+					title={`Welcome back, ${profile?.full_name?.split(" ")[0] || ""}`}
+					description="Here's what's happening with your jobs"
+					actions={
+						<Link href="/builder/post-job">
+							<Button disabled={isBlocked}>
+								<Plus className="mr-2 h-4 w-4" />
+								Post a Job
+							</Button>
+						</Link>
+					}
+				/>
 
 				{/* Stats Grid */}
 				<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -181,15 +179,13 @@ export default function BuilderDashboard() {
 							{loading ? (
 								<div className="space-y-3">
 									{[1, 2, 3].map((i) => (
-										<div
-											key={i}
-											className="h-16 animate-pulse rounded-lg bg-muted"
-										/>
+										<Skeleton key={i} className="h-16" />
 									))}
 								</div>
 							) : jobs.length === 0 ? (
-								<div className="py-8 text-center text-muted-foreground">
-									<p>No jobs posted yet</p>
+								<div className="py-8 text-center">
+									<Briefcase className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+									<p className="text-muted-foreground">No jobs posted yet</p>
 									<Link href="/builder/post-job">
 										<Button variant="link" className="mt-2">
 											Post your first job
@@ -269,16 +265,14 @@ export default function BuilderDashboard() {
 							{loading ? (
 								<div className="space-y-3">
 									{[1, 2, 3].map((i) => (
-										<div
-											key={i}
-											className="h-16 animate-pulse rounded-lg bg-muted"
-										/>
+										<Skeleton key={i} className="h-16" />
 									))}
 								</div>
 							) : recentBids.length === 0 ? (
-								<div className="py-8 text-center text-muted-foreground">
-									<p>No bids received yet</p>
-									<p className="mt-1 text-sm">
+								<div className="py-8 text-center">
+									<FileText className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+									<p className="text-muted-foreground">No bids received yet</p>
+									<p className="mt-1 text-sm text-muted-foreground">
 										Post a job to start receiving bids
 									</p>
 								</div>

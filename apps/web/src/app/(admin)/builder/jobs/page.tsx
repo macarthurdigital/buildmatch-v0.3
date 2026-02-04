@@ -1,11 +1,13 @@
 "use client";
 import { format } from "date-fns";
-import { Calendar, MapPin, Plus, Search } from "lucide-react";
+import { Briefcase, Calendar, MapPin, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -77,20 +79,18 @@ export default function BuilderJobs() {
 	return (
 		<PortalLayout type="builder">
 			<div className="space-y-6">
-				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<h1 className="font-bold text-2xl text-foreground">My Jobs</h1>
-						<p className="text-muted-foreground">
-							Manage and track all your posted jobs
-						</p>
-					</div>
-					<Button asChild>
-						<Link href="/builder/post-job">
-							<Plus className="mr-2 h-4 w-4" />
-							Post a Job
-						</Link>
-					</Button>
-				</div>
+				<PageHeader
+					title="My Jobs"
+					description="Manage and track all your posted jobs"
+					actions={
+						<Button asChild>
+							<Link href="/builder/post-job">
+								<Plus className="mr-2 h-4 w-4" />
+								Post a Job
+							</Link>
+						</Button>
+					}
+				/>
 
 				{/* Filters */}
 				<div className="flex flex-col gap-4 sm:flex-row">
@@ -121,12 +121,13 @@ export default function BuilderJobs() {
 				{loading ? (
 					<div className="space-y-4">
 						{[1, 2, 3].map((i) => (
-							<div key={i} className="h-32 animate-pulse rounded-lg bg-muted" />
+							<Skeleton key={i} className="h-32" />
 						))}
 					</div>
 				) : filteredJobs.length === 0 ? (
 					<Card>
 						<CardContent className="py-12 text-center">
+							<Briefcase className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
 							<p className="mb-4 text-muted-foreground">
 								{jobs.length === 0
 									? "You haven't posted any jobs yet"

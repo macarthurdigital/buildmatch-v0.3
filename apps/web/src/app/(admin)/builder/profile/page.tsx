@@ -1,6 +1,7 @@
 "use client";
 import { Building, Save, User } from "lucide-react";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Button } from "@/components/ui/button";
@@ -72,29 +73,27 @@ export default function BuilderProfilePage() {
 	return (
 		<PortalLayout type="builder">
 			<div className="space-y-6">
-				<div className="flex items-center justify-between">
-					<div className="flex items-center gap-4">
-						<div>
-							<h1 className="font-bold text-2xl text-foreground">My Profile</h1>
-							<p className="text-muted-foreground">
-								Manage your account details
-							</p>
+				<PageHeader
+					title="My Profile"
+					description="Manage your account details"
+					actions={
+						<div className="flex items-center gap-4">
+							{!profileRating.loading && profile && (
+								<ProfileRatingBadge
+									avgRating={profileRating.avgRating}
+									totalReviews={profileRating.totalReviews}
+									size="md"
+									profileId={profile.id}
+									profileName={profile.full_name}
+								/>
+							)}
+							<Button onClick={handleSave} disabled={saving} className="gap-2">
+								<Save className="h-4 w-4" />
+								{saving ? "Saving..." : "Save Changes"}
+							</Button>
 						</div>
-						{!profileRating.loading && profile && (
-							<ProfileRatingBadge
-								avgRating={profileRating.avgRating}
-								totalReviews={profileRating.totalReviews}
-								size="md"
-								profileId={profile.id}
-								profileName={profile.full_name}
-							/>
-						)}
-					</div>
-					<Button onClick={handleSave} disabled={saving} className="gap-2">
-						<Save className="h-4 w-4" />
-						{saving ? "Saving..." : "Save Changes"}
-					</Button>
-				</div>
+					}
+				/>
 
 				<div className="grid gap-6 lg:grid-cols-2">
 					<Card>

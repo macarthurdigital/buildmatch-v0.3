@@ -1,6 +1,7 @@
 "use client";
 import { Copy, Link as LinkIcon, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -264,12 +265,10 @@ export default function BuilderCompanyPage() {
 	return (
 		<PortalLayout type="builder">
 			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-2xl text-foreground">Company</h1>
-					<p className="text-muted-foreground">
-						Invite site managers and approve access to your company.
-					</p>
-				</div>
+				<PageHeader
+					title="Company"
+					description="Invite site managers and approve access to your company."
+				/>
 
 				{loading ? (
 					<Card>

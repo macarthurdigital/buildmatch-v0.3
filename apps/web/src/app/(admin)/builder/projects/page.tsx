@@ -10,10 +10,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -111,20 +113,18 @@ export default function BuilderProjects() {
 	return (
 		<PortalLayout type="builder">
 			<div className="space-y-6">
-				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<h1 className="font-bold text-2xl text-foreground">My Projects</h1>
-						<p className="text-muted-foreground">
-							Manage your construction projects and group jobs by site
-						</p>
-					</div>
-					<Button asChild>
-						<Link href="/builder/projects/new">
-							<Plus className="mr-2 h-4 w-4" />
-							New Project
-						</Link>
-					</Button>
-				</div>
+				<PageHeader
+					title="My Projects"
+					description="Manage your construction projects and group jobs by site"
+					actions={
+						<Button asChild>
+							<Link href="/builder/projects/new">
+								<Plus className="mr-2 h-4 w-4" />
+								New Project
+							</Link>
+						</Button>
+					}
+				/>
 
 				{/* Search */}
 				<div className="relative max-w-md">
@@ -141,12 +141,13 @@ export default function BuilderProjects() {
 				{loading ? (
 					<div className="space-y-4">
 						{[1, 2, 3].map((i) => (
-							<div key={i} className="h-32 animate-pulse rounded-lg bg-muted" />
+							<Skeleton key={i} className="h-32" />
 						))}
 					</div>
 				) : filteredProjects.length === 0 ? (
 					<Card>
 						<CardContent className="py-12 text-center">
+							<FolderOpen className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
 							<Building2 className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
 							<p className="mb-4 text-muted-foreground">
 								{projects.length === 0

@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -277,17 +279,11 @@ export default function PreferredContacts() {
 
 	return (
 		<PortalLayout type="builder">
-			<div className="space-y-8">
-				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<h1 className="font-bold text-2xl text-foreground">
-							Preferred Contacts
-						</h1>
-						<p className="text-muted-foreground">
-							Your favourite subcontractors for quick access
-						</p>
-					</div>
-				</div>
+			<div className="space-y-6">
+				<PageHeader
+					title="Preferred Contacts"
+					description="Your favourite subcontractors for quick access"
+				/>
 
 				{/* Recommendations Section */}
 				{!loadingRecs && recommendations.length > 0 && (
@@ -394,7 +390,7 @@ export default function PreferredContacts() {
 				{loading ? (
 					<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 						{[1, 2, 3].map((i) => (
-							<div key={i} className="h-48 animate-pulse rounded-lg bg-muted" />
+							<Skeleton key={i} className="h-48" />
 						))}
 					</div>
 				) : filteredContacts.length === 0 ? (

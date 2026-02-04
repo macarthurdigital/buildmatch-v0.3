@@ -13,6 +13,7 @@ import {
 	Zap,
 } from "lucide-react";
 import Link from "next/link";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,15 +122,11 @@ export default function BuilderPremium() {
 
 	return (
 		<PortalLayout type="builder">
-			<div className="space-y-8">
-				<div>
-					<h1 className="mb-2 font-bold text-3xl text-foreground">
-						Builder Plans
-					</h1>
-					<p className="text-muted-foreground">
-						Start free, pay only when you are ready to scale
-					</p>
-				</div>
+			<div className="space-y-6">
+				<PageHeader
+					title="Builder Plans"
+					description="Start free, pay only when you are ready to scale"
+				/>
 
 				{loading ? (
 					<Card>
