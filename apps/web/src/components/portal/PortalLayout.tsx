@@ -2,6 +2,7 @@
 import {
 	Briefcase,
 	Building2,
+	ClipboardList,
 	Crown,
 	FileText,
 	FolderOpen,
@@ -9,9 +10,11 @@ import {
 	HardHat,
 	Heart,
 	LayoutDashboard,
+	List,
 	LogOut,
 	Menu,
 	MessageSquare,
+	Search,
 	Star,
 	User,
 	X,
@@ -109,18 +112,21 @@ export default function PortalLayout({ children, type }: PortalLayoutProps) {
 			label: "My Jobs",
 			icon: Briefcase,
 			badge: 0,
+			group: "Jobs",
 		},
 		{
 			href: "/subcontractor/jobs",
 			label: "Available Jobs",
-			icon: FileText,
+			icon: Search,
 			badge: 0,
+			group: "Jobs",
 		},
 		{
 			href: "/subcontractor/my-bids",
 			label: "My Bids",
-			icon: FileText,
+			icon: ClipboardList,
 			badge: 0,
+			group: "Jobs",
 		},
 		{
 			href: "/subcontractor/messages",
@@ -155,7 +161,7 @@ export default function PortalLayout({ children, type }: PortalLayoutProps) {
 	];
 
 	return (
-		<div className="min-h-screen bg-white">
+		<div className="flex min-h-screen flex-col bg-white">
 			{/* Header */}
 			<header className="sticky top-0 z-50 border-border border-b bg-card">
 				<div className="container mx-auto flex h-16 items-center justify-between px-4">
@@ -219,35 +225,48 @@ export default function PortalLayout({ children, type }: PortalLayoutProps) {
 				</div>
 			</header>
 
-			<div className="flex">
+			<div className="flex min-h-0 flex-1 overflow-hidden">
 				{/* Sidebar - Desktop */}
-				<aside className="hidden min-h-[calc(100vh-4rem)] w-64 flex-col border-border border-r bg-card/50 md:flex">
+				<aside className="hidden h-[calc(100vh-4rem)] w-64 flex-col border-border border-r bg-card/50 md:flex">
 					<nav className="flex-1 space-y-1 p-4">
-						{navItems.map((item) => {
+						{navItems.map((item, index) => {
 							const ItemIcon = item.icon;
 							const isActive = pathname === item.href;
+							const prevItem = index > 0 ? navItems[index - 1] : null;
+							const itemWithGroup = item as typeof item & { group?: string };
+							const showGroupLabel =
+								type === "subcontractor" &&
+								itemWithGroup.group &&
+								(!prevItem || (prevItem as typeof prevItem & { group?: string }).group !== itemWithGroup.group);
+
 							return (
-								<Link
-									key={item.href}
-									href={item.href as any}
-									className={cn(
-										"flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
-										isActive
-											? "bg-primary text-primary-foreground"
-											: "text-muted-foreground hover:bg-secondary hover:text-foreground",
+								<div key={item.href}>
+									{showGroupLabel && (
+										<div className="mb-2 mt-4 px-3 text-muted-foreground text-xs font-semibold uppercase tracking-wider first:mt-0">
+											{itemWithGroup.group}
+										</div>
 									)}
-								>
-									<ItemIcon className="h-4 w-4" />
-									<span className="flex-1">{item.label}</span>
-									{item.badge > 0 && (
-										<Badge
-											variant="destructive"
-											className="flex h-5 min-w-5 items-center justify-center p-0 text-xs"
-										>
-											{item.badge > 99 ? "99+" : item.badge}
-										</Badge>
-									)}
-								</Link>
+									<Link
+										href={item.href as any}
+										className={cn(
+											"flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
+											isActive
+												? "bg-primary text-primary-foreground"
+												: "text-muted-foreground hover:bg-secondary hover:text-foreground",
+										)}
+									>
+										<ItemIcon className="h-4 w-4" />
+										<span className="flex-1">{item.label}</span>
+										{item.badge > 0 && (
+											<Badge
+												variant="destructive"
+												className="flex h-5 min-w-5 items-center justify-center p-0 text-xs"
+											>
+												{item.badge > 99 ? "99+" : item.badge}
+											</Badge>
+										)}
+									</Link>
+								</div>
 							);
 						})}
 					</nav>
@@ -297,32 +316,48 @@ export default function PortalLayout({ children, type }: PortalLayoutProps) {
 								))}
 							</div>
 							<nav className="space-y-1">
-								{navItems.map((item) => {
+								{navItems.map((item, index) => {
 									const ItemIcon = item.icon;
 									const isActive = pathname === item.href;
+									const prevItem = index > 0 ? navItems[index - 1] : null;
+									const itemWithGroup = item as typeof item & { group?: string };
+									const prevItemWithGroup = prevItem
+										? (prevItem as typeof prevItem & { group?: string })
+										: null;
+									const showGroupLabel =
+										type === "subcontractor" &&
+										itemWithGroup.group &&
+										(!prevItemWithGroup || prevItemWithGroup.group !== itemWithGroup.group);
+
 									return (
-										<Link
-											key={item.href}
-											href={item.href as any}
-											onClick={() => setMobileMenuOpen(false)}
-											className={cn(
-												"flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
-												isActive
-													? "bg-primary text-primary-foreground"
-													: "text-muted-foreground hover:bg-secondary hover:text-foreground",
+										<div key={item.href}>
+											{showGroupLabel && (
+												<div className="mb-2 mt-4 px-3 text-muted-foreground text-xs font-semibold uppercase tracking-wider first:mt-0">
+													{itemWithGroup.group}
+												</div>
 											)}
-										>
-											<ItemIcon className="h-4 w-4" />
-											<span className="flex-1">{item.label}</span>
-											{item.badge > 0 && (
-												<Badge
-													variant="destructive"
-													className="flex h-5 min-w-5 items-center justify-center p-0 text-xs"
-												>
-													{item.badge > 99 ? "99+" : item.badge}
-												</Badge>
-											)}
-										</Link>
+											<Link
+												href={item.href as any}
+												onClick={() => setMobileMenuOpen(false)}
+												className={cn(
+													"flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
+													isActive
+														? "bg-primary text-primary-foreground"
+														: "text-muted-foreground hover:bg-secondary hover:text-foreground",
+												)}
+											>
+												<ItemIcon className="h-4 w-4" />
+												<span className="flex-1">{item.label}</span>
+												{item.badge > 0 && (
+													<Badge
+														variant="destructive"
+														className="flex h-5 min-w-5 items-center justify-center p-0 text-xs"
+													>
+														{item.badge > 99 ? "99+" : item.badge}
+													</Badge>
+												)}
+											</Link>
+										</div>
 									);
 								})}
 								{hasDualAccess && (
@@ -352,7 +387,9 @@ export default function PortalLayout({ children, type }: PortalLayoutProps) {
 				)}
 
 				{/* Main Content */}
-				<main className="flex-1 p-6">{children}</main>
+				<main className="flex h-[calc(100vh-4rem)] flex-1 flex-col overflow-y-auto p-6">
+					<div className="mx-auto w-full max-w-6xl">{children}</div>
+				</main>
 			</div>
 
 			{/* Support Chat Widget */}

@@ -14,17 +14,10 @@ function MessagesContent() {
 export default function SubcontractorMessages() {
 	return (
 		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-2xl">Messages</h1>
-					<p className="text-muted-foreground">
-						Chat directly with builders about jobs
-					</p>
-				</div>
-
+			<div className="flex h-[calc(100vh-8rem)] -m-6">
 				<Suspense
 					fallback={
-						<div className="flex items-center justify-center py-12">
+						<div className="flex w-full items-center justify-center">
 							<div className="animate-pulse text-muted-foreground">
 								Loading messages...
 							</div>

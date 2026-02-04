@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Tooltip,
 	TooltipContent,
@@ -197,14 +199,10 @@ export default function SubcontractorDashboard() {
 	return (
 		<PortalLayout type="subcontractor">
 			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-2xl text-foreground">
-						Welcome back, {profile?.full_name?.split(" ")[0]}
-					</h1>
-					<p className="text-muted-foreground">
-						Find jobs and manage your bids
-					</p>
-				</div>
+				<PageHeader
+					title={`Welcome back, ${profile?.full_name?.split(" ")[0] || ""}`}
+					description="Find jobs and manage your bids"
+				/>
 
 				<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
 					<Card className="bg-gradient-to-br from-sky-100/80 to-sky-50/40 dark:from-sky-500/10 dark:to-sky-500/5">
@@ -431,16 +429,14 @@ export default function SubcontractorDashboard() {
 							{loading ? (
 								<div className="space-y-3">
 									{[1, 2, 3].map((i) => (
-										<div
-											key={i}
-											className="h-16 animate-pulse rounded-lg bg-muted"
-										/>
+										<Skeleton key={i} className="h-16" />
 									))}
 								</div>
 							) : availableJobs.length === 0 ? (
-								<p className="py-8 text-center text-muted-foreground">
-									No jobs available
-								</p>
+								<div className="py-8 text-center">
+									<FileText className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+									<p className="text-muted-foreground">No jobs available</p>
+								</div>
 							) : (
 								<div className="space-y-3">
 									{availableJobs.map((job) => (
@@ -468,16 +464,14 @@ export default function SubcontractorDashboard() {
 							{loading ? (
 								<div className="space-y-3">
 									{[1, 2, 3].map((i) => (
-										<div
-											key={i}
-											className="h-16 animate-pulse rounded-lg bg-muted"
-										/>
+										<Skeleton key={i} className="h-16" />
 									))}
 								</div>
 							) : myBids.length === 0 ? (
-								<p className="py-8 text-center text-muted-foreground">
-									No bids yet
-								</p>
+								<div className="py-8 text-center">
+									<Briefcase className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+									<p className="text-muted-foreground">No bids yet</p>
+								</div>
 							) : (
 								<div className="space-y-3">
 									{myBids.map((bid) => (

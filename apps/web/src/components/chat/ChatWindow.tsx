@@ -1,7 +1,9 @@
-import { ArrowLeft, MessageSquare } from "lucide-react";
+import { ArrowLeft, MessageSquare, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/useAuth";
 import { Conversation, useConversations, useMessages } from "@/hooks/useChat";
 import { cn } from "@/lib/utils";
@@ -25,11 +27,21 @@ export default function ChatWindow({ initialConversationId }: ChatWindowProps) {
 		sendMessage,
 	} = useMessages(selectedId);
 	const [showList, setShowList] = useState(true);
+	const [searchQuery, setSearchQuery] = useState("");
 
 	const selectedConversation = conversations.find((c) => c.id === selectedId);
 
-	// On mobile, show list or messages but not both
-	const isMobileView = typeof window !== "undefined" && window.innerWidth < 768;
+	// Filter conversations by search query
+	const filteredConversations = conversations.filter((conv) => {
+		if (!searchQuery) return true;
+		const query = searchQuery.toLowerCase();
+		return (
+			conv.other_user?.full_name?.toLowerCase().includes(query) ||
+			conv.other_user?.company_name?.toLowerCase().includes(query) ||
+			conv.job?.title?.toLowerCase().includes(query) ||
+			conv.last_message?.content?.toLowerCase().includes(query)
+		);
+	});
 
 	useEffect(() => {
 		if (initialConversationId) {
@@ -56,60 +68,100 @@ export default function ChatWindow({ initialConversationId }: ChatWindowProps) {
 	};
 
 	return (
-		<Card className="flex h-[600px] overflow-hidden">
-			{/* Conversation List */}
+		<div className="flex h-full w-full overflow-hidden rounded-lg border bg-card shadow-sm">
+			{/* Conversation List Sidebar */}
 			<div
 				className={cn(
-					"flex w-full flex-col border-r md:w-80",
+					"flex w-full flex-col border-r bg-muted/30 transition-all md:w-80",
 					!showList && "hidden md:flex",
 				)}
 			>
-				<div className="border-b p-4">
-					<h2 className="flex items-center gap-2 font-semibold">
-						<MessageSquare className="h-5 w-5" />
-						Messages
-					</h2>
+				{/* Header */}
+				<div className="border-b bg-card p-4">
+					<div className="mb-3 flex items-center justify-between">
+						<h2 className="flex items-center gap-2 font-semibold text-lg">
+							<MessageSquare className="h-5 w-5" />
+							Messages
+						</h2>
+					</div>
+					<div className="relative">
+						<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+						<Input
+							placeholder="Search conversations..."
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							className="pl-9"
+						/>
+					</div>
 				</div>
+
+				{/* Conversation List */}
 				<div className="flex-1 overflow-hidden">
-					<ConversationList
-						conversations={conversations}
-						selectedId={selectedId}
-						onSelect={handleSelectConversation}
-						loading={convoLoading}
-					/>
+					{filteredConversations.length === 0 && !convoLoading ? (
+						<div className="flex h-full flex-col items-center justify-center p-4 text-center">
+							<MessageSquare className="mb-2 h-10 w-10 text-muted-foreground/50" />
+							<p className="text-muted-foreground text-sm">No conversations found</p>
+							{searchQuery && (
+								<p className="mt-1 text-muted-foreground/70 text-xs">
+									Try a different search term
+								</p>
+							)}
+						</div>
+					) : (
+						<ConversationList
+							conversations={filteredConversations}
+							selectedId={selectedId}
+							onSelect={handleSelectConversation}
+							loading={convoLoading}
+						/>
+					)}
 				</div>
 			</div>
 
 			{/* Message Area */}
-			<div className={cn("flex flex-1 flex-col", showList && "hidden md:flex")}>
+			<div
+				className={cn(
+					"flex flex-1 flex-col bg-background",
+					showList && "hidden md:flex",
+				)}
+			>
 				{selectedConversation ? (
 					<>
-						{/* Header */}
-						<div className="flex items-center gap-3 border-b p-4">
+						{/* Chat Header */}
+						<div className="flex items-center gap-3 border-b bg-card p-4">
 							<Button
 								variant="ghost"
 								size="icon"
 								className="md:hidden"
 								onClick={handleBack}
 							>
-								<ArrowLeft className="h-4 w-4" />
+								<ArrowLeft className="h-5 w-5" />
 							</Button>
-							<div>
-								<h3 className="font-medium">
+							<div className="min-w-0 flex-1">
+								<h3 className="truncate font-semibold">
 									{selectedConversation.other_user?.full_name || "Unknown User"}
 								</h3>
-								{selectedConversation.other_user?.company_name && (
-									<p className="text-muted-foreground text-sm">
-										{selectedConversation.other_user.company_name}
-									</p>
-								)}
-								{selectedConversation.job && (
-									<p className="text-primary text-xs">
-										Re: {selectedConversation.job.title}
-									</p>
-								)}
+								<div className="flex items-center gap-2">
+									{selectedConversation.other_user?.company_name && (
+										<p className="truncate text-muted-foreground text-sm">
+											{selectedConversation.other_user.company_name}
+										</p>
+									)}
+									{selectedConversation.job && (
+										<>
+											{selectedConversation.other_user?.company_name && (
+												<span className="text-muted-foreground">•</span>
+											)}
+											<p className="truncate text-primary text-sm font-medium">
+												{selectedConversation.job.title}
+											</p>
+										</>
+									)}
+								</div>
 							</div>
 						</div>
+
+						<Separator />
 
 						{/* Messages */}
 						<MessageList
@@ -118,21 +170,26 @@ export default function ChatWindow({ initialConversationId }: ChatWindowProps) {
 							loading={msgLoading}
 						/>
 
+						<Separator />
+
 						{/* Input */}
 						<MessageInput onSend={sendMessage} />
 					</>
 				) : (
-					<div className="flex flex-1 items-center justify-center p-4 text-center">
-						<div>
-							<MessageSquare className="mx-auto mb-3 h-12 w-12 text-muted-foreground/50" />
-							<p className="text-muted-foreground">Select a conversation</p>
-							<p className="mt-1 text-muted-foreground/70 text-sm">
-								Choose a conversation from the list to start messaging
+					<div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+						<div className="max-w-sm">
+							<div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+								<MessageSquare className="h-8 w-8 text-muted-foreground/50" />
+							</div>
+							<h3 className="mb-2 font-semibold text-lg">No conversation selected</h3>
+							<p className="text-muted-foreground text-sm">
+								Choose a conversation from the list to start messaging, or start a
+								new conversation from a job or bid.
 							</p>
 						</div>
 					</div>
 				)}
 			</div>
-		</Card>
+		</div>
 	);
 }

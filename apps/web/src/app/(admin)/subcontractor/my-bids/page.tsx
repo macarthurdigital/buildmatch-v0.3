@@ -1,8 +1,9 @@
 "use client";
 import { format } from "date-fns";
-import { Calendar, Clock, DollarSign, Eye, MapPin } from "lucide-react";
+import { Calendar, ClipboardList, Clock, DollarSign, Eye, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -181,12 +182,10 @@ export default function MyBids() {
 	return (
 		<PortalLayout type="subcontractor">
 			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-3xl text-foreground">My Bids</h1>
-					<p className="mt-1 text-muted-foreground">
-						Track the status of all your submitted bids
-					</p>
-				</div>
+				<PageHeader
+					title="My Bids"
+					description="Track the status of all your submitted bids"
+				/>
 
 				{loading ? (
 					<div className="grid gap-4">
@@ -203,6 +202,7 @@ export default function MyBids() {
 				) : bids.length === 0 ? (
 					<Card>
 						<CardContent className="p-12 text-center">
+							<ClipboardList className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
 							<p className="mb-4 text-muted-foreground">
 								You haven't submitted any bids yet
 							</p>

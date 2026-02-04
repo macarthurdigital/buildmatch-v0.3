@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -314,12 +315,10 @@ export default function SubcontractorMyJobs() {
 	return (
 		<PortalLayout type="subcontractor">
 			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-2xl">My Jobs</h1>
-					<p className="text-muted-foreground">
-						Manage your active jobs and view your work history
-					</p>
-				</div>
+				<PageHeader
+					title="My Jobs"
+					description="Manage your active jobs and view your work history"
+				/>
 
 				<Tabs defaultValue="active" className="space-y-6">
 					<TabsList>

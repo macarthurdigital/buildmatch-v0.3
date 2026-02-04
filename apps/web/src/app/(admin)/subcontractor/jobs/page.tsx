@@ -1,6 +1,7 @@
 "use client";
 import { formatDistanceToNow } from "date-fns";
 import {
+	Briefcase,
 	Building,
 	Calendar,
 	CheckCircle,
@@ -13,12 +14,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import BuilderProfileDialog from "@/components/profile/BuilderProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -209,12 +212,10 @@ export default function SubcontractorJobs() {
 	return (
 		<PortalLayout type="subcontractor">
 			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-2xl text-foreground">Browse Jobs</h1>
-					<p className="text-muted-foreground">
-						Find work that matches your trade
-					</p>
-				</div>
+				<PageHeader
+					title="Browse Jobs"
+					description="Find work that matches your trade"
+				/>
 
 				<Card>
 					<CardContent className="pt-6">
@@ -265,7 +266,7 @@ export default function SubcontractorJobs() {
 						{[1, 2, 3, 4].map((i) => (
 							<Card key={i}>
 								<CardContent className="pt-6">
-									<div className="h-24 animate-pulse rounded-lg bg-muted" />
+									<Skeleton className="h-24" />
 								</CardContent>
 							</Card>
 						))}
@@ -273,9 +274,12 @@ export default function SubcontractorJobs() {
 				) : filteredJobs.length === 0 ? (
 					<Card>
 						<CardContent className="pt-6">
-							<p className="py-12 text-center text-muted-foreground">
-								No jobs found matching your criteria
-							</p>
+							<div className="py-12 text-center">
+								<Briefcase className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+								<p className="text-muted-foreground">
+									No jobs found matching your criteria
+								</p>
+							</div>
 						</CardContent>
 					</Card>
 				) : (

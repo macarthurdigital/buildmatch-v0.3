@@ -46,55 +46,81 @@ export default function ConversationList({
 
 	return (
 		<ScrollArea className="h-full">
-			<div className="space-y-1 p-2">
-				{conversations.map((conv) => (
-					<button
-						key={conv.id}
-						onClick={() => onSelect(conv.id)}
-						className={cn(
-							"w-full rounded-lg p-3 text-left transition-colors",
-							"hover:bg-accent",
-							selectedId === conv.id && "bg-accent",
-						)}
-					>
-						<div className="flex items-start justify-between gap-2">
-							<div className="min-w-0 flex-1">
-								<div className="flex items-center gap-2">
-									<span className="truncate font-medium">
-										{conv.other_user?.full_name || "Unknown User"}
-									</span>
-									{(conv.unread_count ?? 0) > 0 && (
-										<Badge variant="default" className="h-5 px-1.5 text-xs">
-											{conv.unread_count}
-										</Badge>
+			<div className="p-2">
+				{conversations.length === 0 ? (
+					<div className="flex h-48 flex-col items-center justify-center p-4 text-center">
+						<MessageSquare className="mb-2 h-10 w-10 text-muted-foreground/50" />
+						<p className="text-muted-foreground text-sm">No conversations found</p>
+					</div>
+				) : (
+					<div className="space-y-1">
+						{conversations.map((conv) => (
+							<button
+								key={conv.id}
+								onClick={() => onSelect(conv.id)}
+								className={cn(
+									"w-full rounded-lg p-3 text-left transition-all",
+									"hover:bg-accent/50 focus:bg-accent/50 focus:outline-none",
+									selectedId === conv.id &&
+										"bg-accent shadow-sm ring-2 ring-primary/20",
+								)}
+							>
+								<div className="flex items-start justify-between gap-2">
+									<div className="min-w-0 flex-1">
+										<div className="flex items-center gap-2">
+											<span
+												className={cn(
+													"truncate font-medium",
+													selectedId === conv.id && "font-semibold",
+												)}
+											>
+												{conv.other_user?.full_name || "Unknown User"}
+											</span>
+											{(conv.unread_count ?? 0) > 0 && (
+												<Badge
+													variant="default"
+													className="h-5 min-w-5 px-1.5 text-xs font-semibold"
+												>
+													{conv.unread_count > 99 ? "99+" : conv.unread_count}
+												</Badge>
+											)}
+										</div>
+										{conv.other_user?.company_name && (
+											<p className="truncate text-muted-foreground text-xs">
+												{conv.other_user.company_name}
+											</p>
+										)}
+										{conv.job && (
+											<p className="mt-0.5 truncate text-primary text-xs font-medium">
+												{conv.job.title}
+											</p>
+										)}
+									</div>
+									{conv.last_message && (
+										<span className="whitespace-nowrap text-muted-foreground text-xs">
+											{formatDistanceToNow(new Date(conv.last_message.created_at), {
+												addSuffix: false,
+											})}
+										</span>
 									)}
 								</div>
-								{conv.other_user?.company_name && (
-									<p className="truncate text-muted-foreground text-xs">
-										{conv.other_user.company_name}
+								{conv.last_message && (
+									<p
+										className={cn(
+											"mt-1.5 truncate text-sm",
+											selectedId === conv.id
+												? "text-foreground"
+												: "text-muted-foreground",
+											(conv.unread_count ?? 0) > 0 && "font-medium",
+										)}
+									>
+										{conv.last_message.content}
 									</p>
 								)}
-								{conv.job && (
-									<p className="mt-0.5 truncate text-primary text-xs">
-										Re: {conv.job.title}
-									</p>
-								)}
-							</div>
-							{conv.last_message && (
-								<span className="whitespace-nowrap text-muted-foreground text-xs">
-									{formatDistanceToNow(new Date(conv.last_message.created_at), {
-										addSuffix: false,
-									})}
-								</span>
-							)}
-						</div>
-						{conv.last_message && (
-							<p className="mt-1 truncate text-muted-foreground text-sm">
-								{conv.last_message.content}
-							</p>
-						)}
-					</button>
-				))}
+							</button>
+						))}
+					</div>
+				)}
 			</div>
 		</ScrollArea>
 	);

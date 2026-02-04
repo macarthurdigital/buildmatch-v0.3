@@ -2,6 +2,7 @@
 import { formatDistanceToNow } from "date-fns";
 import { Clock, Eye, EyeOff, Star, TrendingUp, User } from "lucide-react";
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import BlindReviewNotice from "@/components/reviews/BlindReviewNotice";
 import CategoryRating from "@/components/reviews/CategoryRating";
@@ -220,12 +221,10 @@ export default function SubcontractorReviews() {
 	return (
 		<PortalLayout type="subcontractor">
 			<div className="space-y-6">
-				<div>
-					<h1 className="font-bold text-2xl text-foreground">My Reviews</h1>
-					<p className="text-muted-foreground">
-						See what builders say about your work
-					</p>
-				</div>
+				<PageHeader
+					title="My Reviews"
+					description="See what builders say about your work"
+				/>
 
 				{/* Badges Section */}
 				{myBadges.length > 0 && (

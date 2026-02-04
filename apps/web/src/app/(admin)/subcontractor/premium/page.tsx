@@ -9,6 +9,7 @@ import {
 	TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,15 +66,11 @@ const standardFeatures = [
 export default function SubcontractorPremium() {
 	return (
 		<PortalLayout type="subcontractor">
-			<div className="space-y-8">
-				<div>
-					<h1 className="mb-2 font-bold text-3xl text-foreground">
-						Premium Subscription
-					</h1>
-					<p className="text-muted-foreground">
-						Priority placement, faster alerts, and powerful analytics
-					</p>
-				</div>
+			<div className="space-y-6">
+				<PageHeader
+					title="Premium Subscription"
+					description="Priority placement, faster alerts, and powerful analytics"
+				/>
 
 				{/* Compare Plans */}
 				<div className="grid gap-6 md:grid-cols-2">
