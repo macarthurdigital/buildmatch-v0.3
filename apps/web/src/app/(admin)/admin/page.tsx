@@ -378,16 +378,69 @@ export default function AdminDashboard() {
 		app: SubcontractorApplicationData,
 	) => {
 		try {
-			const { error } = await supabase
+			logger.info("Approving subcontractor application:", {
+				appId: app.id,
+				profileId: app.profile_id,
+				userId: app.user_id,
+				adminUserId: user?.id,
+			});
+
+			// Update subcontractor_profiles table
+			const { error: subProfileError, data: subProfileData } = await supabase
 				.from("subcontractor_profiles")
 				.update({
 					application_status: "approved",
 					reviewed_at: new Date().toISOString(),
 					reviewed_by: user?.id,
 				})
-				.eq("id", app.id);
+				.eq("id", app.id)
+				.select();
 
-			if (error) throw error;
+			if (subProfileError) {
+				logger.error("Error updating subcontractor_profiles:", subProfileError);
+				throw subProfileError;
+			}
+
+			logger.info("Updated subcontractor_profiles:", subProfileData);
+
+			// Also update profiles table application_status
+			const { error: profileError, data: profileData } = await supabase
+				.from("profiles")
+				.update({
+					application_status: "approved",
+					reviewed_at: new Date().toISOString(),
+					reviewed_by: user?.id,
+				})
+				.eq("id", app.profile_id)
+				.select();
+
+			if (profileError) {
+				logger.error("Error updating profiles:", profileError);
+				throw profileError;
+			}
+
+			logger.info("Updated profiles:", profileData);
+
+			// Verify the update worked
+			const { data: verifyData, error: verifyError } = await supabase
+				.from("profiles")
+				.select("application_status")
+				.eq("id", app.profile_id)
+				.single();
+
+			if (verifyError) {
+				logger.error("Error verifying profile update:", verifyError);
+				throw new Error(`Failed to verify update: ${verifyError.message}`);
+			}
+
+			if (verifyData?.application_status !== "approved") {
+				logger.error("Profile status not updated correctly:", verifyData);
+				throw new Error(
+					`Profile status is still ${verifyData?.application_status}, not approved`,
+				);
+			}
+
+			logger.info("Profile update verified:", verifyData);
 
 			await supabase.from("notifications").insert({
 				user_id: app.user_id,
@@ -407,7 +460,7 @@ export default function AdminDashboard() {
 				});
 			} catch (emailError) {
 				logger.error("Failed to send approval email:", emailError);
-				// Don't fail approval if email fails
+				// Don't fail approval if email fails - just log it
 			}
 
 			toast({
@@ -416,9 +469,10 @@ export default function AdminDashboard() {
 			});
 			fetchAllData();
 		} catch (error: any) {
+			logger.error("Error approving subcontractor application:", error);
 			toast({
 				title: "Error",
-				description: error.message,
+				description: error.message || "Failed to approve application. Check console for details.",
 				variant: "destructive",
 			});
 		}
@@ -437,7 +491,8 @@ export default function AdminDashboard() {
 		}
 
 		try {
-			const { error } = await supabase
+			// Update subcontractor_profiles table
+			const { error: subProfileError } = await supabase
 				.from("subcontractor_profiles")
 				.update({
 					application_status: "rejected",
@@ -447,7 +502,19 @@ export default function AdminDashboard() {
 				})
 				.eq("id", app.id);
 
-			if (error) throw error;
+			if (subProfileError) throw subProfileError;
+
+			// Also update profiles table application_status
+			const { error: profileError } = await supabase
+				.from("profiles")
+				.update({
+					application_status: "rejected",
+					reviewed_at: new Date().toISOString(),
+					reviewed_by: user?.id,
+				})
+				.eq("id", app.profile_id);
+
+			if (profileError) throw profileError;
 
 			await supabase.from("notifications").insert({
 				user_id: app.user_id,
@@ -487,16 +554,49 @@ export default function AdminDashboard() {
 
 	const approveBuilderApplication = async (app: BuilderApplicationData) => {
 		try {
-			const { error } = await supabase
+			logger.info("Approving builder application:", {
+				appId: app.id,
+				userId: app.user_id,
+				adminUserId: user?.id,
+			});
+
+			const { error, data } = await supabase
 				.from("profiles")
 				.update({
 					application_status: "approved",
 					reviewed_at: new Date().toISOString(),
 					reviewed_by: user?.id,
 				})
-				.eq("id", app.id);
+				.eq("id", app.id)
+				.select();
 
-			if (error) throw error;
+			if (error) {
+				logger.error("Error updating profiles:", error);
+				throw error;
+			}
+
+			logger.info("Updated profiles:", data);
+
+			// Verify the update worked
+			const { data: verifyData, error: verifyError } = await supabase
+				.from("profiles")
+				.select("application_status")
+				.eq("id", app.id)
+				.single();
+
+			if (verifyError) {
+				logger.error("Error verifying profile update:", verifyError);
+				throw new Error(`Failed to verify update: ${verifyError.message}`);
+			}
+
+			if (verifyData?.application_status !== "approved") {
+				logger.error("Profile status not updated correctly:", verifyData);
+				throw new Error(
+					`Profile status is still ${verifyData?.application_status}, not approved`,
+				);
+			}
+
+			logger.info("Profile update verified:", verifyData);
 
 			await supabase.from("notifications").insert({
 				user_id: app.user_id,
@@ -516,7 +616,7 @@ export default function AdminDashboard() {
 				});
 			} catch (emailError) {
 				logger.error("Failed to send approval email:", emailError);
-				// Don't fail approval if email fails
+				// Don't fail approval if email fails - just log it
 			}
 
 			toast({
@@ -525,9 +625,10 @@ export default function AdminDashboard() {
 			});
 			fetchAllData();
 		} catch (error: any) {
+			logger.error("Error approving builder application:", error);
 			toast({
 				title: "Error",
-				description: error.message,
+				description: error.message || "Failed to approve application. Check console for details.",
 				variant: "destructive",
 			});
 		}
