@@ -65,6 +65,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useBuilderPaymentStatus } from "@/hooks/useBuilderPaymentStatus";
 import { useBuilderSubscription } from "@/hooks/useBuilderSubscription";
+import { useNotifyMatchingSubs } from "@/hooks/useJobNotifications";
 import { supabase } from "@/integrations/supabase/client";
 import {
 	getFileTypeDescription,
@@ -128,6 +129,7 @@ function PostJobContent() {
 	const { status: subscriptionStatus, loading: subscriptionLoading } =
 		useBuilderSubscription();
 	const paymentStatus = useBuilderPaymentStatus(profile?.id);
+	const notifyMatchingSubsMutation = useNotifyMatchingSubs();
 
 	const form = useForm<JobFormData>({
 		resolver: zodResolver(jobSchema),
@@ -338,19 +340,18 @@ function PostJobContent() {
 				}
 			}
 
-			// Notify matching subcontractors (edge function handles private vs public)
+			// Notify matching subcontractors (API route handles private vs public)
 			try {
-				await supabase.functions.invoke("notify-matching-subs", {
-					body: {
-						job_id: insertedJob.id,
-						trade_type: data.trade_type,
-						job_title: data.title,
-						builder_id: profile.id,
-						suburb: data.suburb || null,
-						state: data.state || null,
-						is_private: isPrivateJob,
-						invited_sub_ids: isPrivateJob ? selectedContactIds : [],
-					},
+				await notifyMatchingSubsMutation.mutateAsync({
+					job_id: insertedJob.id,
+					trade_type: data.trade_type,
+					job_title: data.title,
+					builder_id: profile.id,
+					suburb: data.suburb || null,
+					state: data.state || null,
+					is_private: isPrivateJob,
+					invited_sub_ids: isPrivateJob ? selectedContactIds : [],
+					callerProfileId: profile.id,
 				});
 				logger.info("Job match notifications sent");
 			} catch (notifyError) {

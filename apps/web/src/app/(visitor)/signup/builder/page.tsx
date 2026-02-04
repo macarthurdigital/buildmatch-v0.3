@@ -2,7 +2,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Building2, CheckCircle, Clock } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -45,6 +45,7 @@ type SignupFormData = z.infer<typeof signupSchema>;
 function BuilderSignupContent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [applicationSubmitted, setApplicationSubmitted] = useState(false);
+	const router = useRouter();
 	const { toast } = useToast();
 	const searchParams = useSearchParams();
 	const referralCode = searchParams.get("ref");
@@ -90,39 +91,36 @@ function BuilderSignupContent() {
 				return;
 			}
 
-			if (authData.user) {
-				// Use the database function to create profile (bypasses RLS)
-				const { error: profileError } = await supabase.rpc(
-					"create_profile_on_signup",
-					{
-						p_user_id: authData.user.id,
-						p_role: "builder",
-						p_full_name: data.fullName,
-						p_email: data.email,
-						p_phone: undefined,
-						p_company_name: data.companyName,
-						p_abn: data.abn || undefined,
-						p_builder_license_number: data.builderLicenseNumber,
-						p_referred_by: referralCode || undefined,
-						p_application_status: "pending",
-					},
-				);
+		if (authData.user) {
+			// Use the Next.js API to create profile (bypasses RLS via service role)
+			// This works even if session is null (email confirmation required)
+			const { createProfile } = await import("@/lib/profile");
+			await createProfile({
+				userId: authData.user.id,
+				role: "builder",
+				fullName: data.fullName,
+				email: data.email,
+				companyName: data.companyName,
+				abn: data.abn || undefined,
+				builderLicenseNumber: data.builderLicenseNumber,
+				referredBy: referralCode || undefined,
+				applicationStatus: "pending",
+				accessToken: authData.session?.access_token ?? undefined, // Pass token if available
+			});
 
-				if (profileError) {
-					throw profileError;
-				}
+			// Sign out immediately - they need admin approval first
+			await supabase.auth.signOut();
 
-				// Sign out immediately - they need admin approval first
-				await supabase.auth.signOut();
+			toast({
+				title: "Application Submitted!",
+				description:
+					"Your builder application is under review. We'll notify you once approved.",
+			});
 
-				toast({
-					title: "Application Submitted!",
-					description:
-						"Your builder application is under review. We'll notify you once approved.",
-				});
-
-				setApplicationSubmitted(true);
-			}
+			// Set success state and redirect to success view
+			setApplicationSubmitted(true);
+			router.push("/signup/builder?success=1");
+		}
 		} catch (error: any) {
 			logger.error("Signup error:", error);
 			toast({
@@ -135,7 +133,10 @@ function BuilderSignupContent() {
 		}
 	};
 
-	if (applicationSubmitted) {
+	// Check for success in both state and URL (for refresh support)
+	const isSuccess = applicationSubmitted || searchParams.get("success") === "1";
+
+	if (isSuccess) {
 		return (
 			<div className="flex min-h-screen flex-col bg-background">
 				<main className="flex flex-1 items-center justify-center px-4 py-16">

@@ -130,6 +130,7 @@ export function JobCancellationDialog({
 								? "/subcontractor/jobs"
 								: `/builder/jobs/${jobId}`,
 						jobId,
+						callerProfileId: cancellerProfileId,
 					});
 				}
 			}

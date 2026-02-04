@@ -164,6 +164,7 @@ export default function VariationRequestDialog({
 					message: `A variation has been requested for "${jobTitle}": ${title}`,
 					link: `/builder/jobs/${jobId}`, // Will need adjustment based on role
 					jobId,
+					callerProfileId: requesterId,
 				});
 			}
 

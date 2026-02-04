@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.86.2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.93.3";
 
 const corsHeaders = {
 	"Access-Control-Allow-Origin": "*",
@@ -49,6 +49,23 @@ function getBearerToken(req: Request): string | null {
 	return match?.[1] ?? null;
 }
 
+// Decode JWT payload without cryptographic verification
+// Safe because Supabase gateway already validated the JWT signature
+function decodeJwtPayload(
+	jwt: string,
+): { sub?: string; email?: string } | null {
+	try {
+		const parts = jwt.split(".");
+		if (parts.length !== 3) return null;
+		// Base64url decode the payload
+		const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+		const decoded = atob(payload);
+		return JSON.parse(decoded);
+	} catch {
+		return null;
+	}
+}
+
 serve(async (req) => {
 	// Handle CORS preflight requests
 	if (req.method === "OPTIONS") {
@@ -77,20 +94,22 @@ serve(async (req) => {
 			);
 		}
 
-		const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-			auth: { persistSession: false },
-		});
-
-		const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
-		if (userErr || !userData?.user) {
-			console.error("Invalid user token:", userErr);
-			return new Response(JSON.stringify({ error: "Unauthorized" }), {
+		// Decode JWT payload to get user ID
+		// The gateway already validated the JWT signature, so we can trust the payload
+		const jwtPayload = decodeJwtPayload(jwt);
+		if (!jwtPayload?.sub) {
+			console.error("Failed to decode JWT payload");
+			return new Response(JSON.stringify({ error: "Invalid JWT" }), {
 				status: 401,
 				headers: { "Content-Type": "application/json", ...corsHeaders },
 			});
 		}
 
-		const callerUserId = userData.user.id;
+		const callerUserId = jwtPayload.sub;
+
+		const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+			auth: { persistSession: false },
+		});
 
 		const body = (await req.json()) as
 			| SingleNotificationBody
@@ -145,7 +164,8 @@ serve(async (req) => {
 				);
 			}
 
-			if (!n.jobId) {
+			// If jobId is null/undefined/empty, only allow self-notifications
+			if (!n.jobId || n.jobId === null) {
 				if (n.recipientUserId !== callerUserId) {
 					return new Response(
 						JSON.stringify({
@@ -157,7 +177,7 @@ serve(async (req) => {
 						},
 					);
 				}
-				continue;
+				continue; // Self-notification, skip authorization check
 			}
 
 			const jobId = n.jobId;
@@ -237,11 +257,18 @@ serve(async (req) => {
 				headers: { "Content-Type": "application/json", ...corsHeaders },
 			},
 		);
-	} catch (error) {
+	} catch (error: any) {
 		console.error("create-notification unexpected error:", error);
-		return new Response(JSON.stringify({ error: "Unexpected error" }), {
-			status: 500,
-			headers: { "Content-Type": "application/json", ...corsHeaders },
-		});
+		const errorMessage = error?.message || String(error) || "Unexpected error";
+		return new Response(
+			JSON.stringify({
+				error: "Unexpected error",
+				details: errorMessage,
+			}),
+			{
+				status: 500,
+				headers: { "Content-Type": "application/json", ...corsHeaders },
+			},
+		);
 	}
 });

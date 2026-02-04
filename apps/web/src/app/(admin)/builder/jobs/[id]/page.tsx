@@ -268,6 +268,7 @@ export default function BuilderJobDetail() {
 						message: `Your hourly bid for "${job.title}" has been accepted. You can now log your timesheets.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 
@@ -348,6 +349,7 @@ export default function BuilderJobDetail() {
 					message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
 					link: `/subcontractor/jobs/${id}`,
 					jobId: id,
+					callerProfileId: profile?.id,
 				});
 			}
 
@@ -395,6 +397,7 @@ export default function BuilderJobDetail() {
 						message: `Your bid for "${job.title}" was not selected. Keep bidding on other jobs!`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 			}
@@ -442,6 +445,7 @@ export default function BuilderJobDetail() {
 						message: `"${milestone.title}" for "${job.title}" has been approved. Payment will be released soon.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 			}
@@ -490,6 +494,7 @@ export default function BuilderJobDetail() {
 						message: `The builder has raised a dispute for "${milestone.title}" on "${job.title}". Please contact them to resolve.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 			}
@@ -552,6 +557,7 @@ export default function BuilderJobDetail() {
 						message: `$${milestone.amount.toLocaleString()} has been released for "${milestone.title}" on "${job.title}".${allPaid ? " Job completed!" : ""}`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 			}
@@ -609,6 +615,7 @@ export default function BuilderJobDetail() {
 						message: `Your site visit for "${job.title}" is confirmed for ${format(new Date(acceptedDate), "MMMM d, yyyy")}.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 			}
@@ -660,6 +667,7 @@ export default function BuilderJobDetail() {
 						message: `Your site visit request for "${job.title}" was declined.${notes ? ` Reason: ${notes}` : ""}`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 			}
@@ -701,6 +709,7 @@ export default function BuilderJobDetail() {
 					message: `Your timesheet for ${totalHours} worker-hours on "${job.title}" has been approved`,
 					link: `/subcontractor/jobs/${id}`,
 					jobId: id,
+					callerProfileId: profile?.id,
 				});
 			}
 
@@ -740,6 +749,7 @@ export default function BuilderJobDetail() {
 					message: `Your timesheet for "${job.title}" was not approved. Please contact the builder for details.`,
 					link: `/subcontractor/jobs/${id}`,
 					jobId: id,
+					callerProfileId: profile?.id,
 				});
 			}
 
@@ -804,6 +814,7 @@ export default function BuilderJobDetail() {
 						message: `The builder has completed "${job.title}". Thanks for your work.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile?.id,
 					});
 				}
 			}

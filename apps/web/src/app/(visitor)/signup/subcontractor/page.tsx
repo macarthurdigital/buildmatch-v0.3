@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useSendEmail } from "@/hooks/useEmail";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
@@ -48,6 +49,7 @@ function SubcontractorSignupContent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [applicationSubmitted, setApplicationSubmitted] = useState(false);
 	const router = useRouter();
+	const sendEmailMutation = useSendEmail();
 	const { toast } = useToast();
 	const searchParams = useSearchParams();
 	const referralCode = searchParams.get("ref");
@@ -95,62 +97,50 @@ function SubcontractorSignupContent() {
 				return;
 			}
 
-			if (authData.user) {
-				// Use the database function to create profile (bypasses RLS)
-				const { data: profileId, error: profileError } = await supabase.rpc(
-					"create_profile_on_signup",
-					{
-						p_user_id: authData.user.id,
-						p_role: "subcontractor",
-						p_full_name: data.fullName,
-						p_email: data.email,
-						p_phone: data.phone || undefined,
-						p_company_name: data.companyName || undefined,
-						p_abn: data.abn || undefined,
-						p_builder_license_number: undefined,
-						p_referred_by: referralCode || undefined,
-						p_application_status: "pending",
-					},
-				);
+		if (authData.user) {
+			// Use the Next.js API to create profile (bypasses RLS via service role)
+			// This works even if session is null (email confirmation required)
+			const { createProfile } = await import("@/lib/profile");
+			await createProfile({
+				userId: authData.user.id,
+				role: "subcontractor",
+				fullName: data.fullName,
+				email: data.email,
+				phone: data.phone || undefined,
+				companyName: data.companyName || undefined,
+				abn: data.abn || undefined,
+				referredBy: referralCode || undefined,
+				applicationStatus: "pending",
+				accessToken: authData.session?.access_token ?? undefined, // Pass token if available
+				trades: data.trades as TradeType[], // Pass trades for subcontractor_profiles
+				yearsExperience: Number.parseInt(data.yearsExperience), // Pass years_experience
+			});
 
-				if (profileError) {
-					throw profileError;
-				}
-
-				// RPC added in migration 20260203120000; types updated after supabase gen types
-				const { error: subProfileError } = await (supabase.rpc as (name: string, args: object) => ReturnType<typeof supabase.rpc>)(
-					"create_subcontractor_profile_on_signup",
-					{
-						p_user_id: authData.user.id,
-						p_profile_id: profileId,
-						p_trades: data.trades as TradeType[],
-						p_years_experience: Number.parseInt(data.yearsExperience),
-					},
-				);
-
-				if (subProfileError) {
-					throw subProfileError;
-				}
-
-				// Send welcome email
+			// Send welcome email (only if we have a session - email confirmation might not provide one)
+			if (authData.session?.access_token) {
 				try {
-					await supabase.functions.invoke("send-email", {
-						body: {
-							type: "welcome",
-							email: data.email,
-							name: data.fullName,
-						},
+					await sendEmailMutation.mutateAsync({
+						type: "welcome",
+						email: data.email,
+						name: data.fullName,
 					});
 				} catch (emailError) {
 					logger.error("Failed to send welcome email:", emailError);
 					// Don't fail signup if email fails
 				}
-
-				// Sign out immediately - they can't access the platform until approved
-				await supabase.auth.signOut();
-
-				setApplicationSubmitted(true);
+			} else {
+				logger.warn(
+					"Skipping welcome email - no session available (email confirmation required)",
+				);
 			}
+
+			// Sign out immediately - they can't access the platform until approved
+			await supabase.auth.signOut();
+
+			// Set success state and redirect to success view
+			setApplicationSubmitted(true);
+			router.push("/signup/subcontractor?success=1");
+		}
 		} catch (error: any) {
 			logger.error("Signup error:", error);
 			toast({
@@ -168,7 +158,10 @@ function SubcontractorSignupContent() {
 		string,
 	][];
 
-	if (applicationSubmitted) {
+	// Check for success in both state and URL (for refresh support)
+	const isSuccess = applicationSubmitted || searchParams.get("success") === "1";
+
+	if (isSuccess) {
 		return (
 			<div className="flex min-h-screen flex-col bg-background">
 				<main className="flex flex-1 items-center justify-center px-4 py-16">

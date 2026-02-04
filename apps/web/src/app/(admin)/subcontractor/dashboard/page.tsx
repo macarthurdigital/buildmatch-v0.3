@@ -28,7 +28,12 @@ import { useNetEarnings } from "@/hooks/useNetEarnings";
 import { useProfileRating } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
-import { type Bid, type Job, type Review, TRADE_TYPE_LABELS } from "@/lib/types";
+import {
+	type Bid,
+	type Job,
+	type Review,
+	TRADE_TYPE_LABELS,
+} from "@/lib/types";
 
 interface CompletedJobForReview {
 	job: Job;

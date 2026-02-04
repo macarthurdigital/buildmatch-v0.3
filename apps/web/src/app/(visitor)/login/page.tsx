@@ -63,19 +63,24 @@ export default function Login() {
 			if (authData.user) {
 				const { data: profileData } = await supabase
 					.from("profiles")
-					.select("id, role")
+					.select("id, role, application_status")
 					.eq("user_id", authData.user.id)
 					.single();
 
-				// Check application status for subcontractors
+				// Check application status for subcontractors (prefer profiles.application_status)
 				if (profileData?.role === "subcontractor") {
-					const { data: subProfile } = await supabase
-						.from("subcontractor_profiles")
-						.select("application_status")
-						.eq("profile_id", profileData.id)
-						.maybeSingle();
+					let status: string | null =
+						profileData.application_status ?? null;
+					if (status == null) {
+						const { data: subProfile } = await supabase
+							.from("subcontractor_profiles")
+							.select("application_status")
+							.eq("profile_id", profileData.id)
+							.maybeSingle();
+						status = subProfile?.application_status ?? null;
+					}
 
-					if (subProfile?.application_status === "pending") {
+					if (status === "pending") {
 						await supabase.auth.signOut();
 						toast.error("Application Pending", {
 							description:
@@ -84,7 +89,7 @@ export default function Login() {
 						return;
 					}
 
-					if (subProfile?.application_status === "rejected") {
+					if (status === "rejected") {
 						await supabase.auth.signOut();
 						toast.error("Application Not Approved", {
 							description:

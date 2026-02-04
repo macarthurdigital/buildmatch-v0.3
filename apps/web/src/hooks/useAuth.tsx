@@ -24,6 +24,8 @@ interface Profile {
 	next_commission_discount_reason?: string | null;
 	created_at: string;
 	updated_at: string;
+	/** Builder/subcontractor application status (from profiles or synced). */
+	application_status?: string | null;
 }
 
 interface AuthContextType {

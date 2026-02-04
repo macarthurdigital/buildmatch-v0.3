@@ -392,6 +392,7 @@ export default function SubcontractorJobDetail() {
 					message: `The subcontractor marked "${job.title}" as complete. Please approve the final timesheets and close out the job.`,
 					link: `/builder/jobs/${id}`,
 					jobId: id,
+					callerProfileId: profile.id,
 				});
 			}
 
@@ -638,6 +639,7 @@ export default function SubcontractorJobDetail() {
 							message: `You received a new bid of $${bidData.amount.toLocaleString()} for "${job.title}"`,
 							link: `/builder/jobs/${id}`,
 							jobId: id,
+							callerProfileId: profile.id,
 						});
 					}
 				}
@@ -732,6 +734,7 @@ export default function SubcontractorJobDetail() {
 		milestone: JobMilestone,
 		photoUrls: string[],
 	) => {
+		if (!profile) return;
 		setProcessingMilestone(true);
 		try {
 			const { error } = await supabase
@@ -746,7 +749,7 @@ export default function SubcontractorJobDetail() {
 			if (error) throw error;
 
 			// Notify builder about milestone completion
-			if (job?.builder_id) {
+			if (job?.builder_id && profile) {
 				const builderUserId = await getUserIdFromProfileId(job.builder_id);
 				if (builderUserId) {
 					await createNotification({
@@ -756,6 +759,7 @@ export default function SubcontractorJobDetail() {
 						message: `Work on "${milestone.title}" for "${job.title}" is complete and ready for review`,
 						link: `/builder/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile.id,
 					});
 				}
 			}
@@ -826,6 +830,7 @@ export default function SubcontractorJobDetail() {
 							message: `A subcontractor wants to visit the site for "${job.title}"`,
 							link: `/builder/jobs/${id}`,
 							jobId: id,
+							callerProfileId: profile.id,
 						});
 					}
 				}
@@ -1005,6 +1010,7 @@ export default function SubcontractorJobDetail() {
 						message: `${profile.full_name} logged ${logMessage} for "${job.title}" - requires your approval`,
 						link: `/builder/jobs/${id}`,
 						jobId: id,
+						callerProfileId: profile.id,
 					});
 				}
 			}

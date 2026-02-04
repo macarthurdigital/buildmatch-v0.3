@@ -33,6 +33,8 @@ interface CreateNotificationParams {
 	link?: string;
 	/** Recommended for cross-user notifications so backend can authorize. */
 	jobId?: string;
+	/** If provided, sent to API to avoid profile lookup (e.g. from useAuth().profile.id). */
+	callerProfileId?: string;
 }
 
 export async function createNotification({
@@ -42,24 +44,55 @@ export async function createNotification({
 	message,
 	link,
 	jobId,
+	callerProfileId,
 }: CreateNotificationParams): Promise<void> {
 	try {
 		// IMPORTANT: notifications are inserted via backend to avoid RLS issues
 		// when notifying another user (e.g. builder -> subcontractor).
-		const { error } = await supabase.functions.invoke("create-notification", {
-			body: {
+
+		// Get the current session to extract the JWT token
+		const {
+			data: { session },
+		} = await supabase.auth.getSession();
+
+		if (!session?.access_token) {
+			throw new Error("Not authenticated");
+		}
+
+		const response = await fetch("/api/notifications", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${session.access_token}`,
+			},
+			body: JSON.stringify({
 				recipientUserId: userId,
 				type,
 				title,
 				message,
 				link: link || null,
 				jobId: jobId || null,
-			},
+				callerProfileId: callerProfileId || null,
+			}),
 		});
 
-		if (error) logger.error("Error creating notification (function):", error);
-	} catch (error) {
+		if (!response.ok) {
+			const errorData = await response.json().catch(() => ({}));
+			const errorMessage =
+				errorData.error ||
+				`Failed to create notification: ${response.statusText}`;
+			logger.error("Error creating notification (API):", errorMessage);
+			throw new Error(errorMessage);
+		}
+
+		const data = await response.json();
+		logger.debug("Notification created successfully:", data);
+	} catch (error: any) {
 		logger.error("Error creating notification:", error);
+		if (error?.message) {
+			logger.error("Error message:", error.message);
+		}
+		throw error; // Re-throw so caller knows it failed
 	}
 }
 
@@ -83,8 +116,24 @@ export async function createNotifications(
 	try {
 		if (notifications.length === 0) return;
 
-		const { error } = await supabase.functions.invoke("create-notification", {
-			body: {
+		// Get the current session to extract the JWT token
+		const {
+			data: { session },
+		} = await supabase.auth.getSession();
+
+		if (!session?.access_token) {
+			throw new Error("Not authenticated");
+		}
+
+		// Use first notification's callerProfileId for batch if any
+		const batchCallerProfileId = notifications[0]?.callerProfileId ?? null;
+		const response = await fetch("/api/notifications", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${session.access_token}`,
+			},
+			body: JSON.stringify({
 				notifications: notifications.map((n) => ({
 					recipientUserId: n.userId,
 					type: n.type,
@@ -92,12 +141,28 @@ export async function createNotifications(
 					message: n.message,
 					link: n.link || null,
 					jobId: n.jobId || null,
+					callerProfileId: n.callerProfileId || null,
 				})),
-			},
+				callerProfileId: batchCallerProfileId,
+			}),
 		});
 
-		if (error) logger.error("Error creating notifications (function):", error);
-	} catch (error) {
+		if (!response.ok) {
+			const errorData = await response.json().catch(() => ({}));
+			const errorMessage =
+				errorData.error ||
+				`Failed to create notifications: ${response.statusText}`;
+			logger.error("Error creating notifications (API):", errorMessage);
+			throw new Error(errorMessage);
+		}
+
+		const data = await response.json();
+		logger.debug("Notifications created successfully:", data);
+	} catch (error: any) {
 		logger.error("Error creating notifications:", error);
+		if (error?.message) {
+			logger.error("Error message:", error.message);
+		}
+		throw error;
 	}
 }

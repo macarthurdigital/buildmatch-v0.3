@@ -20,10 +20,17 @@ export default function SubcontractorLayout({
 		useState<string | null>(null);
 	const [checkingApproval, setCheckingApproval] = useState(false);
 
-	// Check subcontractor approval status
+	// Check subcontractor approval status: prefer profile.application_status, fallback to subcontractor_profiles
 	useEffect(() => {
 		async function checkSubcontractorApproval() {
 			if (!profile || profile.role !== "subcontractor") {
+				setCheckingApproval(false);
+				return;
+			}
+
+			// Use application_status from profile when available (single source of truth)
+			if (profile.application_status != null && profile.application_status !== "") {
+				setSubcontractorApprovalStatus(profile.application_status);
 				setCheckingApproval(false);
 				return;
 			}
