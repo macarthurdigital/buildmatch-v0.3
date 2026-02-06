@@ -41,7 +41,73 @@ export function getCommissionRate(
 	const mult = input.discountMultiplier ?? null;
 	const discountApplied =
 		typeof mult === "number" && Number.isFinite(mult) && mult > 0 && mult < 1;
+	// Multiplier logic: 0.5 = 50% reduction in commission rate (e.g., 10% * 0.5 = 5%)
 	const finalRate = discountApplied ? baseRate * mult : baseRate;
 
 	return { baseRate, finalRate, reason, discountApplied };
+}
+
+/**
+ * Calculate application fee amount in cents for Stripe PaymentIntent.
+ * @param amountInCents - Payment amount in cents (e.g., 10000 for $100.00)
+ * @param commissionRate - Commission rate as decimal (e.g., 0.1 for 10%)
+ * @returns Application fee amount in cents, rounded to nearest cent
+ */
+export function calculateApplicationFee(
+	amountInCents: number,
+	commissionRate: number,
+): number {
+	if (!Number.isFinite(amountInCents) || amountInCents < 0) {
+		return 0;
+	}
+
+	if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 1) {
+		return 0;
+	}
+
+	// Calculate fee: amount * rate
+	const fee = amountInCents * commissionRate;
+
+	// Round to nearest cent
+	return Math.round(fee);
+}
+
+/**
+ * Get commission rate and calculate application fee for a milestone payment.
+ * @param milestoneAmountInCents - Milestone amount in cents
+ * @param jobAmountExGst - Total job amount excluding GST
+ * @param completedJobsWithBuilder - Number of completed jobs with the same builder
+ * @param discountMultiplier - Optional discount multiplier (e.g., 0.5 for 50% off)
+ * @returns Object with commission rate and application fee amount in cents
+ */
+export function getCommissionRateAndFee(
+	milestoneAmountInCents: number,
+	jobAmountExGst: number,
+	completedJobsWithBuilder: number,
+	discountMultiplier?: number | null,
+): {
+	commissionRate: number;
+	applicationFeeInCents: number;
+	baseRate: number;
+	reason: "large_job" | "repeat_3_plus" | "standard";
+	discountApplied: boolean;
+} {
+	const commission = getCommissionRate({
+		amountExGst: jobAmountExGst,
+		completedJobsWithBuilder,
+		discountMultiplier,
+	});
+
+	const applicationFeeInCents = calculateApplicationFee(
+		milestoneAmountInCents,
+		commission.finalRate,
+	);
+
+	return {
+		commissionRate: commission.finalRate,
+		applicationFeeInCents,
+		baseRate: commission.baseRate,
+		reason: commission.reason,
+		discountApplied: commission.discountApplied,
+	};
 }

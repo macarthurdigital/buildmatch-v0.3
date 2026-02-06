@@ -43,8 +43,9 @@ function GetStartedContent() {
 									<span className="rounded bg-background px-2 py-1 font-mono">
 										{referralCode}
 									</span>{" "}
-									applied! Complete your first job to unlock $150 credit for
-									your referrer.
+									applied! When you complete your first job, your referrer gets
+									50% off their next commission (subcontractor referral) or 1 month
+									Premium (builder referral).
 								</p>
 							</div>
 						</div>

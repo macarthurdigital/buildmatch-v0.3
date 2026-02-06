@@ -26,6 +26,10 @@ interface Profile {
 	updated_at: string;
 	/** Builder/subcontractor application status (from profiles or synced). */
 	application_status?: string | null;
+	/** Stripe customer ID for builders (used for payment methods) */
+	stripe_customer_id?: string | null;
+	/** Default payment method ID (Stripe payment method ID) */
+	default_payment_method_id?: string | null;
 }
 
 interface AuthContextType {
@@ -35,7 +39,7 @@ interface AuthContextType {
 	loading: boolean;
 	hasDualAccess: boolean;
 	signOut: () => Promise<void>;
-	refreshProfile: () => Promise<void>;
+	refreshProfile: () => Promise<Profile | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -49,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const [initializedRef] = useState({ current: false });
 	const [fetchingRef] = useState({ current: false });
 
-	const fetchProfileAndDualAccess = async (userId: string) => {
-		if (fetchingRef.current) return;
+	const fetchProfileAndDualAccess = async (userId: string): Promise<Profile | null> => {
+		if (fetchingRef.current) return null;
 		fetchingRef.current = true;
 
 		try {
@@ -64,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				logger.error("Error fetching profile:", profileError);
 				setProfile(null);
 				setHasDualAccess(false);
-				return;
+				return null;
 			}
 
 			setProfile(profileData as Profile | null);
@@ -80,16 +84,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			} else {
 				setHasDualAccess(false);
 			}
+
+			return profileData as Profile | null;
 		} finally {
 			fetchingRef.current = false;
 		}
 	};
 
-	const refreshProfile = async () => {
+	const refreshProfile = async (): Promise<Profile | null> => {
 		if (user) {
 			fetchingRef.current = false; // Allow refresh
-			await fetchProfileAndDualAccess(user.id);
+			return await fetchProfileAndDualAccess(user.id);
 		}
+		return null;
 	};
 
 	useEffect(() => {

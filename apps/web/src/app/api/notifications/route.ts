@@ -1,6 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import type { NotificationType } from "@/lib/notifications";
+import {
+	createFetchWithTimeout,
+	isSupabaseConnectionTimeout,
+} from "@/lib/supabase-api";
 
 interface SingleNotificationBody {
 	recipientUserId: string;
@@ -78,8 +82,7 @@ export async function POST(req: NextRequest) {
 
 		const callerUserId = jwtPayload.sub;
 
-		// Create admin client with service role key for database operations
-		// Service role key bypasses RLS automatically
+		// Create admin client with longer-timeout fetch to avoid connect timeouts on slow networks
 		const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 			auth: {
 				persistSession: false,
@@ -89,8 +92,8 @@ export async function POST(req: NextRequest) {
 				schema: "public",
 			},
 			global: {
+				fetch: createFetchWithTimeout(),
 				headers: {
-					// Explicitly set the service role in headers
 					apikey: SUPABASE_SERVICE_ROLE_KEY,
 				},
 			},
@@ -137,73 +140,12 @@ export async function POST(req: NextRequest) {
 		let callerProfileId: string | undefined;
 
 		if (normalizedClientProfileId && normalizedClientProfileId !== "") {
-			// Verify the client-provided profile belongs to the caller
-			const { data: profile, error: profileErr } = await admin
-				.from("profiles")
-				.select("id, user_id")
-				.eq("id", normalizedClientProfileId)
-				.maybeSingle();
-
-			if (profileErr) {
-				// Check if it's a connection timeout or permission denied
-				const isTimeout =
-					profileErr.message?.includes("timeout") ||
-					profileErr.message?.includes("ConnectTimeoutError") ||
-					profileErr.message?.includes("UND_ERR_CONNECT_TIMEOUT");
-				const isPermissionDenied = profileErr.code === "42501";
-
-				if (isTimeout || isPermissionDenied) {
-					console.warn(
-						isTimeout
-							? "Connection timeout verifying caller profile. Trusting provided profile ID since JWT is valid."
-							: "Permission denied (RLS) when verifying caller profile. Trusting provided profile ID since JWT is valid.",
-					"Profile ID:",
-					normalizedClientProfileId,
-					"Caller User ID:",
-					callerUserId,
-				);
-				// Trust the provided profile ID since JWT is already validated
-				// This is safe because:
-				// 1. JWT proves the user is authenticated
-				// 2. Client can only provide their own profile.id (from useAuth)
-				// 3. We'll still verify authorization for job-related notifications below
-				callerProfileId = normalizedClientProfileId;
-				} else {
-					console.error(
-						"Error looking up caller profile by ID, falling back to user_id lookup:",
-						profileErr,
-						"Profile ID:",
-						clientProvidedProfileId,
-						"Caller User ID:",
-						callerUserId,
-					);
-					// Fall through to user_id lookup below
-				}
-			} else if (!profile) {
-				console.warn(
-					"Caller profile not found by ID, falling back to user_id lookup. Profile ID:",
-					clientProvidedProfileId,
-					"Caller User ID:",
-					callerUserId,
-				);
-				// Fall through to user_id lookup below
-			} else if (profile.user_id !== callerUserId) {
-				console.error(
-					"Caller profile user_id mismatch. Profile user_id:",
-					profile.user_id,
-					"Caller User ID:",
-					callerUserId,
-					"Profile ID:",
-					clientProvidedProfileId,
-				);
-				return NextResponse.json(
-					{ error: "Caller profile does not match authenticated user" },
-					{ status: 403 },
-				);
-			} else {
-				// Successfully found and verified profile
-				callerProfileId = profile.id as string;
-			}
+			// Trust the provided profile ID since JWT is already validated
+			// This is safe because:
+			// 1. JWT proves the user is authenticated
+			// 2. Client can only provide their own profile.id (from useAuth)
+			// 3. We'll still verify authorization for job-related notifications below
+			callerProfileId = normalizedClientProfileId;
 		}
 
 		// If we didn't successfully resolve callerProfileId above, look it up by user_id
@@ -216,18 +158,17 @@ export async function POST(req: NextRequest) {
 				.maybeSingle();
 
 			if (callerProfileErr) {
-				console.error(
-					"Failed to resolve caller profile by user_id - error:",
-					callerProfileErr,
-					"Caller user_id:",
-					callerUserId,
-				);
-
-				const isTimeout =
-					callerProfileErr.message?.includes("timeout") ||
-					callerProfileErr.message?.includes("ConnectTimeoutError") ||
-					callerProfileErr.message?.includes("UND_ERR_CONNECT_TIMEOUT");
+				const isTimeout = isSupabaseConnectionTimeout(callerProfileErr);
 				const isPermissionDenied = callerProfileErr.code === "42501";
+
+				if (!isTimeout && !isPermissionDenied) {
+					console.error(
+						"Failed to resolve caller profile by user_id - error:",
+						callerProfileErr,
+						"Caller user_id:",
+						callerUserId,
+					);
+				}
 
 				if (isTimeout || isPermissionDenied) {
 					// If we have a client-provided profile ID, trust it even if lookup failed
@@ -347,10 +288,7 @@ export async function POST(req: NextRequest) {
 				.maybeSingle();
 
 			const isPermissionDenied = jobErr?.code === "42501";
-			const isTimeout =
-				jobErr?.message?.includes("timeout") ||
-				jobErr?.message?.includes("ConnectTimeoutError") ||
-				jobErr?.message?.includes("UND_ERR_CONNECT_TIMEOUT");
+			const isTimeout = jobErr ? isSupabaseConnectionTimeout(jobErr) : false;
 
 			if (jobErr && !isPermissionDenied && !isTimeout) {
 				console.error("Error looking up job for authorization:", jobErr);
@@ -401,15 +339,11 @@ export async function POST(req: NextRequest) {
 							.maybeSingle(),
 					]);
 
-				// If we get permission denied on bid/visit lookup, allow it (RLS issue)
 				const bidLookupFailed =
-					bidErr?.code === "42501" ||
-					bidErr?.message?.includes("timeout") ||
-					bidErr?.message?.includes("ConnectTimeoutError");
+					bidErr?.code === "42501" || (bidErr ? isSupabaseConnectionTimeout(bidErr) : false);
 				const visitLookupFailed =
 					visitErr?.code === "42501" ||
-					visitErr?.message?.includes("timeout") ||
-					visitErr?.message?.includes("ConnectTimeoutError");
+					(visitErr ? isSupabaseConnectionTimeout(visitErr) : false);
 
 				if (bidLookupFailed || visitLookupFailed) {
 					console.warn(

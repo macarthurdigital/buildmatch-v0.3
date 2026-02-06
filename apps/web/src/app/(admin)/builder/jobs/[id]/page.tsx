@@ -243,7 +243,9 @@ export default function BuilderJobDetail() {
 	};
 
 	const handleAcceptBid = async (bid: BidWithSubcontractor) => {
-		// For hourly bids, accept directly without milestone setup
+		// Run accept path immediately (no prior awaits) so a full page reload cannot interrupt before RPC runs.
+		// Payment method is validated when creating payment intents for milestones; we no longer gate here.
+
 		if (bid.pricing_type === "hourly") {
 			try {
 				const { data, error } = await supabase.rpc("accept_bid", {
@@ -431,6 +433,8 @@ export default function BuilderJobDetail() {
 
 			if (error) throw error;
 
+			// Payment intent is created only when builder clicks "Pay Now"
+
 			// Notify subcontractor that milestone was approved
 			const acceptedBid = bids.find((b) => b.status === "accepted");
 			if (acceptedBid && job) {
@@ -471,6 +475,44 @@ export default function BuilderJobDetail() {
 	const handleDisputeMilestone = async (milestone: JobMilestone) => {
 		setProcessingMilestone(true);
 		try {
+			// Cancel payment intent if it exists
+			try {
+				const { data: paymentIntent } = await (supabase as any)
+					.from("payment_intents")
+					.select("stripe_payment_intent_id, status")
+					.eq("milestone_id", milestone.id)
+					.maybeSingle();
+
+				if (paymentIntent && paymentIntent.status === "requires_capture") {
+					const {
+						data: { session },
+					} = await supabase.auth.getSession();
+
+					if (session?.access_token) {
+						const cancelResponse = await fetch(
+							"/api/stripe/payment-intents/cancel",
+							{
+								method: "POST",
+								headers: {
+									"Content-Type": "application/json",
+									Authorization: `Bearer ${session.access_token}`,
+								},
+								body: JSON.stringify({
+									payment_intent_id: paymentIntent.stripe_payment_intent_id,
+								}),
+							});
+
+						if (!cancelResponse.ok) {
+							logger.error("Failed to cancel payment intent on dispute");
+							// Don't fail the dispute if cancel fails
+						}
+					}
+				}
+			} catch (cancelError: any) {
+				logger.error("Error canceling payment intent:", cancelError);
+				// Don't fail the dispute if cancel fails
+			}
+
 			const { error } = await supabase
 				.from("job_milestones")
 				.update({
@@ -520,15 +562,80 @@ export default function BuilderJobDetail() {
 	const handlePayMilestone = async (milestone: JobMilestone) => {
 		setProcessingMilestone(true);
 		try {
-			const { error } = await supabase
-				.from("job_milestones")
-				.update({
-					status: "paid",
-					paid_at: new Date().toISOString(),
-				})
-				.eq("id", milestone.id);
+			// Get payment intent for this milestone
+			let { data: paymentIntent } = await (supabase as any)
+				.from("payment_intents")
+				.select("stripe_payment_intent_id, status")
+				.eq("milestone_id", milestone.id)
+				.maybeSingle();
 
-			if (error) throw error;
+			if (!paymentIntent) {
+				// Try to create payment intent if it doesn't exist
+				const {
+					data: { session },
+				} = await supabase.auth.getSession();
+
+				if (!session?.access_token) {
+					throw new Error("Not authenticated");
+				}
+
+				const createResponse = await fetch(
+					"/api/stripe/payment-intents/create",
+					{
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${session.access_token}`,
+						},
+						body: JSON.stringify({ milestone_id: milestone.id }),
+					},
+				);
+
+				if (!createResponse.ok) {
+					const errorData = await createResponse.json();
+					throw new Error(
+						errorData.error ||
+							"Failed to create payment intent. Please ensure you have a payment method set up.",
+					);
+				}
+
+				const createData = await createResponse.json();
+				paymentIntent = {
+					stripe_payment_intent_id: createData.payment_intent_id,
+					status: "requires_capture",
+				};
+			}
+
+			// Capture payment intent
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+
+			if (!session?.access_token) {
+				throw new Error("Not authenticated");
+			}
+
+			const captureResponse = await fetch(
+				"/api/stripe/payment-intents/capture",
+				{
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${session.access_token}`,
+					},
+					body: JSON.stringify({
+						payment_intent_id: paymentIntent.stripe_payment_intent_id,
+					}),
+				},
+			);
+
+			if (!captureResponse.ok) {
+				const errorData = await captureResponse.json();
+				throw new Error(errorData.error || "Failed to capture payment");
+			}
+
+			// Refresh job details to get updated milestone status
+			await fetchJobDetails();
 
 			// Check if all milestones are paid
 			const allPaid = milestones.every((m) =>
@@ -1195,7 +1302,7 @@ export default function BuilderJobDetail() {
 														key={bid.id}
 														bid={bid}
 														jobId={id}
-														onAccept={() => handleAcceptBid(bid)}
+														onAccept={handleAcceptBid}
 														onReject={() => handleRejectBid(bid.id)}
 														showActions={job.status === "open"}
 														rating={subcontractorRatings.get(
@@ -1399,7 +1506,7 @@ function BidCard({
 }: {
 	bid: BidWithSubcontractor;
 	jobId?: string;
-	onAccept?: () => void;
+	onAccept?: (bid: BidWithSubcontractor) => void;
 	onReject?: () => void;
 	showActions?: boolean;
 	isAccepted?: boolean;
@@ -1515,38 +1622,18 @@ function BidCard({
 						{expanded ? "Hide" : "View"}
 					</Button>
 					{showActions && (
-						<AlertDialog>
-							<AlertDialogTrigger asChild>
-								<Button
-									size="sm"
-									className="h-8 flex-1 bg-emerald-600 text-white text-xs hover:bg-emerald-700 sm:flex-none"
-								>
-									<CheckCircle className="mr-1 h-3 w-3" />
-									Accept
-								</Button>
-							</AlertDialogTrigger>
-							<AlertDialogContent>
-								<AlertDialogHeader>
-									<AlertDialogTitle>Accept this bid?</AlertDialogTitle>
-									<AlertDialogDescription>
-										You're about to accept the bid from{" "}
-										<strong>{bid.subcontractor.full_name}</strong> for{" "}
-										<strong>{formatCurrency(bid.amount)}</strong>. This will
-										notify the subcontractor and begin the project setup
-										process.
-									</AlertDialogDescription>
-								</AlertDialogHeader>
-								<AlertDialogFooter>
-									<AlertDialogCancel>Cancel</AlertDialogCancel>
-									<AlertDialogAction
-										className="bg-emerald-600 text-white hover:bg-emerald-700"
-										onClick={onAccept}
-									>
-										Yes, Accept Bid
-									</AlertDialogAction>
-								</AlertDialogFooter>
-							</AlertDialogContent>
-						</AlertDialog>
+						<button
+							type="button"
+							className="inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 font-medium text-white text-xs transition-colors hover:bg-emerald-700 sm:flex-none"
+							onClick={(e) => {
+								e.preventDefault();
+								e.stopPropagation();
+								onAccept?.(bid);
+							}}
+						>
+							<CheckCircle className="mr-1 h-3 w-3" />
+							Accept
+						</button>
 					)}
 				</div>
 			</div>

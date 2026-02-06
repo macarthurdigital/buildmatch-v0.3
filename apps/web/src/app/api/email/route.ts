@@ -2,6 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
+/** Verified-domain "from" address (e.g. "BuildMatch <noreply@macarthurdigital.com.au>"). Required to send to any recipient; Resend only allows testing to your account email when using onboarding@resend.dev. */
+const RESEND_FROM_EMAIL =
+	process.env.RESEND_FROM_EMAIL || "BuilderConnect <onboarding@resend.dev>";
 const SUPABASE_URL =
 	process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -262,6 +265,11 @@ export async function POST(req: NextRequest) {
 				{ status: 500 },
 			);
 		}
+		if (!process.env.RESEND_FROM_EMAIL) {
+			console.warn(
+				"RESEND_FROM_EMAIL is not set; using default. To send to all recipients, set RESEND_FROM_EMAIL to a verified domain address (e.g. BuildMatch <noreply@macarthurdigital.com.au>).",
+			);
+		}
 
 		const jwt = getBearerToken(req);
 		let callerUserId: string | null = null;
@@ -369,18 +377,20 @@ export async function POST(req: NextRequest) {
 				);
 			}
 
-			// Check if user is an admin
-			const { data: userRole, error: roleError } = await admin
-				.from("user_roles")
-				.select("role")
-				.eq("user_id", callerUserId)
-				.eq("role", "admin")
-				.maybeSingle();
+			// Check if user is an admin using the same has_role function used throughout the app
+			const { data: isAdmin, error: roleError } = await admin.rpc(
+				"has_role",
+				{
+					_user_id: callerUserId,
+					_role: "admin",
+				},
+			);
 
-			if (roleError || !userRole) {
+			if (roleError || !isAdmin) {
 				console.error(
 					"User is not an admin, cannot send approval/rejection emails",
 				);
+				console.error("Email API admin check failed; caller user_id:", callerUserId);
 				return NextResponse.json(
 					{
 						success: false,
@@ -430,7 +440,7 @@ export async function POST(req: NextRequest) {
 				Authorization: `Bearer ${RESEND_API_KEY}`,
 			},
 			body: JSON.stringify({
-				from: "BuilderConnect <onboarding@resend.dev>",
+				from: RESEND_FROM_EMAIL,
 				to: [email],
 				subject: emailContent.subject,
 				html: emailContent.html,

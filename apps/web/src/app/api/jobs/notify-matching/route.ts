@@ -1,5 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
+import type { Database } from "@/integrations/supabase/types";
+import { createFetchWithTimeout } from "@/lib/supabase-api";
 
 const SUPABASE_URL =
 	process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -51,7 +53,7 @@ function decodeJwtPayload(
  * @returns Number of notifications created
  */
 async function createNotificationsForProfiles(
-	admin: ReturnType<typeof createClient>,
+	admin: SupabaseClient<Database>,
 	profiles: Array<{ user_id: string }>,
 	notificationData: {
 		type: string;
@@ -110,8 +112,7 @@ export async function POST(req: NextRequest) {
 
 		const callerUserId = jwtPayload.sub;
 
-		// Create admin client with service role key for database operations
-		const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+		const admin = createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 			auth: {
 				persistSession: false,
 				autoRefreshToken: false,
@@ -120,6 +121,7 @@ export async function POST(req: NextRequest) {
 				schema: "public",
 			},
 			global: {
+				fetch: createFetchWithTimeout(),
 				headers: {
 					apikey: SUPABASE_SERVICE_ROLE_KEY,
 				},

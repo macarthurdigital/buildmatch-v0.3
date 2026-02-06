@@ -96,19 +96,9 @@ export async function POST(req: NextRequest) {
 			console.warn("Profile created but role assignment failed:", roleError);
 		}
 
-		// Handle referral if provided
-		if (referredBy && referredBy.trim() !== "") {
-			const { error: referralError } = await admin.from("referrals").insert({
-				referrer_code: referredBy,
-				referred_user_id: userId,
-				status: "pending",
-			});
-
-			// Don't fail the whole request if referral fails
-			if (referralError) {
-				console.warn("Referral creation failed:", referralError);
-			}
-		}
+		// Referral linking is done by DB trigger on profile insert when created via signup RPC.
+		// This route is for non-signup profile creation and does not handle referrals.
+		// If referral support is needed here, it should use the same trigger-based approach.
 
 		// Create subcontractor_profiles if role is subcontractor
 		if (role === "subcontractor" && trades && Array.isArray(trades)) {

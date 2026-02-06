@@ -536,6 +536,29 @@ export default function SubcontractorJobDetail() {
 	};
 
 	const handleSubmitBid = async () => {
+		// Check if subcontractor has completed Stripe onboarding
+		if (profile) {
+			const { data: stripeAccount } = await supabase
+				.from("stripe_accounts")
+				.select("onboarding_status, charges_enabled")
+				.eq("profile_id", profile.id)
+				.maybeSingle();
+
+			if (
+				!stripeAccount ||
+				stripeAccount.onboarding_status !== "complete" ||
+				!stripeAccount.charges_enabled
+			) {
+				toast({
+					title: "Stripe Account Required",
+					description:
+						"Please complete your Stripe account setup in your profile settings before submitting bids. You need this to receive payments.",
+					variant: "destructive",
+				});
+				router.push("/subcontractor/profile");
+				return;
+			}
+		}
 		if (!profile || !id) return;
 
 		// Validate milestones for fixed price bids

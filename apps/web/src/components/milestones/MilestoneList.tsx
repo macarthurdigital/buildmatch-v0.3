@@ -29,6 +29,9 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { getSignedUrls } from "@/hooks/useSignedUrl";
+import { usePaymentIntent, type PaymentIntentData } from "@/hooks/usePaymentIntent";
+import { PaymentStatusBadge } from "./PaymentStatusBadge";
+import { CommissionBreakdown } from "./CommissionBreakdown";
 
 export interface JobMilestone {
 	id: string;
@@ -43,6 +46,7 @@ export interface JobMilestone {
 	paid_at: string | null;
 	created_at: string;
 	progress_photos?: string[];
+	payment_intent?: PaymentIntentData | null;
 }
 
 interface MilestoneListProps {
@@ -87,6 +91,72 @@ const statusConfig = {
 		color: "text-green-600",
 	},
 };
+
+// Component to display payment status for a milestone
+function MilestonePaymentStatus({
+	milestoneId,
+	userType,
+}: {
+	milestoneId: string;
+	userType: "builder" | "subcontractor";
+}) {
+	const { paymentIntent } = usePaymentIntent(milestoneId, {
+		polling: true,
+		pollInterval: 5000,
+		stopOnTerminal: true,
+	});
+
+	if (!paymentIntent) return null;
+
+	return (
+		<div className="mt-2 space-y-1">
+			<PaymentStatusBadge status={paymentIntent.status} />
+			{paymentIntent.payment_method && (
+				<p className="text-muted-foreground text-xs">
+					Payment method: {paymentIntent.payment_method.brand || "Card"} ••••{" "}
+					{paymentIntent.payment_method.last4}
+				</p>
+			)}
+			{userType === "subcontractor" && paymentIntent.net_amount && (
+				<p className="text-green-600 text-xs font-medium">
+					Net amount: ${(paymentIntent.net_amount / 100).toLocaleString()}
+				</p>
+			)}
+		</div>
+	);
+}
+
+// Component to display commission breakdown for builders
+// Commission and referral discount from payment intent metadata
+function MilestoneCommissionDisplay({ milestoneId }: { milestoneId: string }) {
+	const { paymentIntent } = usePaymentIntent(milestoneId);
+
+	if (!paymentIntent || !paymentIntent.application_fee_amount) return null;
+
+	// Commission rate and reason come from payment intent metadata (set during creation)
+	const commissionRate =
+		(paymentIntent.metadata?.commission_rate as number) ||
+		paymentIntent.application_fee_amount / paymentIntent.amount;
+
+	return (
+		<div className="mt-2">
+			<CommissionBreakdown
+				totalAmount={paymentIntent.amount}
+				commissionRate={commissionRate}
+				commissionReason={
+					paymentIntent.metadata?.commission_reason as
+						| "large_job"
+						| "repeat_3_plus"
+						| "standard"
+				}
+				discountApplied={
+					paymentIntent.metadata?.discount_applied as boolean
+				}
+				applicationFee={paymentIntent.application_fee_amount}
+			/>
+		</div>
+	);
+}
 
 export default function MilestoneList({
 	milestones,
@@ -299,13 +369,24 @@ export default function MilestoneList({
 													)}
 												{milestone.status === "approved" &&
 													milestone.approved_at && (
-														<p className="mt-1 text-blue-600 text-xs">
-															Approved{" "}
-															{formatDistanceToNow(
-																new Date(milestone.approved_at),
-																{ addSuffix: true },
+														<div className="mt-2 space-y-1">
+															<p className="text-blue-600 text-xs">
+																Approved{" "}
+																{formatDistanceToNow(
+																	new Date(milestone.approved_at),
+																	{ addSuffix: true },
+																)}
+															</p>
+															{/* Payment Status */}
+															<MilestonePaymentStatus
+																milestoneId={milestone.id}
+																userType={userType}
+															/>
+															{/* Commission Breakdown for Builders */}
+															{userType === "builder" && (
+																<MilestoneCommissionDisplay milestoneId={milestone.id} />
 															)}
-														</p>
+														</div>
 													)}
 												{milestone.status === "disputed" && (
 													<p className="mt-1 text-red-600 text-xs">
@@ -314,10 +395,17 @@ export default function MilestoneList({
 													</p>
 												)}
 												{milestone.paid_at && (
-													<p className="mt-1 text-green-600 text-xs">
-														Paid on{" "}
-														{format(new Date(milestone.paid_at), "dd MMM yyyy")}
-													</p>
+													<div className="mt-2 space-y-1">
+														<p className="text-green-600 text-xs">
+															Paid on{" "}
+															{format(new Date(milestone.paid_at), "dd MMM yyyy")}
+														</p>
+														{/* Show payment status even after paid */}
+														<MilestonePaymentStatus
+															milestoneId={milestone.id}
+															userType={userType}
+														/>
+													</div>
 												)}
 
 												{/* Progress Photos */}

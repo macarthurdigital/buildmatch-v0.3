@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import PaymentMethodList from "@/components/stripe/PaymentMethodList";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileRating } from "@/hooks/useProfileRating";
@@ -159,6 +160,9 @@ export default function BuilderProfilePage() {
 						</CardContent>
 					</Card>
 				</div>
+
+				{/* Payment Methods for Milestone Payments */}
+				<PaymentMethodList />
 			</div>
 		</PortalLayout>
 	);

@@ -100,6 +100,8 @@ export default function Referrals() {
 					totalEarnings: earnings,
 				});
 			} else {
+				// One placeholder row per referrer; when someone signs up with this code,
+				// the trigger updates this row with referee_id and status (no second row).
 				// Create initial referral entry with code
 				const newCode = generateReferralCode();
 				const { data: newReferral, error: createError } = await supabase
