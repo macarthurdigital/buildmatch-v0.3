@@ -89,6 +89,8 @@ export async function getAuthenticatedUser(
 	options?: {
 		/** Required role - if provided, validates user has this role */
 		requiredRole?: "builder" | "subcontractor";
+		/** Allowed roles - if provided (and requiredRole not set), user role must be in this list */
+		allowedRoles?: ("builder" | "subcontractor")[];
 		/** Additional profile fields to select */
 		selectFields?: string[];
 	},
@@ -185,6 +187,16 @@ export async function getAuthenticatedUser(
 			options.requiredRole === "builder" ? "builders" : "subcontractors";
 		throw NextResponse.json(
 			{ error: `Only ${roleName} can perform this action` },
+			{ status: 403 },
+		);
+	}
+	if (
+		options?.allowedRoles &&
+		options.allowedRoles.length > 0 &&
+		!options.allowedRoles.includes(profile.role as "builder" | "subcontractor")
+	) {
+		throw NextResponse.json(
+			{ error: "You do not have permission to perform this action" },
 			{ status: 403 },
 		);
 	}

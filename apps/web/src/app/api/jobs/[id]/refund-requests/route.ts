@@ -1,8 +1,8 @@
 /**
  * GET /api/jobs/[id]/refund-requests
  *
- * Returns pending (and optionally recent) refund requests for the job. Builder-only.
- * Query: ?status=pending (default) or status=all
+ * Builder: returns refund requests for the job (status=pending or status=all).
+ * Subcontractor: returns their own refund requests for the job (status filter optional, e.g. adjustment_proposed).
  */
 
 import { type NextRequest, NextResponse } from "next/server";
@@ -14,24 +14,43 @@ export async function GET(
 ) {
 	try {
 		const { profile, admin } = await getAuthenticatedUser(req, {
-			requiredRole: "builder",
+			allowedRoles: ["builder", "subcontractor"],
 		});
 
 		const { id: jobId } = await params;
 		const { searchParams } = new URL(req.url);
 		const statusFilter = searchParams.get("status") ?? "pending";
 
-		const { data: job } = await admin
-			.from("jobs")
-			.select("id, builder_id")
-			.eq("id", jobId)
-			.single();
+		const isBuilder = profile.role === "builder";
 
-		if (!job || job.builder_id !== profile.id) {
-			return NextResponse.json(
-				{ error: "Job not found or you are not the builder" },
-				{ status: 404 },
-			);
+		if (isBuilder) {
+			const { data: job } = await admin
+				.from("jobs")
+				.select("id, builder_id")
+				.eq("id", jobId)
+				.single();
+
+			if (!job || job.builder_id !== profile.id) {
+				return NextResponse.json(
+					{ error: "Job not found or you are not the builder" },
+					{ status: 404 },
+				);
+			}
+		} else {
+			const { data: bid } = await admin
+				.from("bids")
+				.select("id")
+				.eq("job_id", jobId)
+				.eq("subcontractor_id", profile.id)
+				.eq("status", "accepted")
+				.maybeSingle();
+
+			if (!bid) {
+				return NextResponse.json(
+					{ error: "Job not found or you do not have an accepted bid" },
+					{ status: 404 },
+				);
+			}
 		}
 
 		let query = admin
@@ -42,9 +61,18 @@ export async function GET(
 			.eq("job_id", jobId)
 			.order("created_at", { ascending: false });
 
+		if (!isBuilder) {
+			query = query.eq("requested_by_profile_id", profile.id);
+		}
+
 		if (statusFilter === "pending") {
 			query = query.eq("status", "pending");
+		} else if (statusFilter === "adjustment_proposed") {
+			query = query.eq("status", "adjustment_proposed");
+		} else if (statusFilter === "adjustment_declined") {
+			query = query.eq("status", "adjustment_declined");
 		}
+		// status=all: no extra filter
 
 		const { data: requests, error: reqError } = await query;
 

@@ -53,8 +53,8 @@ export async function GET(
 			admin
 				.from("refund_requests")
 				.select("payment_intent_id")
-				.eq("status", "pending")
-				.in("payment_intent_id", piIds),
+				.in("payment_intent_id", piIds)
+				.in("status", ["pending", "adjustment_proposed"]),
 			admin
 				.from("job_milestones")
 				.select("id, title")

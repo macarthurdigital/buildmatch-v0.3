@@ -61,14 +61,17 @@ export function RefundRequestsDialog({
 			} = await supabase.auth.getSession();
 			if (!session?.access_token) return 0;
 			const res = await fetch(
-				`/api/jobs/${jobId}/refund-requests?status=pending`,
+				`/api/jobs/${jobId}/refund-requests?status=all`,
 				{ headers: { Authorization: `Bearer ${session.access_token}` } },
 			);
 			if (!res.ok) throw new Error("Failed to load refund requests");
 			const data = await res.json();
 			const list = data.refund_requests ?? [];
 			setRequests(list);
-			return list.length;
+			const pendingCount = list.filter(
+				(r: RefundRequestItem) => r.status === "pending",
+			).length;
+			return pendingCount;
 		} catch (e) {
 			toast({
 				title: "Error",
@@ -124,8 +127,12 @@ export function RefundRequestsDialog({
 					action === "reject"
 						? "Request declined"
 						: action === "adjust"
-							? "Refund processed (adjusted amount)"
+							? "Proposal sent"
 							: "Refund approved",
+				description:
+					action === "adjust"
+						? "Subcontractor can accept or decline on their job page."
+						: undefined,
 			});
 			setRejectReason((prev) => ({ ...prev, [requestId]: "" }));
 			setAdjustAmount((prev) => ({ ...prev, [requestId]: "" }));
@@ -165,11 +172,41 @@ export function RefundRequestsDialog({
 					</div>
 				) : requests.length === 0 ? (
 					<div className="py-6 text-center text-muted-foreground">
-						No pending refund requests.
+						No refund requests.
 					</div>
 				) : (
 					<div className="space-y-4 max-h-[60vh] overflow-y-auto">
-						{requests.map((req) => (
+						{requests
+							.filter((r) => r.status === "adjustment_proposed")
+							.map((req) => (
+								<div
+									key={req.id}
+									className="rounded-lg border bg-card p-4 space-y-2"
+								>
+									<p className="text-sm font-medium">Waiting for response</p>
+									<div className="flex flex-wrap items-baseline gap-2 text-sm">
+										<span>
+											You proposed $
+											{Number(
+												req.builder_response_amount_dollars ?? req.amount_dollars,
+											).toLocaleString()}
+											.
+										</span>
+										{req.builder_response_reason && (
+											<span className="text-muted-foreground">
+												Reason: {req.builder_response_reason}
+											</span>
+										)}
+									</div>
+									<p className="text-sm text-muted-foreground">
+										{req.payment_label} — requested by {req.requested_by_name}.
+										Waiting for them to accept or decline on their job page.
+									</p>
+								</div>
+							))}
+						{requests
+							.filter((r) => r.status === "pending")
+							.map((req) => (
 							<div
 								key={req.id}
 								className="rounded-lg border bg-card p-4 space-y-3"
@@ -314,7 +351,7 @@ export function RefundRequestsDialog({
 													}}
 													disabled={respondingId === req.id}
 												>
-													Process at this amount
+													Send proposal
 												</Button>
 												<Button
 													size="sm"

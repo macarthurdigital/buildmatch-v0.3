@@ -29,7 +29,9 @@ export type NotificationType =
 	| "stripe_dispute_closed"
 	| "refund_requested"
 	| "refund_request_approved"
-	| "refund_request_rejected";
+	| "refund_request_rejected"
+	| "refund_adjustment_proposed"
+	| "refund_adjustment_declined";
 
 interface CreateNotificationParams {
 	userId: string;

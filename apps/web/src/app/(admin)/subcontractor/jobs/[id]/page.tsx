@@ -82,6 +82,7 @@ import VariationList, {
 	type JobVariation,
 } from "@/components/variations/VariationList";
 import { RefundRequestDialog } from "@/components/refunds/RefundRequestDialog";
+import { RefundRequestsSection } from "@/components/refunds/RefundRequestsSection";
 import VariationRequestDialog from "@/components/variations/VariationRequestDialog";
 import VariationSummary from "@/components/variations/VariationSummary";
 import { toast } from "@/hooks/use-toast";
@@ -2007,6 +2008,12 @@ export default function SubcontractorJobDetail() {
 				</div>
 					</TabsContent>
 					<TabsContent value="payment-history" className="mt-4">
+						{job && (
+							<RefundRequestsSection
+								jobId={job.id}
+								onSuccess={fetchJobDetails}
+							/>
+						)}
 						<Card>
 							<CardHeader className="flex flex-row items-start justify-between gap-4">
 								<div>

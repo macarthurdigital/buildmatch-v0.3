@@ -38,6 +38,8 @@ export const TRANSACTIONAL_EMAIL_TYPES = [
 	"refund_requested",
 	"refund_request_approved",
 	"refund_request_rejected",
+	"refund_adjustment_proposed",
+	"refund_adjustment_declined",
 ] as const;
 
 export type TransactionalEmailType = (typeof TRANSACTIONAL_EMAIL_TYPES)[number];
@@ -138,6 +140,8 @@ function getSubject(type: TransactionalEmailType): string {
 		refund_requested: "Refund requested",
 		refund_request_approved: "Refund request approved",
 		refund_request_rejected: "Refund request declined",
+		refund_adjustment_proposed: "Refund proposal from builder",
+		refund_adjustment_declined: "Refund adjustment declined",
 	};
 	return subjects[type] ?? "BuildMatch notification";
 }
