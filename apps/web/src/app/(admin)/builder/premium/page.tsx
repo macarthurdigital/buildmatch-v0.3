@@ -1,4 +1,5 @@
 "use client";
+
 import {
 	AlertTriangle,
 	ArrowRight,
@@ -13,6 +14,8 @@ import {
 	Zap,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
@@ -103,7 +106,22 @@ const premiumBenefits = [
 ];
 
 export default function BuilderPremium() {
-	const { status, loading } = useBuilderSubscription();
+	const searchParams = useSearchParams();
+	const { status, loading, refresh } = useBuilderSubscription();
+	const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+
+	const success = searchParams.get("success") === "true";
+	const planFromUrl = searchParams.get("plan");
+	const hasRefreshed = useRef(false);
+
+	useEffect(() => {
+		if (!success) return;
+		setShowSuccessBanner(true);
+		if (!hasRefreshed.current) {
+			hasRefreshed.current = true;
+			refresh();
+		}
+	}, [success, refresh]);
 
 	const formatCurrency = (amount: number) => {
 		return new Intl.NumberFormat("en-AU", {
@@ -127,6 +145,34 @@ export default function BuilderPremium() {
 					title="Builder Plans"
 					description="Start free, pay only when you are ready to scale"
 				/>
+
+				{showSuccessBanner && (
+					<Card className="border-emerald-500/50 bg-emerald-500/10">
+						<CardContent className="py-4">
+							<p className="font-medium text-foreground">
+								Thank you — you’re on{" "}
+								{planFromUrl === "premium"
+									? "Premium"
+									: planFromUrl === "pro"
+										? "Pro"
+										: "your new plan"}
+								.
+							</p>
+							<p className="text-muted-foreground text-sm">
+								Your subscription is active. You can post jobs and use all plan
+								benefits.
+							</p>
+							<Button
+								variant="ghost"
+								size="sm"
+								className="mt-2"
+								onClick={() => setShowSuccessBanner(false)}
+							>
+								Dismiss
+							</Button>
+						</CardContent>
+					</Card>
+				)}
 
 				{loading ? (
 					<Card>

@@ -34,7 +34,7 @@ import ProposedMilestonesList, {
 } from "@/components/milestones/ProposedMilestonesList";
 import TenderComparisonDialog from "@/components/bids/TenderComparisonDialog";
 import { RefundRequestsDialog } from "@/components/refunds/RefundRequestsDialog";
-import PaymentHistoryTable from "@/components/payment-history/PaymentHistoryTable";
+import JobHistoryTable from "@/components/job-history/JobHistoryTable";
 import PortalLayout from "@/components/portal/PortalLayout";
 import SubcontractorProfileDialog from "@/components/profile/SubcontractorProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
@@ -82,7 +82,7 @@ import VariationRequestDialog from "@/components/variations/VariationRequestDial
 import VariationSummary from "@/components/variations/VariationSummary";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { useJobPaymentHistory } from "@/hooks/useJobPaymentHistory";
+import { useJobHistory } from "@/hooks/useJobHistory";
 import { useStartConversation } from "@/hooks/useChat";
 import { fetchProfileRatings } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
@@ -177,8 +177,8 @@ export default function BuilderJobDetail() {
 		useState(0);
 	const [refundRequestsDialogOpen, setRefundRequestsDialogOpen] =
 		useState(false);
-	const { entries: paymentHistoryEntries, loading: paymentHistoryLoading } =
-		useJobPaymentHistory(id);
+	const { entries: jobHistoryEntries, loading: jobHistoryLoading } =
+		useJobHistory(id);
 
 	useEffect(() => {
 		if (id && profile) fetchJobDetails();
@@ -1324,7 +1324,7 @@ export default function BuilderJobDetail() {
 				<Tabs defaultValue="overview" className="space-y-4">
 					<TabsList>
 						<TabsTrigger value="overview">Overview</TabsTrigger>
-						<TabsTrigger value="payment-history">Payment history</TabsTrigger>
+						<TabsTrigger value="job-history">Job history</TabsTrigger>
 					</TabsList>
 					<TabsContent value="overview" className="mt-4">
 				<div className="grid gap-6 lg:grid-cols-3">
@@ -1870,7 +1870,7 @@ export default function BuilderJobDetail() {
 					</div>
 				</div>
 					</TabsContent>
-					<TabsContent value="payment-history" className="mt-4">
+					<TabsContent value="job-history" className="mt-4">
 						{pendingRefundRequestsCount > 0 && (
 							<Alert className="mb-4">
 								<AlertTitle>
@@ -1893,15 +1893,15 @@ export default function BuilderJobDetail() {
 						)}
 						<Card>
 							<CardHeader>
-								<CardTitle>Payment history</CardTitle>
+								<CardTitle>Job history</CardTitle>
 								<CardDescription>
-									Milestone payments, timesheet payments, and refunds for this job.
+									Chronological activity for this job: creation, bids, milestones, payments, refunds, and more.
 								</CardDescription>
 							</CardHeader>
 							<CardContent>
-								<PaymentHistoryTable
-									entries={paymentHistoryEntries}
-									loading={paymentHistoryLoading}
+								<JobHistoryTable
+									entries={jobHistoryEntries}
+									loading={jobHistoryLoading}
 								/>
 							</CardContent>
 						</Card>

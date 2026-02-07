@@ -320,3 +320,38 @@ export interface PaymentHistoryEntry {
 	description: string;
 	amount: number;
 }
+
+/** Job history event type for the unified job timeline */
+export type JobHistoryEventType =
+	| "job_created"
+	| "bid_submitted"
+	| "bid_accepted"
+	| "bid_rejected"
+	| "milestones_created"
+	| "site_visit_requested"
+	| "site_visit_accepted"
+	| "site_visit_rejected"
+	| "milestone_work_complete"
+	| "milestone_approved"
+	| "time_log_submitted"
+	| "time_log_approved"
+	| "variation_requested"
+	| "variation_approved"
+	| "variation_rejected"
+	| "payment"
+	| "refund"
+	| "refund_requested"
+	| "refund_proposed"
+	| "refund_approved"
+	| "refund_declined"
+	| "completion_requested"
+	| "completion_approved";
+
+/** Single row in the job history timeline (all events) */
+export interface JobHistoryEntry {
+	id: string;
+	date: string;
+	type: JobHistoryEventType;
+	description: string;
+	amount?: number;
+}

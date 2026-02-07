@@ -33,6 +33,10 @@ import {
 	WEBHOOK_ACK_ONLY,
 	WEBHOOK_EVENTS,
 } from "@/lib/stripe/webhooks";
+import {
+	handleSubscriptionUpdated,
+	handleSubscriptionDeleted,
+} from "@/lib/stripe/subscription-webhooks";
 import { stripe } from "@/lib/stripe/server";
 import { sendTransactionalEmail } from "@/lib/transactional-email";
 import {
@@ -153,6 +157,13 @@ export async function POST(req: NextRequest) {
 				break;
 			case WEBHOOK_EVENTS.PAYOUT_PAID:
 				await handlePayoutPaid(admin, event);
+				break;
+			case WEBHOOK_EVENTS.CUSTOMER_SUBSCRIPTION_CREATED:
+			case WEBHOOK_EVENTS.CUSTOMER_SUBSCRIPTION_UPDATED:
+				await handleSubscriptionUpdated(admin, event);
+				break;
+			case WEBHOOK_EVENTS.CUSTOMER_SUBSCRIPTION_DELETED:
+				await handleSubscriptionDeleted(admin, event);
 				break;
 			default:
 				// Log only truly unexpected event types (not Connect/capture side-effects)

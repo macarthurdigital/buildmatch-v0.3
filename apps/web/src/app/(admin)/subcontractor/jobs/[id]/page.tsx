@@ -25,7 +25,7 @@ import MilestoneList, {
 import ProposedMilestonesForm, {
 	type ProposedMilestone,
 } from "@/components/milestones/ProposedMilestonesForm";
-import PaymentHistoryTable from "@/components/payment-history/PaymentHistoryTable";
+import JobHistoryTable from "@/components/job-history/JobHistoryTable";
 import PortalLayout from "@/components/portal/PortalLayout";
 import BuilderProfileDialog from "@/components/profile/BuilderProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
@@ -87,7 +87,7 @@ import VariationRequestDialog from "@/components/variations/VariationRequestDial
 import VariationSummary from "@/components/variations/VariationSummary";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { useJobPaymentHistory } from "@/hooks/useJobPaymentHistory";
+import { useJobHistory } from "@/hooks/useJobHistory";
 import { toast as sonnerToast } from "sonner";
 import { useStartConversation } from "@/hooks/useChat";
 // Job attachments bucket is now public - no need for signed URLs
@@ -190,8 +190,8 @@ export default function SubcontractorJobDetail() {
 	const [variations, setVariations] = useState<JobVariation[]>([]);
 	const [variationDialogOpen, setVariationDialogOpen] = useState(false);
 	const [refundRequestDialogOpen, setRefundRequestDialogOpen] = useState(false);
-	const { entries: paymentHistoryEntries, loading: paymentHistoryLoading } =
-		useJobPaymentHistory(id);
+	const { entries: jobHistoryEntries, loading: jobHistoryLoading } =
+		useJobHistory(id);
 
 	useEffect(() => {
 		if (id) fetchJobDetails();
@@ -1153,7 +1153,7 @@ export default function SubcontractorJobDetail() {
 				<Tabs defaultValue="overview" className="space-y-4">
 					<TabsList>
 						<TabsTrigger value="overview">Overview</TabsTrigger>
-						<TabsTrigger value="payment-history">Payment history</TabsTrigger>
+						<TabsTrigger value="job-history">Job history</TabsTrigger>
 					</TabsList>
 					<TabsContent value="overview" className="mt-4">
 				<div className="grid gap-6 lg:grid-cols-3">
@@ -2007,7 +2007,7 @@ export default function SubcontractorJobDetail() {
 					</div>
 				</div>
 					</TabsContent>
-					<TabsContent value="payment-history" className="mt-4">
+					<TabsContent value="job-history" className="mt-4">
 						{job && (
 							<RefundRequestsSection
 								jobId={job.id}
@@ -2017,9 +2017,9 @@ export default function SubcontractorJobDetail() {
 						<Card>
 							<CardHeader className="flex flex-row items-start justify-between gap-4">
 								<div>
-									<CardTitle>Payment history</CardTitle>
+									<CardTitle>Job history</CardTitle>
 									<CardDescription>
-										Milestone payments, timesheet payments, and refunds for this job.
+										Chronological activity for this job: creation, bids, milestones, payments, refunds, and more.
 									</CardDescription>
 								</div>
 								<Button
@@ -2031,9 +2031,9 @@ export default function SubcontractorJobDetail() {
 								</Button>
 							</CardHeader>
 							<CardContent>
-								<PaymentHistoryTable
-									entries={paymentHistoryEntries}
-									loading={paymentHistoryLoading}
+								<JobHistoryTable
+									entries={jobHistoryEntries}
+									loading={jobHistoryLoading}
 								/>
 							</CardContent>
 						</Card>

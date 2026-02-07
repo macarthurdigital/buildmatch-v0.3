@@ -31,7 +31,10 @@ export type NotificationType =
 	| "refund_request_approved"
 	| "refund_request_rejected"
 	| "refund_adjustment_proposed"
-	| "refund_adjustment_declined";
+	| "refund_adjustment_declined"
+	| "subscription_activated"
+	| "subscription_renewed"
+	| "subscription_canceled";
 
 interface CreateNotificationParams {
 	userId: string;

@@ -1,4 +1,5 @@
 "use client";
+
 import {
 	AlertTriangle,
 	ArrowRight,
@@ -13,6 +14,8 @@ import {
 	Zap,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +27,7 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useBuilderSubscription } from "@/hooks/useBuilderSubscription";
+import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 const planDetails = {
@@ -101,8 +105,65 @@ const premiumBenefits = [
 	},
 ];
 
-export default function BuilderPremium() {
-	const { status, loading } = useBuilderSubscription();
+const PAYMENT_PLANS = ["pro", "premium"] as const;
+
+export default function BuilderSubscriptionCheckoutPage() {
+	const searchParams = useSearchParams();
+	const { status, loading, refresh } = useBuilderSubscription();
+	const [redirecting, setRedirecting] = useState(false);
+	const [checkoutError, setCheckoutError] = useState<string | null>(null);
+	const checkoutStarted = useRef(false);
+
+	const planParam = searchParams.get("plan");
+	const canceled = searchParams.get("canceled") === "true";
+
+	const startCheckout = useCallback(
+		async (plan: string) => {
+			if (!PAYMENT_PLANS.includes(plan as (typeof PAYMENT_PLANS)[number])) return;
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+			if (!session?.access_token) {
+				setCheckoutError("Please sign in to continue.");
+				return;
+			}
+			setRedirecting(true);
+			setCheckoutError(null);
+			try {
+				const res = await fetch("/api/stripe/subscriptions/checkout-session", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${session.access_token}`,
+					},
+					body: JSON.stringify({ plan }),
+				});
+				const data = await res.json().catch(() => ({}));
+				if (!res.ok) {
+					setCheckoutError(data.error ?? "Could not start checkout.");
+					setRedirecting(false);
+					return;
+				}
+				if (data.url) window.location.href = data.url;
+				else setRedirecting(false);
+			} catch {
+				setCheckoutError("Something went wrong. Please try again.");
+				setRedirecting(false);
+			}
+		},
+		[],
+	);
+
+	useEffect(() => {
+		if (loading || !planParam || !status || checkoutStarted.current) return;
+		const plan = planParam.toLowerCase();
+		if (!PAYMENT_PLANS.includes(plan as (typeof PAYMENT_PLANS)[number])) return;
+		const isAlreadyOnPlan = status.current_tier === plan;
+		if (!isAlreadyOnPlan) {
+			checkoutStarted.current = true;
+			startCheckout(plan);
+		}
+	}, [loading, planParam, status?.current_tier, startCheckout]);
 
 	const formatCurrency = (amount: number) => {
 		return new Intl.NumberFormat("en-AU", {
@@ -130,6 +191,46 @@ export default function BuilderPremium() {
 						Start free, pay only when you are ready to scale
 					</p>
 				</div>
+
+				{redirecting && (
+					<Card className="border-accent/50 bg-accent/5">
+						<CardContent className="flex flex-col items-center justify-center gap-3 py-12">
+							<Loader2 className="h-10 w-10 animate-spin text-accent" />
+							<p className="font-medium text-foreground">
+								Redirecting to checkout…
+							</p>
+							<p className="text-muted-foreground text-sm">
+								Complete payment on Stripe to activate your plan.
+							</p>
+						</CardContent>
+					</Card>
+				)}
+
+				{canceled && !redirecting && (
+					<Card className="border-amber-500/50 bg-amber-500/5">
+						<CardContent className="py-4">
+							<p className="text-foreground">
+								Checkout was canceled. You can try again when you’re ready.
+							</p>
+						</CardContent>
+					</Card>
+				)}
+
+				{checkoutError && !redirecting && (
+					<Card className="border-destructive/50 bg-destructive/5">
+						<CardContent className="py-4">
+							<p className="text-destructive">{checkoutError}</p>
+							<Button
+								variant="outline"
+								size="sm"
+								className="mt-2"
+								onClick={() => setCheckoutError(null)}
+							>
+								Dismiss
+							</Button>
+						</CardContent>
+					</Card>
+				)}
 
 				{loading ? (
 					<Card>

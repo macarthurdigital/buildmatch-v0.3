@@ -45,6 +45,10 @@ export const WEBHOOK_EVENTS = {
 	CHARGE_SUCCEEDED: "charge.succeeded",
 	CHARGE_REFUNDED: "charge.refunded",
 	PAYOUT_PAID: "payout.paid",
+	// Builder subscriptions
+	CUSTOMER_SUBSCRIPTION_CREATED: "customer.subscription.created",
+	CUSTOMER_SUBSCRIPTION_UPDATED: "customer.subscription.updated",
+	CUSTOMER_SUBSCRIPTION_DELETED: "customer.subscription.deleted",
 } as const;
 
 /**
