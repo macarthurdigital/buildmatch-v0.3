@@ -13,6 +13,9 @@ export const PAYMENT_INTENT_STATUS = {
 	REQUIRES_CAPTURE: "requires_capture",
 	SUCCEEDED: "succeeded",
 	CANCELED: "canceled",
+	REFUNDED: "refunded",
+	PARTIALLY_REFUNDED: "partially_refunded",
+	DISPUTED: "disputed",
 } as const;
 
 export type PaymentIntentStatus =
@@ -40,12 +43,59 @@ export function canCapturePaymentIntent(status: string): boolean {
 }
 
 /**
+ * Check if a payment intent can be refunded (succeeded or partially refunded).
+ * Hide for refunded, canceled, disputed, and non-terminal states.
+ */
+export function canRefundPaymentIntent(status: string): boolean {
+	return (
+		status === PAYMENT_INTENT_STATUS.SUCCEEDED ||
+		status === PAYMENT_INTENT_STATUS.PARTIALLY_REFUNDED
+	);
+}
+
+/**
+ * Whether to show the "Pay" button (no PI yet, or PI is still capturable).
+ * Returns false for terminal states (succeeded, refunded, partially_refunded, canceled, disputed).
+ */
+export function canShowPayForPayment(status: string | undefined): boolean {
+	if (status === undefined) return true;
+	return canCapturePaymentIntent(status);
+}
+
+export type HourlyPaymentDisplayState =
+	| "needs_payment"
+	| "paid"
+	| "refunded"
+	| "partially_refunded"
+	| "disputed"
+	| "other";
+
+/**
+ * Map payment intent status to a display state for hourly payment card copy and UI.
+ */
+export function getHourlyPaymentDisplayState(
+	status: string | undefined,
+): HourlyPaymentDisplayState {
+	if (status === undefined) return "needs_payment";
+	if (status === PAYMENT_INTENT_STATUS.SUCCEEDED) return "paid";
+	if (status === PAYMENT_INTENT_STATUS.REFUNDED) return "refunded";
+	if (status === PAYMENT_INTENT_STATUS.PARTIALLY_REFUNDED)
+		return "partially_refunded";
+	if (status === PAYMENT_INTENT_STATUS.DISPUTED) return "disputed";
+	if (canCapturePaymentIntent(status)) return "needs_payment";
+	return "other";
+}
+
+/**
  * Check if a payment intent is in a terminal state
  */
 export function isTerminalStatus(status: string): boolean {
 	return [
 		PAYMENT_INTENT_STATUS.SUCCEEDED,
 		PAYMENT_INTENT_STATUS.CANCELED,
+		PAYMENT_INTENT_STATUS.REFUNDED,
+		PAYMENT_INTENT_STATUS.PARTIALLY_REFUNDED,
+		PAYMENT_INTENT_STATUS.DISPUTED,
 	].includes(status as PaymentIntentStatus);
 }
 
@@ -61,6 +111,9 @@ export function getPaymentStatusLabel(status: string): string {
 		[PAYMENT_INTENT_STATUS.REQUIRES_CAPTURE]: "Authorized",
 		[PAYMENT_INTENT_STATUS.SUCCEEDED]: "Paid",
 		[PAYMENT_INTENT_STATUS.CANCELED]: "Canceled",
+		[PAYMENT_INTENT_STATUS.REFUNDED]: "Refunded",
+		[PAYMENT_INTENT_STATUS.PARTIALLY_REFUNDED]: "Partially Refunded",
+		[PAYMENT_INTENT_STATUS.DISPUTED]: "Disputed",
 	};
 	return labels[status] || status;
 }
@@ -74,8 +127,17 @@ export function getPaymentStatusVariant(
 	if (status === PAYMENT_INTENT_STATUS.SUCCEEDED) {
 		return "outline";
 	}
-	if (status === PAYMENT_INTENT_STATUS.CANCELED) {
+	if (
+		status === PAYMENT_INTENT_STATUS.CANCELED ||
+		status === PAYMENT_INTENT_STATUS.DISPUTED
+	) {
 		return "destructive";
+	}
+	if (
+		status === PAYMENT_INTENT_STATUS.REFUNDED ||
+		status === PAYMENT_INTENT_STATUS.PARTIALLY_REFUNDED
+	) {
+		return "secondary";
 	}
 	if (
 		status === PAYMENT_INTENT_STATUS.REQUIRES_CAPTURE ||
@@ -93,8 +155,17 @@ export function getPaymentStatusColor(status: string): string {
 	if (status === PAYMENT_INTENT_STATUS.SUCCEEDED) {
 		return "text-green-600";
 	}
-	if (status === PAYMENT_INTENT_STATUS.CANCELED) {
+	if (
+		status === PAYMENT_INTENT_STATUS.CANCELED ||
+		status === PAYMENT_INTENT_STATUS.DISPUTED
+	) {
 		return "text-red-600";
+	}
+	if (
+		status === PAYMENT_INTENT_STATUS.REFUNDED ||
+		status === PAYMENT_INTENT_STATUS.PARTIALLY_REFUNDED
+	) {
+		return "text-amber-600";
 	}
 	if (
 		status === PAYMENT_INTENT_STATUS.REQUIRES_CAPTURE ||

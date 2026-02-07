@@ -23,7 +23,13 @@ export type NotificationType =
 	| "time_log_approved"
 	| "time_log_rejected"
 	| "job_completion_requested"
-	| "job_completion_approved";
+	| "job_completion_approved"
+	| "stripe_dispute_created"
+	| "stripe_dispute_updated"
+	| "stripe_dispute_closed"
+	| "refund_requested"
+	| "refund_request_approved"
+	| "refund_request_rejected";
 
 interface CreateNotificationParams {
 	userId: string;

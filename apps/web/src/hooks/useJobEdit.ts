@@ -170,9 +170,15 @@ export function useJobEdit(jobId: string, profileId: string | undefined) {
 			if (
 				rules.notifyBidders &&
 				changedFields.length > 0 &&
-				bidInfo.bidderIds.length > 0
+				bidInfo.bidderIds.length > 0 &&
+				profileId
 			) {
-				await notifyJobBidders(bidInfo.bidderIds, job, changedFields);
+				await notifyJobBidders(
+					bidInfo.bidderIds,
+					job,
+					changedFields,
+					profileId,
+				);
 			}
 
 			return { changedFields, bidderCount: bidInfo.bidderIds.length };

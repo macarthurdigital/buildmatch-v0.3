@@ -3,7 +3,7 @@
  * Reduces duplication of Bearer token extraction, JWT decoding, and profile loading
  */
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import {
 	createFetchWithTimeout,
@@ -23,7 +23,8 @@ export interface AuthenticatedUser {
 		default_payment_method_id?: string | null;
 		[key: string]: unknown;
 	};
-	admin: ReturnType<typeof createClient>;
+	/** Supabase admin client (service role). Use for server-side DB access; table types may be untyped (e.g. stripe_accounts). */
+	admin: SupabaseClient;
 }
 
 /**
@@ -138,12 +139,33 @@ export async function getAuthenticatedUser(
 		selectFields.push("default_payment_method_id");
 	}
 
-	// Load profile
-	const { data: profile, error: profileError } = await admin
-		.from("profiles")
-		.select(selectFields.join(", "))
-		.eq("user_id", userId)
-		.maybeSingle();
+	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+	// Load profile (retry once on transient Supabase connection timeouts)
+	let profile:
+		| (AuthenticatedUser["profile"] & Record<string, unknown>)
+		| null
+		| undefined;
+	let profileError: unknown = null;
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const res = await admin
+			.from("profiles")
+			.select(selectFields.join(", "))
+			.eq("user_id", userId)
+			.maybeSingle();
+
+		profile = res.data as any;
+		profileError = res.error;
+
+		if (!profileError) break;
+		if (!isSupabaseConnectionTimeout(profileError) || attempt === 1) break;
+
+		console.warn(
+			"Transient Supabase error fetching profile; retrying once",
+			profileError,
+		);
+		await sleep(250);
+	}
 
 	if (profileError) {
 		console.error("Error fetching profile:", profileError);

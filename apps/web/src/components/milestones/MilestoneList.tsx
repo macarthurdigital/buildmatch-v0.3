@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { getSignedUrls } from "@/hooks/useSignedUrl";
 import { usePaymentIntent, type PaymentIntentData } from "@/hooks/usePaymentIntent";
+import { canRefundPaymentIntent } from "@/lib/stripe/payment-intents";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 import { CommissionBreakdown } from "./CommissionBreakdown";
 
@@ -40,7 +41,7 @@ export interface JobMilestone {
 	description: string | null;
 	amount: number;
 	order_index: number;
-	status: "pending" | "work_complete" | "approved" | "disputed" | "paid";
+	status: "pending" | "work_complete" | "approved" | "disputed" | "paid" | "refunded";
 	requested_at: string | null;
 	approved_at: string | null;
 	paid_at: string | null;
@@ -56,6 +57,7 @@ interface MilestoneListProps {
 	onApprove?: (milestone: JobMilestone) => void;
 	onDispute?: (milestone: JobMilestone) => void;
 	onPay?: (milestone: JobMilestone) => void;
+	onRefund?: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
 	loading?: boolean;
 }
 
@@ -90,7 +92,43 @@ const statusConfig = {
 		variant: "outline" as const,
 		color: "text-green-600",
 	},
+	refunded: {
+		label: "Refunded",
+		icon: DollarSign,
+		variant: "secondary" as const,
+		color: "text-amber-600",
+	},
 };
+
+/** Refund button for builder when milestone is paid and PI can be refunded (succeeded or partially_refunded) */
+function MilestoneRefundButton({
+	milestone,
+	onRefund,
+	disabled,
+}: {
+	milestone: JobMilestone;
+	onRefund: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
+	disabled?: boolean;
+}) {
+	const { paymentIntent } = usePaymentIntent(milestone.id);
+	if (
+		!paymentIntent ||
+		!canRefundPaymentIntent(paymentIntent.status) ||
+		!paymentIntent.stripe_payment_intent_id
+	)
+		return null;
+	return (
+		<Button
+			size="sm"
+			variant="outline"
+			className="mt-2"
+			onClick={() => onRefund(milestone, paymentIntent.stripe_payment_intent_id)}
+			disabled={disabled}
+		>
+			Refund
+		</Button>
+	);
+}
 
 // Component to display payment status for a milestone
 function MilestonePaymentStatus({
@@ -165,6 +203,7 @@ export default function MilestoneList({
 	onApprove,
 	onDispute,
 	onPay,
+	onRefund,
 	loading = false,
 }: MilestoneListProps) {
 	const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
@@ -277,7 +316,7 @@ export default function MilestoneList({
 							milestone.status === "pending" &&
 							milestones
 								.filter((m) => m.order_index < milestone.order_index)
-								.every((m) => m.status === "paid");
+								.every((m) => m.status === "paid" || m.status === "refunded");
 
 						// Builder can approve/dispute work_complete milestones
 						const canReview =
@@ -520,6 +559,17 @@ export default function MilestoneList({
 													Pay Now
 												</Button>
 											)}
+
+											{/* Builder: Refund paid milestone */}
+											{userType === "builder" &&
+												milestone.status === "paid" &&
+												onRefund && (
+													<MilestoneRefundButton
+														milestone={milestone}
+														onRefund={onRefund}
+														disabled={loading}
+													/>
+												)}
 										</div>
 									</div>
 								</CardContent>

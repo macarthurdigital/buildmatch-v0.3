@@ -25,6 +25,7 @@ import MilestoneList, {
 import ProposedMilestonesForm, {
 	type ProposedMilestone,
 } from "@/components/milestones/ProposedMilestonesForm";
+import PaymentHistoryTable from "@/components/payment-history/PaymentHistoryTable";
 import PortalLayout from "@/components/portal/PortalLayout";
 import BuilderProfileDialog from "@/components/profile/BuilderProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
@@ -38,6 +39,7 @@ import TimeLogList, {
 	type TimeLog,
 } from "@/components/time-tracking/TimeLogList";
 import { EscalationBanner } from "@/components/trust-safety/EscalationBanner";
+import { StripeDisputesCard } from "@/components/trust-safety/StripeDisputesCard";
 import { TrustSafetyActions } from "@/components/trust-safety/TrustSafetyActions";
 import {
 	AlertDialog,
@@ -66,6 +68,7 @@ import {
 	type PayoutSummaryBreakdownItem,
 } from "@/components/ui/payout-summary";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
 	Select,
 	SelectContent,
@@ -78,10 +81,13 @@ import { Textarea } from "@/components/ui/textarea";
 import VariationList, {
 	type JobVariation,
 } from "@/components/variations/VariationList";
+import { RefundRequestDialog } from "@/components/refunds/RefundRequestDialog";
 import VariationRequestDialog from "@/components/variations/VariationRequestDialog";
 import VariationSummary from "@/components/variations/VariationSummary";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useJobPaymentHistory } from "@/hooks/useJobPaymentHistory";
+import { toast as sonnerToast } from "sonner";
 import { useStartConversation } from "@/hooks/useChat";
 // Job attachments bucket is now public - no need for signed URLs
 import { useProfileRating } from "@/hooks/useProfileRating";
@@ -97,6 +103,7 @@ import {
 	createNotification,
 	getUserIdFromProfileId,
 } from "@/lib/notifications";
+import { canSubcontractorReceivePayments } from "@/lib/stripe-account";
 import {
 	type Bid,
 	type Job,
@@ -133,6 +140,8 @@ export default function SubcontractorJobDetail() {
 	const [submitting, setSubmitting] = useState(false);
 	const [bidAmount, setBidAmount] = useState("");
 	const [bidMessage, setBidMessage] = useState("");
+	const [inclusions, setInclusions] = useState("");
+	const [exclusions, setExclusions] = useState("");
 	const [estimatedDays, setEstimatedDays] = useState("");
 	const [hasWorkedWithBuilder, setHasWorkedWithBuilder] = useState(false);
 	const [swmsFile, setSwmsFile] = useState<File | null>(null);
@@ -168,6 +177,7 @@ export default function SubcontractorJobDetail() {
 
 	// Confirmation dialog state
 	const [showBidConfirmDialog, setShowBidConfirmDialog] = useState(false);
+	const [showScopeSkipDialog, setShowScopeSkipDialog] = useState(false);
 
 	// Milestone complete dialog state
 	const [milestoneToComplete, setMilestoneToComplete] =
@@ -178,6 +188,9 @@ export default function SubcontractorJobDetail() {
 	// Variations state
 	const [variations, setVariations] = useState<JobVariation[]>([]);
 	const [variationDialogOpen, setVariationDialogOpen] = useState(false);
+	const [refundRequestDialogOpen, setRefundRequestDialogOpen] = useState(false);
+	const { entries: paymentHistoryEntries, loading: paymentHistoryLoading } =
+		useJobPaymentHistory(id);
 
 	useEffect(() => {
 		if (id) fetchJobDetails();
@@ -259,6 +272,8 @@ export default function SubcontractorJobDetail() {
 					setExistingBid(bid);
 					setBidAmount(bid.amount.toString());
 					setBidMessage(bid.message || "");
+					setInclusions(bid.inclusions ?? "");
+					setExclusions(bid.exclusions ?? "");
 					setEstimatedDays(bid.estimated_days?.toString() || "");
 					setSwmsUrl(bid.swms_url || null);
 					setPricingType(bid.pricing_type || "fixed");
@@ -530,32 +545,44 @@ export default function SubcontractorJobDetail() {
 		}
 	};
 
-	const handleBidFormSubmit = (e: React.FormEvent) => {
+	const handleBidFormSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		setShowBidConfirmDialog(true);
+		if (profile) {
+			const canReceivePayments = await canSubcontractorReceivePayments(
+				supabase,
+				profile.id,
+			);
+			if (!canReceivePayments) {
+				sonnerToast.error("Stripe Account Required", {
+					description:
+						"Please complete your Stripe account setup in your profile settings before submitting bids. You need this to receive payments.",
+					duration: 5000,
+				});
+				setTimeout(() => router.push("/subcontractor/profile"), 400);
+				return;
+			}
+		}
+		const hasScope = inclusions.trim() || exclusions.trim();
+		if (!hasScope) {
+			setShowScopeSkipDialog(true);
+		} else {
+			setShowBidConfirmDialog(true);
+		}
 	};
 
 	const handleSubmitBid = async () => {
-		// Check if subcontractor has completed Stripe onboarding
 		if (profile) {
-			const { data: stripeAccount } = await supabase
-				.from("stripe_accounts")
-				.select("onboarding_status, charges_enabled")
-				.eq("profile_id", profile.id)
-				.maybeSingle();
-
-			if (
-				!stripeAccount ||
-				stripeAccount.onboarding_status !== "complete" ||
-				!stripeAccount.charges_enabled
-			) {
-				toast({
-					title: "Stripe Account Required",
+			const canReceivePayments = await canSubcontractorReceivePayments(
+				supabase,
+				profile.id,
+			);
+			if (!canReceivePayments) {
+				sonnerToast.error("Stripe Account Required", {
 					description:
 						"Please complete your Stripe account setup in your profile settings before submitting bids. You need this to receive payments.",
-					variant: "destructive",
+					duration: 5000,
 				});
-				router.push("/subcontractor/profile");
+				setTimeout(() => router.push("/subcontractor/profile"), 400);
 				return;
 			}
 		}
@@ -603,6 +630,8 @@ export default function SubcontractorJobDetail() {
 						? totalEstimatedAmount
 						: Number.parseFloat(bidAmount),
 				message: bidMessage || null,
+				inclusions: inclusions.trim() || null,
+				exclusions: exclusions.trim() || null,
 				estimated_days: estimatedDays ? Number.parseInt(estimatedDays) : null,
 				swms_url: finalSwmsUrl,
 				pricing_type: pricingType,
@@ -727,6 +756,8 @@ export default function SubcontractorJobDetail() {
 			setExistingBid(null);
 			setBidAmount("");
 			setBidMessage("");
+			setInclusions("");
+			setExclusions("");
 			setEstimatedDays("");
 			setSwmsUrl(null);
 			setSwmsFile(null);
@@ -1118,6 +1149,12 @@ export default function SubcontractorJobDetail() {
 						)}
 				</div>
 
+				<Tabs defaultValue="overview" className="space-y-4">
+					<TabsList>
+						<TabsTrigger value="overview">Overview</TabsTrigger>
+						<TabsTrigger value="payment-history">Payment history</TabsTrigger>
+					</TabsList>
+					<TabsContent value="overview" className="mt-4">
 				<div className="grid gap-6 lg:grid-cols-3">
 					<div className="space-y-6 lg:col-span-2">
 						<Card>
@@ -1315,6 +1352,8 @@ export default function SubcontractorJobDetail() {
 						{job.status === "in_progress" && bidAccepted && (
 							<EscalationBanner issueType="dispute" />
 						)}
+
+						<StripeDisputesCard jobId={id} role="subcontractor" />
 
 						{/* Time Logs Section - Show for accepted hourly jobs */}
 						{bidAccepted &&
@@ -1777,6 +1816,36 @@ export default function SubcontractorJobDetail() {
 											</div>
 										)}
 										<div className="space-y-2">
+											<Label htmlFor="inclusions">
+												What&apos;s included in your quote (optional)
+											</Label>
+											<Textarea
+												id="inclusions"
+												placeholder="e.g. labour, materials, permits covered by this price"
+												value={inclusions}
+												onChange={(e) => setInclusions(e.target.value)}
+												rows={3}
+											/>
+											<p className="text-muted-foreground text-xs">
+												Builders use this to compare bids. Listing inclusions helps your bid stand out.
+											</p>
+										</div>
+										<div className="space-y-2">
+											<Label htmlFor="exclusions">
+												What&apos;s excluded (optional)
+											</Label>
+											<Textarea
+												id="exclusions"
+												placeholder="e.g. materials supplied by builder, council permits"
+												value={exclusions}
+												onChange={(e) => setExclusions(e.target.value)}
+												rows={3}
+											/>
+											<p className="text-muted-foreground text-xs">
+												Items not covered by your quote. Helps avoid scope creep.
+											</p>
+										</div>
+										<div className="space-y-2">
 											<Label htmlFor="message">
 												Message to Builder (optional)
 											</Label>
@@ -1868,6 +1937,32 @@ export default function SubcontractorJobDetail() {
 									</form>
 								)}
 
+								{/* Scope skip confirmation: both inclusions and exclusions empty */}
+								<AlertDialog
+									open={showScopeSkipDialog}
+									onOpenChange={setShowScopeSkipDialog}
+								>
+									<AlertDialogContent>
+										<AlertDialogHeader>
+											<AlertDialogTitle>No scope specified</AlertDialogTitle>
+											<AlertDialogDescription>
+												You haven&apos;t specified inclusions or exclusions. Builders use these to compare bids fairly. Submit anyway?
+											</AlertDialogDescription>
+										</AlertDialogHeader>
+										<AlertDialogFooter>
+											<AlertDialogCancel>Go back</AlertDialogCancel>
+											<AlertDialogAction
+												onClick={() => {
+													setShowScopeSkipDialog(false);
+													setShowBidConfirmDialog(true);
+												}}
+											>
+												Submit anyway
+											</AlertDialogAction>
+										</AlertDialogFooter>
+									</AlertDialogContent>
+								</AlertDialog>
+
 								{/* Bid Confirmation Dialog */}
 								<AlertDialog
 									open={showBidConfirmDialog}
@@ -1910,6 +2005,33 @@ export default function SubcontractorJobDetail() {
 						</Card>
 					</div>
 				</div>
+					</TabsContent>
+					<TabsContent value="payment-history" className="mt-4">
+						<Card>
+							<CardHeader className="flex flex-row items-start justify-between gap-4">
+								<div>
+									<CardTitle>Payment history</CardTitle>
+									<CardDescription>
+										Milestone payments, timesheet payments, and refunds for this job.
+									</CardDescription>
+								</div>
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => setRefundRequestDialogOpen(true)}
+								>
+									Request refund
+								</Button>
+							</CardHeader>
+							<CardContent>
+								<PaymentHistoryTable
+									entries={paymentHistoryEntries}
+									loading={paymentHistoryLoading}
+								/>
+							</CardContent>
+						</Card>
+					</TabsContent>
+				</Tabs>
 			</div>
 			{/* Site Visit Request Dialog */}
 			{job && (
@@ -1933,6 +2055,16 @@ export default function SubcontractorJobDetail() {
 				onOpenChange={setShowMilestoneCompleteDialog}
 				onComplete={handleMarkMilestoneComplete}
 			/>
+
+			{/* Refund Request Dialog */}
+			{job && (
+				<RefundRequestDialog
+					jobId={job.id}
+					open={refundRequestDialogOpen}
+					onOpenChange={setRefundRequestDialogOpen}
+					onSuccess={fetchJobDetails}
+				/>
+			)}
 
 			{/* Variation Request Dialog */}
 			{job && profile && existingBid && (

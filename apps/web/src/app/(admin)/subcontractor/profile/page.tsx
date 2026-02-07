@@ -1,5 +1,12 @@
 "use client";
-import { Briefcase, Receipt, Save, Shield, User } from "lucide-react";
+import {
+	Briefcase,
+	Building2,
+	MapPin,
+	Save,
+	Shield,
+	User,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
 import PortalLayout from "@/components/portal/PortalLayout";
@@ -191,12 +198,12 @@ export default function SubcontractorProfilePage() {
 
 	return (
 		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
+			<div className="space-y-8">
 				<PageHeader
 					title="My Profile"
-					description="Manage your professional profile"
+					description="Manage your professional profile and get found by builders"
 					actions={
-						<div className="flex items-center gap-4">
+						<div className="flex flex-wrap items-center gap-3">
 							{!profileRating.loading && profile && (
 								<ProfileRatingBadge
 									avgRating={profileRating.avgRating}
@@ -214,12 +221,16 @@ export default function SubcontractorProfilePage() {
 					}
 				/>
 
-				<div className="grid gap-6 lg:grid-cols-2">
+				{/* 1. About you + Business (side by side on large screens) */}
+				<section className="grid gap-6 lg:grid-cols-2">
 					<Card>
 						<CardHeader>
 							<CardTitle className="flex items-center gap-2">
-								<User className="h-5 w-5" /> Personal Information
+								<User className="h-5 w-5" /> About you
 							</CardTitle>
+							<CardDescription>
+								Contact details builders will use to reach you
+							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="space-y-2">
@@ -248,6 +259,19 @@ export default function SubcontractorProfilePage() {
 									placeholder="0400 000 000"
 								/>
 							</div>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<Building2 className="h-5 w-5" /> Business details
+							</CardTitle>
+							<CardDescription>
+								Company and tax details for quotes and invoicing
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="space-y-4">
 							<div className="space-y-2">
 								<Label htmlFor="company">Company Name</Label>
 								<Input
@@ -285,49 +309,43 @@ export default function SubcontractorProfilePage() {
 									placeholder="https://www.yourcompany.com.au"
 								/>
 							</div>
+							<div className="border-t pt-4">
+								<div className="flex items-center justify-between">
+									<div className="space-y-1">
+										<Label htmlFor="gst-registered">GST registered</Label>
+										<p className="text-muted-foreground text-sm">
+											Show GST on quotes when applicable
+										</p>
+									</div>
+									<Switch
+										id="gst-registered"
+										checked={isGstRegistered}
+										onCheckedChange={setIsGstRegistered}
+									/>
+								</div>
+								<div className="mt-3">
+									<GSTRegistrationBadge isRegistered={isGstRegistered} />
+								</div>
+								{isGstRegistered && (
+									<p className="mt-3 rounded-lg bg-primary/10 p-3 text-muted-foreground text-sm">
+										Your quotes will show ex-GST, GST, and total inc-GST.
+									</p>
+								)}
+							</div>
 						</CardContent>
 					</Card>
+				</section>
 
+				{/* 2. Professional details — full width for bio and credentials */}
+				<section>
 					<Card>
 						<CardHeader>
 							<CardTitle className="flex items-center gap-2">
-								<Receipt className="h-5 w-5" /> GST Registration
+								<Briefcase className="h-5 w-5" /> Professional details
 							</CardTitle>
 							<CardDescription>
-								Your GST registration status affects how quotes are displayed
+								Experience, rates and credentials builders see when reviewing your profile
 							</CardDescription>
-						</CardHeader>
-						<CardContent className="space-y-4">
-							<div className="flex items-center justify-between">
-								<div className="space-y-1">
-									<Label htmlFor="gst-registered">Registered for GST</Label>
-									<p className="text-muted-foreground text-sm">
-										If registered, 10% GST will be shown on all your quotes
-									</p>
-								</div>
-								<Switch
-									id="gst-registered"
-									checked={isGstRegistered}
-									onCheckedChange={setIsGstRegistered}
-								/>
-							</div>
-							<div className="pt-2">
-								<GSTRegistrationBadge isRegistered={isGstRegistered} />
-							</div>
-							{isGstRegistered && (
-								<p className="rounded-lg bg-primary/10 p-3 text-muted-foreground text-sm">
-									Your quotes will display GST breakdowns. Builders will see the
-									ex-GST amount, GST component, and total inc-GST.
-								</p>
-							)}
-						</CardContent>
-					</Card>
-
-					<Card>
-						<CardHeader>
-							<CardTitle className="flex items-center gap-2">
-								<Briefcase className="h-5 w-5" /> Professional Details
-							</CardTitle>
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="space-y-2">
@@ -340,9 +358,9 @@ export default function SubcontractorProfilePage() {
 									rows={4}
 								/>
 							</div>
-							<div className="grid grid-cols-2 gap-4">
+							<div className="grid gap-4 sm:grid-cols-3">
 								<div className="space-y-2">
-									<Label htmlFor="experience">Years of Experience</Label>
+									<Label htmlFor="experience">Years of experience</Label>
 									<Input
 										id="experience"
 										type="number"
@@ -352,7 +370,7 @@ export default function SubcontractorProfilePage() {
 									/>
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="rate">Hourly Rate ($)</Label>
+									<Label htmlFor="rate">Hourly rate ($)</Label>
 									<Input
 										id="rate"
 										type="number"
@@ -361,18 +379,21 @@ export default function SubcontractorProfilePage() {
 										min="0"
 									/>
 								</div>
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor="license">License Number</Label>
-								<Input
-									id="license"
-									value={licenseNumber}
-									onChange={(e) => setLicenseNumber(e.target.value)}
-								/>
+								<div className="space-y-2">
+									<Label htmlFor="license">License number</Label>
+									<Input
+										id="license"
+										value={licenseNumber}
+										onChange={(e) => setLicenseNumber(e.target.value)}
+									/>
+								</div>
 							</div>
 						</CardContent>
 					</Card>
+				</section>
 
+				{/* 3. Trades and service areas — side by side */}
+				<section className="grid gap-6 lg:grid-cols-2">
 					<Card>
 						<CardHeader>
 							<CardTitle className="flex items-center gap-2">
@@ -404,13 +425,15 @@ export default function SubcontractorProfilePage() {
 
 					<Card>
 						<CardHeader>
-							<CardTitle>Service Areas</CardTitle>
+							<CardTitle className="flex items-center gap-2">
+								<MapPin className="h-5 w-5" /> Service areas
+							</CardTitle>
 							<CardDescription>
-								Select states where you can work
+								States where you can work
 							</CardDescription>
 						</CardHeader>
 						<CardContent>
-							<div className="grid grid-cols-4 gap-2">
+							<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
 								{AUSTRALIAN_STATES.map((state) => (
 									<div key={state} className="flex items-center space-x-2">
 										<Checkbox
@@ -426,17 +449,23 @@ export default function SubcontractorProfilePage() {
 							</div>
 						</CardContent>
 					</Card>
+				</section>
 
-					<Card className="lg:col-span-2">
+				{/* 4. Insurance — full width */}
+				<section>
+					<Card>
 						<CardHeader>
 							<CardTitle className="flex items-center gap-2">
-								<Shield className="h-5 w-5" /> Insurance Details
+								<Shield className="h-5 w-5" /> Insurance
 							</CardTitle>
+							<CardDescription>
+								Insurance details shown to builders for compliance
+							</CardDescription>
 						</CardHeader>
 						<CardContent>
 							<div className="grid gap-4 sm:grid-cols-2">
 								<div className="space-y-2">
-									<Label htmlFor="insurer">Insurance Provider</Label>
+									<Label htmlFor="insurer">Insurance provider</Label>
 									<Input
 										id="insurer"
 										value={insuranceProvider}
@@ -445,7 +474,7 @@ export default function SubcontractorProfilePage() {
 									/>
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="insuranceExpiry">Insurance Expiry Date</Label>
+									<Label htmlFor="insuranceExpiry">Expiry date</Label>
 									<Input
 										id="insuranceExpiry"
 										type="date"
@@ -456,20 +485,24 @@ export default function SubcontractorProfilePage() {
 							</div>
 						</CardContent>
 					</Card>
+				</section>
 
-					{/* Portfolio / Highlighted Work */}
-					{profile && (
+				{/* 5. Portfolio */}
+				{profile && (
+					<section>
 						<PortfolioUploader
 							profileId={profile.id}
 							images={portfolioImages}
 							onImagesChange={setPortfolioImages}
 							maxImages={9}
 						/>
-					)}
-				</div>
+					</section>
+				)}
 
-				{/* Stripe Payment Setup */}
-				<SubcontractorStripeOnboarding />
+				{/* 6. Payments */}
+				<section>
+					<SubcontractorStripeOnboarding />
+				</section>
 			</div>
 		</PortalLayout>
 	);

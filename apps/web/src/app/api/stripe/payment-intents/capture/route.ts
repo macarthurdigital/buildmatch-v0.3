@@ -105,32 +105,46 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		// Capture payment intent in Stripe
+		// Capture payment intent in Stripe (same flow for milestone and hourly)
+		const isHourly = paymentIntent.milestone_id == null;
+		console.log(
+			`[Stripe capture] ${isHourly ? "hourly" : "milestone"} pi=${payment_intent_id} → calling Stripe`,
+		);
 		const capturedIntent = await stripe.paymentIntents.capture(
 			payment_intent_id,
 		);
+		console.log(
+			`[Stripe capture] ${isHourly ? "hourly" : "milestone"} pi=${payment_intent_id} → ${capturedIntent.status}`,
+		);
 
-		// Update payment intent status
+		// Update payment intent status and store charge id for refund webhook lookup
+		const latestChargeId =
+			typeof capturedIntent.latest_charge === "string"
+				? capturedIntent.latest_charge
+				: capturedIntent.latest_charge?.id ?? null;
+
 		await admin
 			.from("payment_intents")
 			.update({
 				status: capturedIntent.status,
+				...(latestChargeId && { stripe_charge_id: latestChargeId }),
 				updated_at: new Date().toISOString(),
 			})
 			.eq("id", paymentIntent.id);
 
-		// Update milestone status to paid
-		await admin
-			.from("job_milestones")
-			.update({
-				status: "paid",
-				paid_at: new Date().toISOString(),
-				updated_at: new Date().toISOString(),
-			})
-			.eq("id", paymentIntent.milestone_id);
+		// Update milestone status to paid only when this is a milestone payment (not hourly)
+		if (paymentIntent.milestone_id != null) {
+			await admin
+				.from("job_milestones")
+				.update({
+					status: "paid",
+					paid_at: new Date().toISOString(),
+					updated_at: new Date().toISOString(),
+				})
+				.eq("id", paymentIntent.milestone_id);
+		}
 
 		// Consume one-time referral discount from builder profile on first payment
-		// The discount is consumed when the builder completes their first payment after receiving the reward
 		await admin
 			.from("profiles")
 			.update({
@@ -140,25 +154,32 @@ export async function POST(req: NextRequest) {
 			.eq("id", job.builder_id)
 			.not("next_commission_discount_multiplier", "is", null);
 
-		// Send notification to subcontractor (you may want to use your notification system)
-		// This is a placeholder - integrate with your notification system
+		// Subcontractor notification: resolve from milestone (fixed) or from accepted bid (hourly)
 		try {
-			const { data: milestone } = await admin
-				.from("job_milestones")
-				.select("jobs(bids(subcontractor_id))")
-				.eq("id", paymentIntent.milestone_id)
-				.single();
-
-			if (milestone) {
-				const bid = (milestone.jobs as any)?.bids as any;
-				if (bid?.subcontractor_id) {
-					// Send notification - integrate with your notification API
-					// await fetch('/api/notifications', { ... })
-				}
+			let subcontractorId: string | null = null;
+			if (paymentIntent.milestone_id != null) {
+				const { data: milestone } = await admin
+					.from("job_milestones")
+					.select("jobs(bids(subcontractor_id))")
+					.eq("id", paymentIntent.milestone_id)
+					.single();
+				const bid = (milestone as any)?.jobs?.bids;
+				subcontractorId = bid?.subcontractor_id ?? null;
+			} else {
+				const { data: bid } = await admin
+					.from("bids")
+					.select("subcontractor_id")
+					.eq("job_id", paymentIntent.job_id)
+					.eq("status", "accepted")
+					.maybeSingle();
+				subcontractorId = bid?.subcontractor_id ?? null;
+			}
+			if (subcontractorId) {
+				// Send notification - integrate with your notification API
+				// await fetch('/api/notifications', { ... })
 			}
 		} catch (notifError) {
 			console.error("Error sending notification:", notifError);
-			// Don't fail the request if notification fails
 		}
 
 		return NextResponse.json({

@@ -258,6 +258,8 @@ export interface Bid {
 	subcontractor_id: string;
 	amount: number;
 	message: string | null;
+	exclusions?: string | null;
+	inclusions?: string | null;
 	estimated_days: number | null;
 	status: BidStatus;
 	created_at: string;
@@ -297,4 +299,24 @@ export interface UserBadge {
 	badge_type: string;
 	awarded_at: string;
 	expires_at?: string | null;
+}
+
+/** Payment intent row: milestone_id is set for fixed-price milestone payments, null for hourly job (timesheet) payments */
+export interface PaymentIntentRow {
+	id: string;
+	milestone_id: string | null;
+	job_id: string;
+	stripe_payment_intent_id: string;
+	amount: number;
+	application_fee_amount: number;
+	status: string;
+}
+
+/** Single row in the job payment history log (payment or refund) */
+export interface PaymentHistoryEntry {
+	id: string;
+	date: string;
+	type: "payment" | "refund";
+	description: string;
+	amount: number;
 }

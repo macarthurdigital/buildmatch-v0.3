@@ -2,6 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import type { NotificationType } from "@/lib/notifications";
 import {
+	isTransactionalEmailType,
+	sendTransactionalEmail,
+} from "@/lib/transactional-email";
+import {
 	createFetchWithTimeout,
 	isSupabaseConnectionTimeout,
 } from "@/lib/supabase-api";
@@ -396,6 +400,22 @@ export async function POST(req: NextRequest) {
 				},
 				{ status: 500 },
 			);
+		}
+
+		// Send transactional emails for whitelisted types (best-effort; do not fail response)
+		for (const row of rows) {
+			if (!isTransactionalEmailType(row.type)) continue;
+			try {
+				await sendTransactionalEmail(admin, {
+					recipientUserId: row.user_id,
+					type: row.type,
+					title: row.title,
+					message: row.message,
+					link: row.link ?? undefined,
+				});
+			} catch (e) {
+				console.error("[notifications] Transactional email failed for row:", row.type, e);
+			}
 		}
 
 		return NextResponse.json({

@@ -14,6 +14,7 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
+import { isSupabaseConnectionTimeout } from "@/lib/supabase-api";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { stripe } from "@/lib/stripe/server";
 
@@ -21,12 +22,30 @@ export async function GET(req: NextRequest) {
 	try {
 		const { profile, admin } = await getAuthenticatedUser(req);
 
-		// Get Stripe account from database
-		const { data: stripeAccount, error: accountError } = await admin
-			.from("stripe_accounts")
-			.select("*")
-			.eq("profile_id", profile.id)
-			.maybeSingle();
+		const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+		// Get Stripe account from database (retry once on transient Supabase timeouts)
+		let stripeAccount: any | null = null;
+		let accountError: unknown = null;
+		for (let attempt = 0; attempt < 2; attempt++) {
+			const res = await (admin as any)
+				.from("stripe_accounts")
+				.select("*")
+				.eq("profile_id", profile.id)
+				.maybeSingle();
+
+			stripeAccount = res.data as any;
+			accountError = res.error;
+
+			if (!accountError) break;
+			if (!isSupabaseConnectionTimeout(accountError) || attempt === 1) break;
+
+			console.warn(
+				"Transient Supabase error fetching stripe_accounts; retrying once",
+				accountError,
+			);
+			await sleep(250);
+		}
 
 		if (accountError) {
 			console.error("Error fetching Stripe account:", accountError);
@@ -60,7 +79,7 @@ export async function GET(req: NextRequest) {
 			}
 
 			// Update database with latest status
-			await admin
+			await (admin as any)
 				.from("stripe_accounts")
 				.update({
 					charges_enabled: account.charges_enabled || false,

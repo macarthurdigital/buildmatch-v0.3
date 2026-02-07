@@ -1,16 +1,21 @@
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "./logger";
+import { createNotifications } from "./notifications";
 import type { Job } from "./types";
 
+/**
+ * Notify bidders that a job they bid on was updated. Uses the notifications API
+ * so in-app and email are sent; requires builderProfileId for authorization.
+ */
 export async function notifyJobBidders(
 	bidderIds: string[],
 	job: Job,
 	updatedFields: string[],
+	builderProfileId: string,
 ): Promise<void> {
 	if (bidderIds.length === 0 || !job) return;
 
 	try {
-		// Get user_ids for all bidders
 		const { data: bidderProfiles } = await supabase
 			.from("profiles")
 			.select("user_id")
@@ -18,16 +23,18 @@ export async function notifyJobBidders(
 
 		if (!bidderProfiles || bidderProfiles.length === 0) return;
 
-		// Create notifications for each bidder
+		const message = `The job "${job.title}" that you bid on has been updated. Changes: ${updatedFields.join(", ")}.`;
 		const notifications = bidderProfiles.map((bp) => ({
-			user_id: bp.user_id,
+			userId: bp.user_id,
+			type: "job_updated" as const,
 			title: "Job Updated",
-			message: `The job "${job.title}" that you bid on has been updated. Changes: ${updatedFields.join(", ")}.`,
-			type: "job_update",
+			message,
 			link: `/subcontractor/jobs/${job.id}`,
+			jobId: job.id,
+			callerProfileId: builderProfileId,
 		}));
 
-		await supabase.from("notifications").insert(notifications);
+		await createNotifications(notifications);
 	} catch (error) {
 		logger.error("Error notifying bidders:", error);
 		// Don't fail the main operation if notifications fail

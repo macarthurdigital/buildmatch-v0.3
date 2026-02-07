@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/integrations/supabase/types";
+import { sendTransactionalEmail } from "@/lib/transactional-email";
 import { createFetchWithTimeout } from "@/lib/supabase-api";
 
 const SUPABASE_URL =
@@ -248,16 +249,30 @@ export async function POST(req: NextRequest) {
 			}
 
 			if (invitedProfiles && invitedProfiles.length > 0) {
+				const notifData = {
+					type: "private_job_invite" as const,
+					title: "Private Job Invitation",
+					message: `You've been invited to bid on "${job_title}"${locationText}. This is an exclusive invitation from a builder you've worked with.`,
+					link: `/subcontractor/jobs/${job_id}`,
+				};
 				const immediateCount = await createNotificationsForProfiles(
 					admin,
 					invitedProfiles,
-					{
-						type: "private_job_invite",
-						title: "🔒 Private Job Invitation!",
-						message: `You've been invited to bid on "${job_title}"${locationText}. This is an exclusive invitation from a builder you've worked with.`,
-						link: `/subcontractor/jobs/${job_id}`,
-					},
+					notifData,
 				);
+				for (const profile of invitedProfiles) {
+					try {
+						await sendTransactionalEmail(admin, {
+							recipientUserId: profile.user_id,
+							type: notifData.type,
+							title: notifData.title,
+							message: notifData.message,
+							link: notifData.link,
+						});
+					} catch (e) {
+						console.error("[notify-matching-subs] Email failed:", e);
+					}
+				}
 
 				console.log(
 					`[notify-matching-subs] Sent ${immediateCount} private job invitations`,
@@ -386,16 +401,30 @@ export async function POST(req: NextRequest) {
 					profilesError,
 				);
 			} else if (immediateProfiles && immediateProfiles.length > 0) {
+				const notifData = {
+					type: "job_match" as const,
+					title: "New Job Match",
+					message: `A new ${tradeLabel} job "${job_title}"${locationText} matches your skills. You're seeing this first!`,
+					link: `/subcontractor/jobs/${job_id}`,
+				};
 				immediateCount = await createNotificationsForProfiles(
 					admin,
 					immediateProfiles,
-					{
-						type: "job_match",
-						title: "⚡ New Job Match!",
-						message: `A new ${tradeLabel} job "${job_title}"${locationText} matches your skills. You're seeing this first!`,
-						link: `/subcontractor/jobs/${job_id}`,
-					},
+					notifData,
 				);
+				for (const profile of immediateProfiles) {
+					try {
+						await sendTransactionalEmail(admin, {
+							recipientUserId: profile.user_id,
+							type: notifData.type,
+							title: notifData.title,
+							message: notifData.message,
+							link: notifData.link,
+						});
+					} catch (e) {
+						console.error("[notify-matching-subs] Email failed:", e);
+					}
+				}
 			}
 		}
 

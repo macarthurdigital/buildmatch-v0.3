@@ -32,6 +32,9 @@ import MilestoneSetupDialog, {
 import ProposedMilestonesList, {
 	type BidMilestone,
 } from "@/components/milestones/ProposedMilestonesList";
+import TenderComparisonDialog from "@/components/bids/TenderComparisonDialog";
+import { RefundRequestsDialog } from "@/components/refunds/RefundRequestsDialog";
+import PaymentHistoryTable from "@/components/payment-history/PaymentHistoryTable";
 import PortalLayout from "@/components/portal/PortalLayout";
 import SubcontractorProfileDialog from "@/components/profile/SubcontractorProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
@@ -42,6 +45,7 @@ import TimeLogList, {
 	type TimeLog,
 } from "@/components/time-tracking/TimeLogList";
 import { EscalationBanner } from "@/components/trust-safety/EscalationBanner";
+import { StripeDisputesCard } from "@/components/trust-safety/StripeDisputesCard";
 import { TrustSafetyActions } from "@/components/trust-safety/TrustSafetyActions";
 import {
 	AlertDialog,
@@ -54,6 +58,7 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +68,13 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	RadioGroup,
+	RadioGroupItem,
+} from "@/components/ui/radio-group";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import VariationList, {
 	type JobVariation,
 } from "@/components/variations/VariationList";
@@ -70,11 +82,18 @@ import VariationRequestDialog from "@/components/variations/VariationRequestDial
 import VariationSummary from "@/components/variations/VariationSummary";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useJobPaymentHistory } from "@/hooks/useJobPaymentHistory";
 import { useStartConversation } from "@/hooks/useChat";
 import { fetchProfileRatings } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
 import { calculateGST, formatCurrency } from "@/lib/gst";
 import { logger } from "@/lib/logger";
+import {
+	canCapturePaymentIntent,
+	canRefundPaymentIntent,
+	canShowPayForPayment,
+	getHourlyPaymentDisplayState,
+} from "@/lib/stripe/payment-intents";
 import {
 	createNotification,
 	getUserIdFromProfileId,
@@ -137,9 +156,55 @@ export default function BuilderJobDetail() {
 	const [otherReview, setOtherReview] = useState<Review | null>(null);
 	const [variations, setVariations] = useState<JobVariation[]>([]);
 	const [variationDialogOpen, setVariationDialogOpen] = useState(false);
+	const [compareDialogOpen, setCompareDialogOpen] = useState(false);
+	const [hourlyPaymentIntent, setHourlyPaymentIntent] = useState<{
+		id: string;
+		stripe_payment_intent_id: string;
+		status: string;
+		amount: number;
+	} | null>(null);
+	const [payingHourly, setPayingHourly] = useState(false);
+	const [refundConfirm, setRefundConfirm] = useState<{
+		stripePaymentIntentId: string;
+		amount: number;
+		label: string;
+		refundAmount: number;
+	} | null>(null);
+	const [refunding, setRefunding] = useState(false);
+	const [refundableRemainingByStripePiId, setRefundableRemainingByStripePiId] =
+		useState<Record<string, number>>({});
+	const [pendingRefundRequestsCount, setPendingRefundRequestsCount] =
+		useState(0);
+	const [refundRequestsDialogOpen, setRefundRequestsDialogOpen] =
+		useState(false);
+	const { entries: paymentHistoryEntries, loading: paymentHistoryLoading } =
+		useJobPaymentHistory(id);
 
 	useEffect(() => {
 		if (id && profile) fetchJobDetails();
+	}, [id, profile]);
+
+	const fetchPendingRefundRequests = async () => {
+		if (!id) return;
+		try {
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+			if (!session?.access_token) return;
+			const res = await fetch(
+				`/api/jobs/${id}/refund-requests?status=pending`,
+				{ headers: { Authorization: `Bearer ${session.access_token}` } },
+			);
+			if (!res.ok) return;
+			const data = await res.json();
+			setPendingRefundRequestsCount(data.refund_requests?.length ?? 0);
+		} catch {
+			// ignore
+		}
+	};
+
+	useEffect(() => {
+		if (id && profile) fetchPendingRefundRequests();
 	}, [id, profile]);
 
 	const fetchJobDetails = async () => {
@@ -209,6 +274,54 @@ export default function BuilderJobDetail() {
 				.eq("job_id", id)
 				.maybeSingle();
 			setCompletionRequest(completionData || null);
+
+			// Fetch all payment intents for this job (hourly + milestones) for refund remaining
+			const { data: allPis } = await (supabase as any)
+				.from("payment_intents")
+				.select("id, stripe_payment_intent_id, status, amount, milestone_id")
+				.eq("job_id", id);
+			const piList = (allPis ?? []) as {
+				id: string;
+				stripe_payment_intent_id: string;
+				status: string;
+				amount: number;
+				milestone_id: string | null;
+			}[];
+			const hourlyRow = piList.find((p) => p.milestone_id == null) ?? null;
+			setHourlyPaymentIntent(
+				hourlyRow
+					? {
+							id: hourlyRow.id,
+							stripe_payment_intent_id: hourlyRow.stripe_payment_intent_id,
+							status: hourlyRow.status,
+							amount: hourlyRow.amount,
+						}
+					: null,
+			);
+			// Refunds: payment_intents.amount in cents, refunds.amount in dollars
+			const piIds = piList.map((p) => p.id);
+			const remainingByStripeId: Record<string, number> = {};
+			if (piIds.length > 0) {
+				const { data: refundsData } = await (supabase as any)
+					.from("refunds")
+					.select("payment_intent_id, amount")
+					.in("payment_intent_id", piIds);
+				const refundsList = (refundsData ?? []) as {
+					payment_intent_id: string;
+					amount: number;
+				}[];
+				for (const pi of piList) {
+					const originalDollars = Number(pi.amount) / 100;
+					const totalRefunded = refundsList
+						.filter((r) => r.payment_intent_id === pi.id)
+						.reduce((s, r) => s + Number(r.amount), 0);
+					remainingByStripeId[pi.stripe_payment_intent_id] = Math.max(
+						0,
+						originalDollars - totalRefunded,
+					);
+				}
+			}
+			setRefundableRemainingByStripePiId(remainingByStripeId);
 
 			// Fetch reviews for this job
 			if (profile) {
@@ -559,6 +672,88 @@ export default function BuilderJobDetail() {
 		}
 	};
 
+	const handleRefundMilestone = (
+		milestone: JobMilestone,
+		stripePaymentIntentId: string,
+	) => {
+		const remaining =
+			refundableRemainingByStripePiId[stripePaymentIntentId] ?? milestone.amount;
+		setRefundConfirm({
+			stripePaymentIntentId,
+			amount: remaining,
+			label: milestone.title,
+			refundAmount: remaining,
+		});
+	};
+
+	const handleRefundHourly = () => {
+		if (!hourlyPaymentIntent?.stripe_payment_intent_id) return;
+		const amountCents =
+			typeof hourlyPaymentIntent.amount === "number"
+				? hourlyPaymentIntent.amount
+				: Number(hourlyPaymentIntent.amount);
+		const amountDollars = amountCents / 100;
+		const remaining =
+			refundableRemainingByStripePiId[hourlyPaymentIntent.stripe_payment_intent_id] ??
+			amountDollars;
+		setRefundConfirm({
+			stripePaymentIntentId: hourlyPaymentIntent.stripe_payment_intent_id,
+			amount: remaining,
+			label: "Timesheet payment",
+			refundAmount: remaining,
+		});
+	};
+
+	const confirmRefund = async () => {
+		if (!refundConfirm) return;
+		const { refundAmount } = refundConfirm;
+		if (refundAmount <= 0 || refundAmount > refundConfirm.amount) {
+			toast({
+				title: "Invalid amount",
+				description: "Refund amount must be greater than 0 and not more than the amount paid.",
+				variant: "destructive",
+			});
+			return;
+		}
+		setRefunding(true);
+		try {
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+			if (!session?.access_token) {
+				throw new Error("Not authenticated");
+			}
+			const res = await fetch("/api/stripe/refunds/create", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${session.access_token}`,
+				},
+				body: JSON.stringify({
+					payment_intent_id: refundConfirm.stripePaymentIntentId,
+					amount: refundAmount,
+				}),
+			});
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.error || "Refund failed");
+			toast({
+				title: "Refund initiated",
+				description: `$${data.amount?.toFixed(2) ?? "—"} will be refunded.`,
+			});
+			setRefundConfirm(null);
+			fetchJobDetails();
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : "Refund failed";
+			toast({
+				title: "Refund failed",
+				description: message,
+				variant: "destructive",
+			});
+		} finally {
+			setRefunding(false);
+		}
+	};
+
 	const handlePayMilestone = async (milestone: JobMilestone) => {
 		setProcessingMilestone(true);
 		try {
@@ -684,6 +879,112 @@ export default function BuilderJobDetail() {
 			});
 		} finally {
 			setProcessingMilestone(false);
+		}
+	};
+
+	/** Sum of approved time log amounts for display and eligibility */
+	function getApprovedTimeLogsTotal(
+		logs: TimeLog[],
+		hourlyRate: number,
+	): number {
+		return logs
+			.filter((l) => l.status === "approved")
+			.reduce((sum, l) => {
+				if (l.total_amount != null) return sum + l.total_amount;
+				if (Array.isArray(l.worker_details)) {
+					return (
+						sum +
+						(l.worker_details as { rate?: number; hours?: number }[]).reduce(
+							(s, w) => s + (w.rate ?? 0) * (w.hours ?? 0),
+							0,
+						)
+					);
+				}
+				return sum + (l.hours_worked ?? 0) * hourlyRate;
+			}, 0);
+	}
+
+	const handlePayHourly = async () => {
+		if (!id || !profile || !job) return;
+		const acceptedBid = bids.find((b) => b.status === "accepted") as
+			| BidWithSubcontractor
+			| undefined;
+		if (!acceptedBid?.hourly_rate) return;
+
+		setPayingHourly(true);
+		try {
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+			if (!session?.access_token) {
+				throw new Error("Not authenticated");
+			}
+
+			let pi = hourlyPaymentIntent;
+			const canUseExisting =
+				pi && canCapturePaymentIntent(pi.status);
+
+			if (!canUseExisting) {
+				const createRes = await fetch(
+					"/api/stripe/payment-intents/create",
+					{
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${session.access_token}`,
+						},
+						body: JSON.stringify({ job_id: id }),
+					},
+				);
+				if (!createRes.ok) {
+					const err = await createRes.json();
+					throw new Error(
+						err.error ||
+							"Failed to create payment. Ensure you have a payment method set up.",
+					);
+				}
+				const data = await createRes.json();
+				pi = {
+					id: "",
+					stripe_payment_intent_id: data.payment_intent_id,
+					status: data.status,
+					amount: data.amount,
+				};
+			}
+
+			const captureRes = await fetch(
+				"/api/stripe/payment-intents/capture",
+				{
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${session.access_token}`,
+					},
+					body: JSON.stringify({
+						payment_intent_id: pi!.stripe_payment_intent_id,
+					}),
+				},
+			);
+			if (!captureRes.ok) {
+				const err = await captureRes.json();
+				throw new Error(err.error || "Failed to capture payment");
+			}
+
+			const amount = (pi!.amount ?? 0) / 100;
+			toast({
+				title: "Payment released",
+				description: `$${amount.toLocaleString()} paid for timesheets.`,
+			});
+			await fetchJobDetails();
+		} catch (e: unknown) {
+			logger.error("Error paying for timesheets:", e);
+			toast({
+				title: "Error",
+				description: e instanceof Error ? e.message : "Failed to pay",
+				variant: "destructive",
+			});
+		} finally {
+			setPayingHourly(false);
 		}
 	};
 
@@ -891,6 +1192,7 @@ export default function BuilderJobDetail() {
 		setApprovingCompletion(true);
 		try {
 			const now = new Date().toISOString();
+			const todayDateOnly = now.slice(0, 10); // YYYY-MM-DD for jobs.end_date (DATE column)
 
 			const { error: reqError } = await supabase
 				.from("job_completion_requests")
@@ -904,7 +1206,7 @@ export default function BuilderJobDetail() {
 
 			const { error: jobError } = await supabase
 				.from("jobs")
-				.update({ status: "completed", end_date: now })
+				.update({ status: "completed", end_date: todayDateOnly })
 				.eq("id", id);
 			if (jobError) throw jobError;
 
@@ -1019,6 +1321,12 @@ export default function BuilderJobDetail() {
 					</div>
 				</div>
 
+				<Tabs defaultValue="overview" className="space-y-4">
+					<TabsList>
+						<TabsTrigger value="overview">Overview</TabsTrigger>
+						<TabsTrigger value="payment-history">Payment history</TabsTrigger>
+					</TabsList>
+					<TabsContent value="overview" className="mt-4">
 				<div className="grid gap-6 lg:grid-cols-3">
 					<div className="space-y-6 lg:col-span-2">
 						<Card>
@@ -1117,6 +1425,7 @@ export default function BuilderJobDetail() {
 											onApprove={handleApproveMilestone}
 											onDispute={handleDisputeMilestone}
 											onPay={handlePayMilestone}
+											onRefund={handleRefundMilestone}
 											loading={processingMilestone}
 										/>
 									</CardContent>
@@ -1158,6 +1467,82 @@ export default function BuilderJobDetail() {
 															? "Completing…"
 															: "Complete Job"}
 													</Button>
+												</CardContent>
+											</Card>
+										)}
+
+									{/* Pay for timesheets - when job completed and approved total > 0 */}
+									{job.status === "completed" &&
+										getApprovedTimeLogsTotal(
+											timeLogs,
+											(acceptedBid as any).hourly_rate,
+										) > 0 && (
+											<Card>
+												<CardHeader>
+													<CardTitle className="text-lg">
+														Pay for timesheets
+													</CardTitle>
+													<CardDescription>
+														{(() => {
+															const state = getHourlyPaymentDisplayState(
+																hourlyPaymentIntent?.status,
+															);
+															const messages: Record<
+																typeof state,
+																string
+															> = {
+																paid: "Timesheets have been paid.",
+																refunded: "Payment was refunded.",
+																partially_refunded:
+																	"Payment was partially refunded.",
+																disputed: "Payment is disputed.",
+																needs_payment:
+																	"Release payment for approved timesheets to the subcontractor.",
+																other:
+																	"Release payment for approved timesheets to the subcontractor.",
+															};
+															return messages[state];
+														})()}
+													</CardDescription>
+												</CardHeader>
+												<CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+													<div className="text-muted-foreground text-sm">
+														<span className="font-semibold text-foreground">
+															$
+															{getApprovedTimeLogsTotal(
+																timeLogs,
+																(acceptedBid as any).hourly_rate,
+															).toLocaleString()}
+														</span>{" "}
+														approved total
+													</div>
+													<div className="flex gap-2">
+														{hourlyPaymentIntent &&
+														canRefundPaymentIntent(hourlyPaymentIntent.status) &&
+														(refundableRemainingByStripePiId[
+															hourlyPaymentIntent.stripe_payment_intent_id
+														] ?? 1) > 0 ? (
+															<Button
+																variant="outline"
+																onClick={handleRefundHourly}
+																disabled={refunding}
+															>
+																Refund
+															</Button>
+														) : null}
+														{canShowPayForPayment(
+															hourlyPaymentIntent?.status,
+														) && (
+															<Button
+																onClick={handlePayHourly}
+																disabled={payingHourly}
+															>
+																{payingHourly
+																	? "Processing…"
+																	: "Pay for timesheets"}
+															</Button>
+														)}
+													</div>
 												</CardContent>
 											</Card>
 										)}
@@ -1232,6 +1617,9 @@ export default function BuilderJobDetail() {
 							<EscalationBanner issueType="dispute" />
 						)}
 
+						{/* Stripe (cardholder) payment disputes */}
+						<StripeDisputesCard jobId={id} role="builder" />
+
 						{/* Site Visit Requests Section */}
 						{siteVisits.length > 0 && (
 							<Card>
@@ -1294,9 +1682,20 @@ export default function BuilderJobDetail() {
 
 										{pendingBids.length > 0 && (
 											<div className="space-y-3">
-												<h4 className="font-medium text-muted-foreground">
-													Pending Bids
-												</h4>
+												<div className="flex flex-wrap items-center justify-between gap-2">
+													<h4 className="font-medium text-muted-foreground">
+														Pending Bids
+													</h4>
+													{pendingBids.length >= 2 && (
+														<Button
+															variant="outline"
+															size="sm"
+															onClick={() => setCompareDialogOpen(true)}
+														>
+															Compare Bids
+														</Button>
+													)}
+												</div>
 												{pendingBids.map((bid) => (
 													<BidCard
 														key={bid.id}
@@ -1397,12 +1796,11 @@ export default function BuilderJobDetail() {
 												</div>
 											</div>
 											<div className="flex items-center justify-between">
-												<span className="text-muted-foreground">Paid</span>
+												<span className="text-muted-foreground">Net paid</span>
 												<span className="font-semibold text-green-600">
 													$
-													{milestones
-														.filter((m) => m.status === "paid")
-														.reduce((sum, m) => sum + m.amount, 0)
+													{Object.values(refundableRemainingByStripePiId)
+														.reduce((sum, v) => sum + v, 0)
 														.toLocaleString()}
 												</span>
 											</div>
@@ -1450,12 +1848,65 @@ export default function BuilderJobDetail() {
 														.toLocaleString()}
 												</span>
 											</div>
+											{hourlyPaymentIntent && (
+												<div className="flex items-center justify-between">
+													<span className="text-muted-foreground">
+														Paid (net)
+													</span>
+													<span className="font-semibold text-green-600">
+														$
+														{(
+															refundableRemainingByStripePiId[
+																hourlyPaymentIntent.stripe_payment_intent_id
+															] ?? 0
+														).toLocaleString()}
+													</span>
+												</div>
+											)}
 										</>
 									)}
 							</CardContent>
 						</Card>
 					</div>
 				</div>
+					</TabsContent>
+					<TabsContent value="payment-history" className="mt-4">
+						{pendingRefundRequestsCount > 0 && (
+							<Alert className="mb-4">
+								<AlertTitle>
+									{pendingRefundRequestsCount === 1
+										? "1 refund request"
+										: `${pendingRefundRequestsCount} refund requests`}
+								</AlertTitle>
+								<AlertDescription className="flex flex-wrap items-center gap-2 mt-1">
+									<span>
+										A subcontractor has requested a refund. Review and respond below.
+									</span>
+									<Button
+										size="sm"
+										onClick={() => setRefundRequestsDialogOpen(true)}
+									>
+										View and respond
+									</Button>
+								</AlertDescription>
+							</Alert>
+						)}
+						<Card>
+							<CardHeader>
+								<CardTitle>Payment history</CardTitle>
+								<CardDescription>
+									Milestone payments, timesheet payments, and refunds for this job.
+								</CardDescription>
+							</CardHeader>
+							<CardContent>
+								<PaymentHistoryTable
+									entries={paymentHistoryEntries}
+									loading={paymentHistoryLoading}
+								/>
+							</CardContent>
+						</Card>
+					</TabsContent>
+				</Tabs>
 			</div>
 
 			{selectedBid && (
@@ -1489,6 +1940,145 @@ export default function BuilderJobDetail() {
 					onSuccess={fetchJobDetails}
 				/>
 			)}
+
+			<TenderComparisonDialog
+				open={compareDialogOpen}
+				onOpenChange={setCompareDialogOpen}
+				bids={bids}
+				ratings={subcontractorRatings}
+				insuranceRequired={job?.insurance_required ?? undefined}
+			/>
+
+			{job && (
+				<RefundRequestsDialog
+					jobId={job.id}
+					open={refundRequestsDialogOpen}
+					onOpenChange={setRefundRequestsDialogOpen}
+					onSuccess={() => {
+						fetchPendingRefundRequests();
+						fetchJobDetails();
+					}}
+				/>
+			)}
+
+			{/* Refund confirmation */}
+			<AlertDialog
+				open={!!refundConfirm}
+				onOpenChange={(open) => !open && setRefundConfirm(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Refund this payment?</AlertDialogTitle>
+						<AlertDialogDescription asChild>
+							<span>
+								{refundConfirm && (
+									<>
+										Refund for &quot;{refundConfirm.label}&quot;. Amount paid: $
+										{refundConfirm.amount.toLocaleString()}.
+									</>
+								)}
+							</span>
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					{refundConfirm && (
+						<div className="space-y-4 py-2">
+							<RadioGroup
+								value={
+									refundConfirm.refundAmount >= refundConfirm.amount
+										? "full"
+										: "partial"
+								}
+								onValueChange={(value) => {
+									setRefundConfirm((prev) =>
+										prev
+											? {
+													...prev,
+													refundAmount:
+														value === "full"
+															? prev.amount
+															: Math.max(
+																	0.01,
+																	Math.round((prev.amount * 0.5) * 100) / 100,
+																),
+												}
+											: null,
+									);
+								}}
+								className="flex flex-col gap-3"
+							>
+								<div className="flex items-center gap-2">
+									<RadioGroupItem value="full" id="refund-full" />
+									<Label htmlFor="refund-full" className="font-normal cursor-pointer">
+										Full refund ($
+										{refundConfirm.amount.toLocaleString()})
+									</Label>
+								</div>
+								<div className="flex items-center gap-2">
+									<RadioGroupItem value="partial" id="refund-partial" />
+									<Label htmlFor="refund-partial" className="font-normal cursor-pointer">
+										Partial refund
+									</Label>
+								</div>
+							</RadioGroup>
+							{refundConfirm.refundAmount < refundConfirm.amount && (
+								<div className="space-y-2 pl-6">
+									<Label htmlFor="refund-amount">Refund amount ($)</Label>
+									<Input
+										id="refund-amount"
+										type="number"
+										step="0.01"
+										min={0.01}
+										max={refundConfirm.amount}
+										value={
+											refundConfirm.refundAmount <= 0
+												? ""
+												: refundConfirm.refundAmount
+												}
+										onChange={(e) => {
+											const raw = e.target.value;
+											const num = parseFloat(raw);
+											setRefundConfirm((prev) =>
+												prev
+													? {
+															...prev,
+															refundAmount:
+																raw === "" || Number.isNaN(num)
+																	? 0
+																	: Math.min(
+																			Math.max(0.01, num),
+																			prev.amount,
+																		),
+														}
+													: null,
+											);
+										}}
+										placeholder="0.00"
+										className="w-full max-w-48"
+									/>
+								</div>
+							)}
+						</div>
+					)}
+					<AlertDialogFooter>
+						<AlertDialogCancel disabled={refunding}>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={(e) => {
+								e.preventDefault();
+								confirmRefund();
+							}}
+							disabled={
+								refunding ||
+								!refundConfirm ||
+								refundConfirm.refundAmount <= 0 ||
+								refundConfirm.refundAmount > refundConfirm.amount
+							}
+							className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+						>
+							{refunding ? "Processing…" : "Refund"}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</PortalLayout>
 	);
 }

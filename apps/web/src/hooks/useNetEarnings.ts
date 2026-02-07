@@ -17,6 +17,7 @@ interface NetEarningsResult {
  * - 10% base
  * - 7.5% for 3+ completed jobs with the same builder
  * - 5% for bids >= $75k (takes precedence)
+ * Gross/net use payment_intents minus refunds so earnings decrease when builder refunds.
  */
 export function useNetEarnings(
 	profileId: string | undefined,
@@ -80,15 +81,32 @@ export function useNetEarnings(
 				}
 			});
 
-			// Get paid milestones for these jobs
 			const jobIds = acceptedBids.map((b: any) => b.job?.id).filter(Boolean);
-			const { data: paidMilestones } = await supabase
-				.from("job_milestones")
-				.select("amount, job_id")
-				.eq("status", "paid")
-				.in("job_id", jobIds);
+			const bidByJobId = new Map<string, any>();
+			acceptedBids.forEach((bid: any) => {
+				if (bid.job?.id) {
+					bidByJobId.set(bid.job.id, bid);
+				}
+			});
 
-			if (!paidMilestones || paidMilestones.length === 0) {
+			// All payment intents for these jobs (milestone + hourly); amount in cents
+			const { data: allPis } = await (
+				supabase as { from: (table: string) => ReturnType<typeof supabase.from> }
+			)
+				.from("payment_intents")
+				.select("id, job_id, amount, milestone_id, application_fee_amount")
+				.in("job_id", jobIds)
+				.in("status", ["succeeded", "partially_refunded", "refunded"]);
+
+			const piList = (allPis ?? []) as unknown as {
+				id: string;
+				job_id: string;
+				amount: number;
+				milestone_id: string | null;
+				application_fee_amount: number | null;
+			}[];
+
+			if (piList.length === 0) {
 				setResult({
 					grossEarnings: 0,
 					netEarnings: 0,
@@ -98,59 +116,76 @@ export function useNetEarnings(
 				return;
 			}
 
-			// Create a map of bid info by job_id
-			const bidByJobId = new Map<string, any>();
-			acceptedBids.forEach((bid: any) => {
-				if (bid.job?.id) {
-					bidByJobId.set(bid.job.id, bid);
-				}
+			const piIds = piList.map((p) => p.id);
+			const { data: refundsData } = await (
+				supabase as { from: (table: string) => ReturnType<typeof supabase.from> }
+			)
+				.from("refunds")
+				.select("payment_intent_id, amount")
+				.in("payment_intent_id", piIds);
+
+			const refundsList = (refundsData ?? []) as unknown as {
+				payment_intent_id: string;
+				amount: number;
+			}[];
+
+			const totalRefundedByPiId = new Map<string, number>();
+			refundsList.forEach((r) => {
+				const id = r.payment_intent_id;
+				totalRefundedByPiId.set(
+					id,
+					(totalRefundedByPiId.get(id) ?? 0) + Number(r.amount),
+				);
 			});
 
 			let totalGross = 0;
 			let totalNet = 0;
 			let totalCommission = 0;
 
-			// Calculate net for each paid milestone
-			paidMilestones.forEach((milestone: any) => {
-				const bid = bidByJobId.get(milestone.job_id);
-				if (!bid) return;
+			for (const pi of piList) {
+				const originalDollars = Number(pi.amount ?? 0) / 100;
+				const totalRefunded = totalRefundedByPiId.get(pi.id) ?? 0;
+				const netReceived = Math.max(0, originalDollars - totalRefunded);
 
-				const milestoneAmount = Number(milestone.amount);
-				totalGross += milestoneAmount;
+				const bid = bidByJobId.get(pi.job_id);
+				if (!bid) continue;
 
-				const isGstInclusive = bid.is_gst_inclusive ?? true;
-				const gstBreakdown = calculateGST(
-					milestoneAmount,
-					isGstInclusive,
-					isGstRegistered,
-				);
-
-				// Commission is based on the *bid amount* (not milestone amount), but applied to milestone ex-GST.
-				const bidGst = calculateGST(
-					Number(bid.amount ?? 0),
-					isGstInclusive,
-					isGstRegistered,
-				);
-				const builderId = bid.job?.builder_id;
-				const completedJobsWithBuilder = builderId
-					? completedCounts[builderId] || 0
-					: 0;
-
-				const rateRule = getCommissionRate({
-					amountExGst: bidGst.exGst,
-					completedJobsWithBuilder,
-				});
-
-				const commissionRate = rateRule.finalRate;
-
-				const commission = calculateCommissionWithGST(
-					gstBreakdown.exGst,
-					commissionRate,
-				);
-
-				totalNet += commission.netToSubcontractor;
-				totalCommission += commission.commissionIncGst;
-			});
+				if (pi.milestone_id != null) {
+					// Fixed-price: commission from net received using bid rate
+					const isGstInclusive = bid.is_gst_inclusive ?? true;
+					const gstBreakdown = calculateGST(
+						netReceived,
+						isGstInclusive,
+						isGstRegistered,
+					);
+					const bidGst = calculateGST(
+						Number(bid.amount ?? 0),
+						isGstInclusive,
+						isGstRegistered,
+					);
+					const builderId = bid.job?.builder_id;
+					const completedJobsWithBuilder = builderId
+						? completedCounts[builderId] || 0
+						: 0;
+					const rateRule = getCommissionRate({
+						amountExGst: bidGst.exGst,
+						completedJobsWithBuilder,
+					});
+					const commission = calculateCommissionWithGST(
+						gstBreakdown.exGst,
+						rateRule.finalRate,
+					);
+					totalGross += netReceived;
+					totalCommission += commission.commissionIncGst;
+					totalNet += commission.netToSubcontractor;
+				} else {
+					// Hourly: use stored application_fee
+					const feeDollars = Number(pi.application_fee_amount ?? 0) / 100;
+					totalGross += netReceived;
+					totalCommission += feeDollars;
+					totalNet += netReceived - feeDollars;
+				}
+			}
 
 			setResult({
 				grossEarnings: Math.round(totalGross * 100) / 100,

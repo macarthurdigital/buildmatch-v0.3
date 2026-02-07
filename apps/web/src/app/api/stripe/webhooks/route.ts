@@ -8,9 +8,15 @@
  * Handled events:
  *   - payment_intent.succeeded: Updates milestone to paid, sends notification
  *   - payment_intent.payment_failed: Reverts milestone to approved, notifies builder
+ *   - payment_intent.created: Syncs payment intent status in DB
+ *   - payment_intent.amount_capturable_updated: Syncs payment intent status in DB
+ *   - charge.succeeded: Acknowledged (no-op; payment_intent.succeeded already handles success)
  *   - account.updated: Updates subcontractor Stripe account status
  *   - charge.dispute.created: Creates dispute record, updates payment intent
  *   - payout.paid: Logs payout (optional)
+ *
+ * Acknowledged only (no app logic; normal for Connect + capture):
+ *   - charge.captured, transfer.created, application_fee.created, payment.created
  *
  * Authentication: Requires Stripe signature header (stripe-signature)
  * Request: POST (raw body from Stripe)
@@ -22,7 +28,13 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { verifyWebhookSignature, WEBHOOK_EVENTS } from "@/lib/stripe/webhooks";
+import {
+	verifyWebhookSignature,
+	WEBHOOK_ACK_ONLY,
+	WEBHOOK_EVENTS,
+} from "@/lib/stripe/webhooks";
+import { stripe } from "@/lib/stripe/server";
+import { sendTransactionalEmail } from "@/lib/transactional-email";
 import {
 	createFetchWithTimeout,
 	isSupabaseConnectionTimeout,
@@ -63,6 +75,11 @@ export async function POST(req: NextRequest) {
 				{ status: 400 },
 			);
 		}
+
+		// Log every webhook so fixed vs hourly flows are visible in server logs
+		console.log(
+			`[Stripe webhook] ${event.type} (${event.id}) → processing`,
+		);
 
 		const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 			auth: {
@@ -110,17 +127,38 @@ export async function POST(req: NextRequest) {
 			case WEBHOOK_EVENTS.PAYMENT_INTENT_PAYMENT_FAILED:
 				await handlePaymentIntentFailed(admin, event);
 				break;
+			case WEBHOOK_EVENTS.PAYMENT_INTENT_CREATED:
+			case WEBHOOK_EVENTS.PAYMENT_INTENT_AMOUNT_CAPTURABLE_UPDATED: {
+				const pi = event.data.object as Stripe.PaymentIntent;
+				await syncPaymentIntentStatus(admin, pi.id, pi.status);
+				break;
+			}
+			case WEBHOOK_EVENTS.CHARGE_SUCCEEDED:
+				// No-op; payment_intent.succeeded already handles success
+				break;
 			case WEBHOOK_EVENTS.ACCOUNT_UPDATED:
 				await handleAccountUpdated(admin, event);
 				break;
 			case WEBHOOK_EVENTS.CHARGE_DISPUTE_CREATED:
 				await handleDisputeCreated(admin, event);
 				break;
+			case WEBHOOK_EVENTS.CHARGE_DISPUTE_UPDATED:
+				await handleDisputeUpdated(admin, event);
+				break;
+			case WEBHOOK_EVENTS.CHARGE_DISPUTE_CLOSED:
+				await handleDisputeClosed(admin, event);
+				break;
+			case WEBHOOK_EVENTS.CHARGE_REFUNDED:
+				await handleChargeRefunded(admin, event);
+				break;
 			case WEBHOOK_EVENTS.PAYOUT_PAID:
 				await handlePayoutPaid(admin, event);
 				break;
 			default:
-				console.log(`Unhandled event type: ${event.type}`);
+				// Log only truly unexpected event types (not Connect/capture side-effects)
+				if (!(WEBHOOK_ACK_ONLY as readonly string[]).includes(event.type)) {
+					console.log(`Unhandled event type: ${event.type}`);
+				}
 		}
 
 		// Mark event as processed
@@ -129,6 +167,7 @@ export async function POST(req: NextRequest) {
 			.update({ processed: true })
 			.eq("stripe_event_id", event.id);
 
+		console.log(`[Stripe webhook] ${event.type} (${event.id}) → 200 OK`);
 		return NextResponse.json({ received: true });
 	} catch (error: any) {
 		console.error("Webhook error:", error);
@@ -137,6 +176,20 @@ export async function POST(req: NextRequest) {
 			{ status: 500 },
 		);
 	}
+}
+
+async function syncPaymentIntentStatus(
+	admin: any,
+	stripePaymentIntentId: string,
+	status: string,
+) {
+	await admin
+		.from("payment_intents")
+		.update({
+			status,
+			updated_at: new Date().toISOString(),
+		})
+		.eq("stripe_payment_intent_id", stripePaymentIntentId);
 }
 
 async function handlePaymentIntentSucceeded(
@@ -166,28 +219,44 @@ async function handlePaymentIntentSucceeded(
 				updated_at: new Date().toISOString(),
 			})
 			.eq("id", milestoneId);
+	}
 
-		// Send notification to subcontractor
-		const { data: paymentIntentData } = await admin
-			.from("payment_intents")
-			.select("milestone_id, job_id, jobs(bids(subcontractor_id))")
-			.eq("stripe_payment_intent_id", paymentIntent.id)
-			.single();
-
-		if (paymentIntentData) {
-			const job = paymentIntentData.jobs as any;
-			const bid = job?.bids as any;
-			if (bid?.subcontractor_id) {
-				// Get user ID from profile
-				const { data: subProfile } = await admin
-					.from("profiles")
-					.select("user_id")
-					.eq("id", bid.subcontractor_id)
-					.single();
-
-				if (subProfile?.user_id) {
-					// Send notification - integrate with your notification API
-					// await fetch('/api/notifications', { ... })
+	// Send payment received email to subcontractor (milestone or hourly)
+	const { data: piRow } = await admin
+		.from("payment_intents")
+		.select("job_id")
+		.eq("stripe_payment_intent_id", paymentIntent.id)
+		.maybeSingle();
+	if (piRow?.job_id) {
+		const { data: acceptedBid } = await admin
+			.from("bids")
+			.select("subcontractor_id")
+			.eq("job_id", piRow.job_id)
+			.eq("status", "accepted")
+			.limit(1)
+			.maybeSingle();
+		if (acceptedBid?.subcontractor_id) {
+			const { data: subProfile } = await admin
+				.from("profiles")
+				.select("user_id")
+				.eq("id", acceptedBid.subcontractor_id)
+				.maybeSingle();
+			if (subProfile?.user_id) {
+				const link = `/subcontractor/jobs/${piRow.job_id}`;
+				const isHourly = !milestoneId;
+				const message = isHourly
+					? "Your timesheet payment for this job has been received."
+					: "Your milestone payment has been released.";
+				try {
+					await sendTransactionalEmail(admin, {
+						recipientUserId: subProfile.user_id,
+						type: "milestone_paid",
+						title: "Payment received",
+						message,
+						link,
+					});
+				} catch (e) {
+					console.error("[webhook] Payment email failed:", e);
 				}
 			}
 		}
@@ -257,38 +326,294 @@ async function handleAccountUpdated(admin: any, event: Stripe.Event) {
 		.eq("stripe_account_id", account.id);
 }
 
+/** Resolve Stripe PaymentIntent id from a dispute (object may not include payment_intent). */
+async function resolvePaymentIntentIdFromDispute(
+	dispute: Stripe.Dispute,
+): Promise<string | null> {
+	const piId =
+		typeof (dispute as any).payment_intent === "string"
+			? (dispute as any).payment_intent
+			: null;
+	if (piId) return piId;
+	const chargeId =
+		typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id;
+	if (!chargeId) return null;
+	try {
+		const charge = await stripe.charges.retrieve(chargeId, {
+			expand: ["payment_intent"],
+		});
+		const pi =
+			typeof charge.payment_intent === "string"
+				? charge.payment_intent
+				: charge.payment_intent?.id;
+		return pi ?? null;
+	} catch {
+		return null;
+	}
+}
+
+/** Insert in-app notifications and send emails to builder and subcontractor for a job. */
+async function notifyDisputeParties(
+	admin: any,
+	jobId: string,
+	emailType: "stripe_dispute_created" | "stripe_dispute_updated" | "stripe_dispute_closed",
+	title: string,
+	message: string,
+) {
+	const link = `/builder/jobs/${jobId}`;
+	const subLink = `/subcontractor/jobs/${jobId}`;
+	const { data: job } = await admin
+		.from("jobs")
+		.select("builder_id")
+		.eq("id", jobId)
+		.single();
+	if (!job) return;
+	const { data: builderProfile } = await admin
+		.from("profiles")
+		.select("user_id")
+		.eq("id", job.builder_id)
+		.maybeSingle();
+	const { data: acceptedBid } = await admin
+		.from("bids")
+		.select("subcontractor_id")
+		.eq("job_id", jobId)
+		.eq("status", "accepted")
+		.limit(1)
+		.maybeSingle();
+	let subUserId: string | null = null;
+	if (acceptedBid?.subcontractor_id) {
+		const { data: subProfile } = await admin
+			.from("profiles")
+			.select("user_id")
+			.eq("id", acceptedBid.subcontractor_id)
+			.maybeSingle();
+		subUserId = subProfile?.user_id ?? null;
+	}
+	const rows: { user_id: string; type: string; title: string; message: string; link: string | null }[] = [];
+	if (builderProfile?.user_id) {
+		rows.push({
+			user_id: builderProfile.user_id,
+			type: emailType,
+			title,
+			message,
+			link,
+		});
+	}
+	if (subUserId) {
+		rows.push({
+			user_id: subUserId,
+			type: emailType,
+			title,
+			message,
+			link: subLink,
+		});
+	}
+	if (rows.length > 0) {
+		await admin.from("notifications").insert(
+			rows.map((r) => ({
+				user_id: r.user_id,
+				type: r.type,
+				title: r.title,
+				message: r.message,
+				link: r.link,
+				read: false,
+			})),
+		);
+		for (const r of rows) {
+			try {
+				await sendTransactionalEmail(admin, {
+					recipientUserId: r.user_id,
+					type: emailType,
+					title: r.title,
+					message: r.message,
+					link: r.link ?? undefined,
+				});
+			} catch (e) {
+				console.error("[webhook] Dispute email failed:", e);
+			}
+		}
+	}
+}
+
 async function handleDisputeCreated(admin: any, event: Stripe.Event) {
 	const dispute = event.data.object as Stripe.Dispute;
 
-	// Get payment intent from charge
-	const chargeId = typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id;
-	if (!chargeId) return;
+	const stripePiId = await resolvePaymentIntentIdFromDispute(dispute);
+	if (!stripePiId) return;
 
-	// Find payment intent by charge (you may need to store charge_id in payment_intents)
-	// For now, we'll create a dispute record
 	const { data: paymentIntent } = await admin
 		.from("payment_intents")
-		.select("id")
-		.eq("stripe_payment_intent_id", dispute.payment_intent as string)
+		.select("id, job_id")
+		.eq("stripe_payment_intent_id", stripePiId)
 		.maybeSingle();
 
-	if (paymentIntent) {
-		await admin.from("disputes").insert({
-			payment_intent_id: paymentIntent.id,
-			stripe_dispute_id: dispute.id,
-			amount: dispute.amount / 100, // Convert from cents
-			status: dispute.status,
-			reason: dispute.reason || null,
-		});
+	if (!paymentIntent) return;
 
-		// Update payment intent status
+	await admin.from("disputes").insert({
+		payment_intent_id: paymentIntent.id,
+		stripe_dispute_id: dispute.id,
+		amount: dispute.amount / 100,
+		status: dispute.status,
+		reason: dispute.reason || null,
+		updated_at: new Date().toISOString(),
+	});
+
+	await admin
+		.from("payment_intents")
+		.update({
+			status: "disputed",
+			updated_at: new Date().toISOString(),
+		})
+		.eq("id", paymentIntent.id);
+
+	await notifyDisputeParties(
+		admin,
+		paymentIntent.job_id,
+		"stripe_dispute_created",
+		"Payment dispute opened",
+		"A cardholder has opened a dispute on a payment for this job. You can view and respond in the Stripe Dashboard.",
+	);
+}
+
+async function handleDisputeUpdated(admin: any, event: Stripe.Event) {
+	const dispute = event.data.object as Stripe.Dispute;
+
+	const stripePiId = await resolvePaymentIntentIdFromDispute(dispute);
+	if (!stripePiId) return;
+
+	const { data: paymentIntent } = await admin
+		.from("payment_intents")
+		.select("id, job_id")
+		.eq("stripe_payment_intent_id", stripePiId)
+		.maybeSingle();
+	if (!paymentIntent) return;
+
+	await admin
+		.from("disputes")
+		.update({
+			status: dispute.status,
+			reason: dispute.reason ?? null,
+			updated_at: new Date().toISOString(),
+		})
+		.eq("stripe_dispute_id", dispute.id);
+
+	await notifyDisputeParties(
+		admin,
+		paymentIntent.job_id,
+		"stripe_dispute_updated",
+		"Payment dispute updated",
+		"The status of a payment dispute for this job has been updated. Check the job page for details.",
+	);
+}
+
+async function handleDisputeClosed(admin: any, event: Stripe.Event) {
+	const dispute = event.data.object as Stripe.Dispute;
+
+	const stripePiId = await resolvePaymentIntentIdFromDispute(dispute);
+	if (!stripePiId) return;
+
+	const { data: paymentIntent } = await admin
+		.from("payment_intents")
+		.select("id, job_id, milestone_id")
+		.eq("stripe_payment_intent_id", stripePiId)
+		.maybeSingle();
+	if (!paymentIntent) return;
+
+	await admin
+		.from("disputes")
+		.update({
+			status: dispute.status,
+			reason: dispute.reason ?? null,
+			updated_at: new Date().toISOString(),
+		})
+		.eq("stripe_dispute_id", dispute.id);
+
+	const won = dispute.status === "won";
+	if (won) {
 		await admin
 			.from("payment_intents")
 			.update({
-				status: "disputed",
+				status: "succeeded",
 				updated_at: new Date().toISOString(),
 			})
 			.eq("id", paymentIntent.id);
+		if (paymentIntent.milestone_id) {
+			await admin
+				.from("job_milestones")
+				.update({
+					status: "paid",
+					updated_at: new Date().toISOString(),
+				})
+				.eq("id", paymentIntent.milestone_id);
+			}
+	}
+
+	await notifyDisputeParties(
+		admin,
+		paymentIntent.job_id,
+		"stripe_dispute_closed",
+		"Payment dispute resolved",
+		won
+			? "A payment dispute for this job was closed in your favour. The payment remains with you."
+			: "A payment dispute for this job was closed. Please check the Stripe Dashboard for details.",
+	);
+}
+
+async function handleChargeRefunded(admin: any, event: Stripe.Event) {
+	const charge = event.data.object as Stripe.Charge;
+	const stripePiId =
+		typeof charge.payment_intent === "string"
+			? charge.payment_intent
+			: charge.payment_intent?.id;
+	if (!stripePiId) return;
+
+	const { data: piRow } = await admin
+		.from("payment_intents")
+		.select("id, amount, milestone_id")
+		.eq("stripe_payment_intent_id", stripePiId)
+		.maybeSingle();
+	if (!piRow) return;
+
+	const amountCharged = charge.amount;
+	const amountRefunded = charge.amount_refunded ?? 0;
+	const isFullRefund = amountRefunded >= amountCharged;
+
+	await admin
+		.from("payment_intents")
+		.update({
+			status: isFullRefund ? "refunded" : "partially_refunded",
+			updated_at: new Date().toISOString(),
+		})
+		.eq("id", piRow.id);
+
+	if (piRow.milestone_id != null && isFullRefund) {
+		await admin
+			.from("job_milestones")
+			.update({
+				status: "refunded",
+				updated_at: new Date().toISOString(),
+			})
+			.eq("id", piRow.milestone_id);
+	}
+
+	try {
+		const refunds = await stripe.refunds.list({ charge: charge.id });
+		for (const r of refunds.data) {
+			await admin
+				.from("refunds")
+				.upsert(
+					{
+						payment_intent_id: piRow.id,
+						stripe_refund_id: r.id,
+						amount: (r.amount ?? 0) / 100,
+						reason: r.reason ?? null,
+						updated_at: new Date().toISOString(),
+					},
+					{ onConflict: "stripe_refund_id" },
+				);
+		}
+	} catch (e) {
+		console.warn("[webhook] charge.refunded: could not sync refunds table", e);
 	}
 }
 
