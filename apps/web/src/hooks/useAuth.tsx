@@ -39,6 +39,8 @@ interface AuthContextType {
 	profile: Profile | null;
 	loading: boolean;
 	hasDualAccess: boolean;
+	/** True if user has admin role in user_roles table */
+	isAdmin: boolean;
 	signOut: () => Promise<void>;
 	refreshProfile: () => Promise<Profile | null>;
 }
@@ -51,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const [profile, setProfile] = useState<Profile | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [hasDualAccess, setHasDualAccess] = useState(false);
+	const [isAdmin, setIsAdmin] = useState(false);
 	const [initializedRef] = useState({ current: false });
 	const [fetchingRef] = useState({ current: false });
 
@@ -85,6 +88,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			} else {
 				setHasDualAccess(false);
 			}
+
+			// Check admin role (user_roles table uses user_id)
+			const { data: adminRole } = await supabase
+				.from("user_roles")
+				.select("role")
+				.eq("user_id", userId)
+				.eq("role", "admin")
+				.maybeSingle();
+			setIsAdmin(!!adminRole);
 
 			return profileData as Profile | null;
 		} finally {
@@ -144,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			} else {
 				setProfile(null);
 				setHasDualAccess(false);
+				setIsAdmin(false);
 			}
 
 			setLoading(false);
@@ -156,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		await supabase.auth.signOut();
 		setProfile(null);
 		setHasDualAccess(false);
+		setIsAdmin(false);
 	};
 
 	return (
@@ -166,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				profile,
 				loading,
 				hasDualAccess,
+				isAdmin,
 				signOut,
 				refreshProfile,
 			}}

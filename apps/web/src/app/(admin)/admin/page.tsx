@@ -1,6 +1,7 @@
 "use client";
 import { format } from "date-fns";
 import {
+	ArrowLeft,
 	BarChart3,
 	Briefcase,
 	Building2,
@@ -16,6 +17,7 @@ import {
 	Users,
 	XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import BuilderSubscriptionsTab from "@/components/admin/BuilderSubscriptionsTab";
@@ -118,7 +120,7 @@ interface BuilderApplicationData {
 
 export default function AdminDashboard() {
 	const router = useRouter();
-	const { user, loading: authLoading, signOut } = useAuth();
+	const { user, profile, loading: authLoading, signOut } = useAuth();
 	const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [users, setUsers] = useState<UserData[]>([]);
@@ -740,9 +742,32 @@ export default function AdminDashboard() {
 							</Badge>
 						)}
 					</div>
-					<Button variant="ghost" onClick={handleSignOut}>
-						<LogOut className="mr-2 h-4 w-4" /> Sign Out
-					</Button>
+					<div className="flex items-center gap-2">
+						{profile?.role === "builder" && (
+							<Button variant="outline" size="sm" asChild>
+								<Link href="/builder/dashboard">
+									<ArrowLeft className="mr-2 h-4 w-4" /> Builder Dashboard
+								</Link>
+							</Button>
+						)}
+						{profile?.role === "subcontractor" && (
+							<Button variant="outline" size="sm" asChild>
+								<Link href="/subcontractor/dashboard">
+									<ArrowLeft className="mr-2 h-4 w-4" /> Subcontractor Dashboard
+								</Link>
+							</Button>
+						)}
+						{(!profile || (profile.role !== "builder" && profile.role !== "subcontractor")) && (
+							<Button variant="outline" size="sm" asChild>
+								<Link href="/">
+									<ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+								</Link>
+							</Button>
+						)}
+						<Button variant="ghost" onClick={handleSignOut}>
+							<LogOut className="mr-2 h-4 w-4" /> Sign Out
+						</Button>
+					</div>
 				</div>
 			</header>
 

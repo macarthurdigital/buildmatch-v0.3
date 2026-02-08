@@ -19,6 +19,10 @@ import NotificationBell from "@/components/portal/NotificationBell"
 import { SupportChatWidget } from "@/components/support/SupportChatWidget"
 import { usePathname } from "next/navigation"
 import { ModeToggle } from "@/components/ModeToggle"
+import { useAuth } from "@/hooks/useAuth"
+import { Button } from "@/components/ui/button"
+import { ShieldCheck } from "lucide-react"
+import Link from "next/link"
 interface SidebarProps {
   children: React.ReactNode
   type?: "builder" | "subcontractor"
@@ -26,6 +30,7 @@ interface SidebarProps {
 
 export default function Sidebar({ children, type }: SidebarProps) {
   const pathname = usePathname()
+  const { isAdmin } = useAuth()
   
   // Generate breadcrumb from pathname
   const getBreadcrumbItems = () => {
@@ -88,7 +93,14 @@ export default function Sidebar({ children, type }: SidebarProps) {
                 </BreadcrumbList>
               </Breadcrumb>
             )}
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-1">
+              {isAdmin && (
+                <Button variant="ghost" size="icon" asChild title="Admin">
+                  <Link href="/admin">
+                    <ShieldCheck className="h-5 w-5" />
+                  </Link>
+                </Button>
+              )}
               <ModeToggle />
               <NotificationBell />
             </div>
