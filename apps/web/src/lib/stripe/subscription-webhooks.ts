@@ -22,7 +22,7 @@ function toPeriodISO(seconds: unknown): string {
 /** Map Stripe subscription status to our subscriptions.status */
 function mapStripeSubscriptionStatus(
 	stripeStatus: string,
-): "active" | "cancelled" | "expired" | "past_due" {
+): "active" | "cancelled" | "expired" | "past_due" | "incomplete" {
 	switch (stripeStatus) {
 		case "active":
 		case "trialing":
@@ -34,6 +34,7 @@ function mapStripeSubscriptionStatus(
 		case "cancelled":
 			return "cancelled";
 		case "incomplete":
+			return "incomplete";
 		case "incomplete_expired":
 		default:
 			return "expired";
