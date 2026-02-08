@@ -76,10 +76,10 @@ export function SupportChatWidget() {
 	if (!profile) return null;
 
 	return (
-		<div className="fixed right-4 bottom-4 z-50">
+		<div className="fixed right-3 bottom-3 z-50 sm:right-4 sm:bottom-4" style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px) + 0.75rem)' }}>
 			{/* Chat Window */}
 			{isOpen && !isMinimized && (
-				<div className="mb-4 w-80 overflow-hidden rounded-lg border bg-background shadow-xl sm:w-96">
+				<div className="mb-4 h-[85vh] max-h-[600px] w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border bg-background shadow-xl sm:mb-4 sm:h-auto sm:max-h-none sm:w-96">
 					{/* Header */}
 					<div className="flex items-center justify-between bg-primary p-3 text-primary-foreground">
 						<div className="flex items-center gap-2">
@@ -90,7 +90,7 @@ export function SupportChatWidget() {
 							<Button
 								variant="ghost"
 								size="icon"
-								className="h-7 w-7 text-primary-foreground hover:bg-primary/80"
+								className="h-8 w-8 min-h-[44px] min-w-[44px] text-primary-foreground hover:bg-primary/80 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
 								onClick={() => setIsMinimized(true)}
 							>
 								<Minimize2 className="h-4 w-4" />
@@ -98,7 +98,7 @@ export function SupportChatWidget() {
 							<Button
 								variant="ghost"
 								size="icon"
-								className="h-7 w-7 text-primary-foreground hover:bg-primary/80"
+								className="h-8 w-8 min-h-[44px] min-w-[44px] text-primary-foreground hover:bg-primary/80 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
 								onClick={() => setIsOpen(false)}
 							>
 								<X className="h-4 w-4" />
@@ -107,7 +107,7 @@ export function SupportChatWidget() {
 					</div>
 
 					{/* Content */}
-					<div className="h-80">
+					<div className="h-[calc(85vh-4rem)] sm:h-80">
 						{ticketsLoading ? (
 							<div className="flex h-full items-center justify-center">
 								<p className="text-muted-foreground">Loading...</p>
@@ -338,7 +338,7 @@ export function SupportChatWidget() {
 			{/* Toggle Button */}
 			<Button
 				size="lg"
-				className="relative h-14 w-14 rounded-full shadow-lg"
+				className="relative h-14 w-14 min-h-[56px] min-w-[56px] rounded-full shadow-lg"
 				onClick={() => {
 					setIsOpen(!isOpen);
 					setIsMinimized(false);

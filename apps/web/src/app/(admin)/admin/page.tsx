@@ -732,118 +732,126 @@ export default function AdminDashboard() {
 	return (
 		<div className="min-h-screen bg-background">
 			<header className="sticky top-0 z-10 border-b bg-card">
-				<div className="container mx-auto flex items-center justify-between px-4 py-4">
-					<div className="flex items-center gap-3">
-						<Shield className="h-6 w-6 text-primary" />
-						<h1 className="font-bold text-xl">Admin Dashboard</h1>
+				<div className="container mx-auto flex min-w-0 flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-4">
+					<div className="flex min-w-0 items-center gap-2 sm:gap-3">
+						<Shield className="h-5 w-5 shrink-0 text-primary sm:h-6 sm:w-6" />
+						<h1 className="min-w-0 truncate font-bold text-lg sm:text-xl">Admin Dashboard</h1>
 						{totalPendingApps > 0 && (
-							<Badge variant="destructive" className="animate-pulse">
+							<Badge variant="destructive" className="shrink-0 animate-pulse">
 								{totalPendingApps} pending
 							</Badge>
 						)}
 					</div>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						{profile?.role === "builder" && (
-							<Button variant="outline" size="sm" asChild>
+							<Button variant="outline" size="sm" asChild className="w-full min-h-[44px] sm:w-auto sm:min-h-0">
 								<Link href="/builder/dashboard">
-									<ArrowLeft className="mr-2 h-4 w-4" /> Builder Dashboard
+									<ArrowLeft className="mr-2 h-4 w-4 shrink-0" /> 
+									<span className="hidden sm:inline">Builder Dashboard</span>
+									<span className="sm:hidden">Builder</span>
 								</Link>
 							</Button>
 						)}
 						{profile?.role === "subcontractor" && (
-							<Button variant="outline" size="sm" asChild>
+							<Button variant="outline" size="sm" asChild className="w-full min-h-[44px] sm:w-auto sm:min-h-0">
 								<Link href="/subcontractor/dashboard">
-									<ArrowLeft className="mr-2 h-4 w-4" /> Subcontractor Dashboard
+									<ArrowLeft className="mr-2 h-4 w-4 shrink-0" /> 
+									<span className="hidden sm:inline">Subcontractor Dashboard</span>
+									<span className="sm:hidden">Subcontractor</span>
 								</Link>
 							</Button>
 						)}
 						{(!profile || (profile.role !== "builder" && profile.role !== "subcontractor")) && (
-							<Button variant="outline" size="sm" asChild>
+							<Button variant="outline" size="sm" asChild className="w-full min-h-[44px] sm:w-auto sm:min-h-0">
 								<Link href="/">
-									<ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+									<ArrowLeft className="mr-2 h-4 w-4 shrink-0" /> 
+									<span className="hidden sm:inline">Back to Home</span>
+									<span className="sm:hidden">Home</span>
 								</Link>
 							</Button>
 						)}
-						<Button variant="ghost" onClick={handleSignOut}>
-							<LogOut className="mr-2 h-4 w-4" /> Sign Out
+						<Button variant="ghost" onClick={handleSignOut} className="w-full min-h-[44px] sm:w-auto sm:min-h-0">
+							<LogOut className="mr-2 h-4 w-4 shrink-0" /> 
+							<span className="hidden sm:inline">Sign Out</span>
+							<span className="sm:hidden">Sign Out</span>
 						</Button>
 					</div>
 				</div>
 			</header>
 
-			<main className="container mx-auto px-4 py-8">
+			<main className="container mx-auto min-w-0 px-3 py-6 sm:px-4 sm:py-8">
 				{/* Quick Stats Cards */}
-				<div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-8">
+				<div className="mb-6 grid grid-cols-2 gap-2 sm:mb-8 sm:gap-4 md:grid-cols-4 lg:grid-cols-8">
 					<Card>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Users
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
-							<div className="font-bold text-2xl">{stats.users}</div>
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+							<div className="font-bold text-lg sm:text-2xl">{stats.users}</div>
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Builders
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
-							<div className="font-bold text-2xl">{stats.builders}</div>
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+							<div className="font-bold text-lg sm:text-2xl">{stats.builders}</div>
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Subcontractors
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
-							<div className="font-bold text-2xl">{stats.subcontractors}</div>
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+							<div className="font-bold text-lg sm:text-2xl">{stats.subcontractors}</div>
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Total Jobs
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
-							<div className="font-bold text-2xl">{stats.jobs}</div>
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+							<div className="font-bold text-lg sm:text-2xl">{stats.jobs}</div>
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Completed
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
-							<div className="font-bold text-2xl text-green-600">
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+							<div className="font-bold text-lg text-green-600 sm:text-2xl">
 								{stats.completedJobs}
 							</div>
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Total Bids
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
-							<div className="font-bold text-2xl">{stats.bids}</div>
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+							<div className="font-bold text-lg sm:text-2xl">{stats.bids}</div>
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Job Value
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
-							<div className="font-bold text-2xl">
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+							<div className="font-bold text-lg sm:text-2xl">
 								${(stats.totalJobValue / 1000).toFixed(0)}k
 							</div>
 						</CardContent>
@@ -853,14 +861,14 @@ export default function AdminDashboard() {
 							totalPendingApps > 0 ? "border-primary bg-primary/5" : ""
 						}
 					>
-						<CardHeader className="pb-2">
+						<CardHeader className="pb-2 px-3 pt-3 sm:px-6 sm:pt-6">
 							<CardTitle className="font-medium text-muted-foreground text-xs">
 								Pending Apps
 							</CardTitle>
 						</CardHeader>
-						<CardContent>
+						<CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
 							<div
-								className={`font-bold text-2xl ${totalPendingApps > 0 ? "text-primary" : ""}`}
+								className={`font-bold text-lg sm:text-2xl ${totalPendingApps > 0 ? "text-primary" : ""}`}
 							>
 								{totalPendingApps}
 							</div>
@@ -874,65 +882,67 @@ export default function AdminDashboard() {
 					onValueChange={setActiveTab}
 					className="space-y-4"
 				>
-					<TabsList className="grid h-auto grid-cols-5 gap-2 lg:grid-cols-10">
-						<TabsTrigger value="overview" className="flex items-center gap-1">
-							<BarChart3 className="h-4 w-4" />
+					<div className="overflow-x-auto">
+						<TabsList className="inline-flex h-auto min-w-fit gap-1 sm:gap-2 lg:grid lg:grid-cols-10">
+						<TabsTrigger value="overview" className="shrink-0 flex items-center gap-1">
+							<BarChart3 className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Overview</span>
 						</TabsTrigger>
 						<TabsTrigger
 							value="applications"
-							className="relative flex items-center gap-1"
+							className="relative shrink-0 flex items-center gap-1"
 						>
-							<ClipboardList className="h-4 w-4" />
+							<ClipboardList className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Applications</span>
 							{totalPendingApps > 0 && (
 								<Badge
-									className="ml-1 flex h-5 w-5 items-center justify-center p-0 text-xs"
+									className="ml-1 flex h-5 w-5 shrink-0 items-center justify-center p-0 text-xs"
 									variant="destructive"
 								>
 									{totalPendingApps}
 								</Badge>
 							)}
 						</TabsTrigger>
-						<TabsTrigger value="support" className="flex items-center gap-1">
-							<MessageSquareText className="h-4 w-4" />
+						<TabsTrigger value="support" className="shrink-0 flex items-center gap-1">
+							<MessageSquareText className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Support</span>
 						</TabsTrigger>
 						<TabsTrigger
 							value="builder-subs"
-							className="flex items-center gap-1"
+							className="shrink-0 flex items-center gap-1"
 						>
-							<Crown className="h-4 w-4" />
+							<Crown className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Builder Subs</span>
 						</TabsTrigger>
 						<TabsTrigger
 							value="subcontractors"
-							className="flex items-center gap-1"
+							className="shrink-0 flex items-center gap-1"
 						>
-							<HardHat className="h-4 w-4" />
+							<HardHat className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Subcontractors</span>
 						</TabsTrigger>
-						<TabsTrigger value="referrals" className="flex items-center gap-1">
-							<Gift className="h-4 w-4" />
+						<TabsTrigger value="referrals" className="shrink-0 flex items-center gap-1">
+							<Gift className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Referrals</span>
 						</TabsTrigger>
-						<TabsTrigger value="users" className="flex items-center gap-1">
-							<Users className="h-4 w-4" />
+						<TabsTrigger value="users" className="shrink-0 flex items-center gap-1">
+							<Users className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Users</span>
 						</TabsTrigger>
-						<TabsTrigger value="jobs" className="flex items-center gap-1">
-							<Briefcase className="h-4 w-4" />
+						<TabsTrigger value="jobs" className="shrink-0 flex items-center gap-1">
+							<Briefcase className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Jobs</span>
 						</TabsTrigger>
-						<TabsTrigger value="bids" className="flex items-center gap-1">
-							<DollarSign className="h-4 w-4" />
+						<TabsTrigger value="bids" className="shrink-0 flex items-center gap-1">
+							<DollarSign className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Bids</span>
 						</TabsTrigger>
-						<TabsTrigger value="inactivity" className="flex items-center gap-1">
-							<Shield className="h-4 w-4" />
+						<TabsTrigger value="inactivity" className="shrink-0 flex items-center gap-1">
+							<Shield className="h-4 w-4 shrink-0" />
 							<span className="hidden sm:inline">Inactivity</span>
 						</TabsTrigger>
-					</TabsList>
+						</TabsList>
+					</div>
 
 					{/* Overview Tab */}
 					<TabsContent value="overview">
@@ -996,42 +1006,42 @@ export default function AdminDashboard() {
 																</Badge>
 															</div>
 
-															<div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 lg:grid-cols-3">
-																<div>
+															<div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Email:
 																	</span>
-																	<p className="font-medium">{app.email}</p>
+																	<p className="truncate font-medium">{app.email}</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Phone:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.phone || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Company:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.company_name || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		ABN:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.abn || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Applied:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{format(
 																			new Date(app.created_at),
 																			"dd MMM yyyy",
@@ -1042,7 +1052,7 @@ export default function AdminDashboard() {
 														</div>
 
 														{app.application_status === "pending" && (
-															<div className="flex flex-col gap-2 lg:min-w-[200px]">
+															<div className="flex w-full flex-col gap-2 lg:w-auto lg:min-w-[200px]">
 																{rejectingId === app.id &&
 																rejectingType === "builder" ? (
 																	<>
@@ -1055,10 +1065,11 @@ export default function AdminDashboard() {
 																			className="text-sm"
 																			rows={3}
 																		/>
-																		<div className="flex gap-2">
+																		<div className="flex flex-col gap-2 sm:flex-row">
 																			<Button
 																				size="sm"
 																				variant="destructive"
+																				className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																				onClick={() =>
 																					rejectBuilderApplication(app)
 																				}
@@ -1068,6 +1079,7 @@ export default function AdminDashboard() {
 																			<Button
 																				size="sm"
 																				variant="ghost"
+																				className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																				onClick={() => {
 																					setRejectingId(null);
 																					setRejectingType(null);
@@ -1083,22 +1095,24 @@ export default function AdminDashboard() {
 																		<Button
 																			size="sm"
 																			variant="default"
+																			className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																			onClick={() =>
 																				approveBuilderApplication(app)
 																			}
 																		>
-																			<CheckCircle className="mr-1 h-4 w-4" />
+																			<CheckCircle className="mr-1 h-4 w-4 shrink-0" />
 																			Approve
 																		</Button>
 																		<Button
 																			size="sm"
 																			variant="outline"
+																			className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																			onClick={() => {
 																				setRejectingId(app.id);
 																				setRejectingType("builder");
 																			}}
 																		>
-																			<XCircle className="mr-1 h-4 w-4" />
+																			<XCircle className="mr-1 h-4 w-4 shrink-0" />
 																			Reject
 																		</Button>
 																	</>
@@ -1162,72 +1176,72 @@ export default function AdminDashboard() {
 																</Badge>
 															</div>
 
-															<div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 lg:grid-cols-3">
-																<div>
+															<div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Email:
 																	</span>
-																	<p className="font-medium">{app.email}</p>
+																	<p className="truncate font-medium">{app.email}</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Phone:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.phone || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Company:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.company_name || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		ABN:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.abn || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		License Number:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.license_number || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Years Experience:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.years_experience ?? "-"}
 																	</p>
 																</div>
-																<div className="md:col-span-2">
+																<div className="min-w-0 sm:col-span-2">
 																	<span className="text-muted-foreground">
 																		Business Address:
 																	</span>
-																	<p className="font-medium">
+																	<p className="break-words font-medium">
 																		{app.business_address || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Website:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.website ? (
 																			<a
 																				href={app.website}
 																				target="_blank"
 																				rel="noopener noreferrer"
-																				className="text-primary hover:underline"
+																				className="truncate text-primary hover:underline"
 																			>
 																				{app.website}
 																			</a>
@@ -1236,19 +1250,19 @@ export default function AdminDashboard() {
 																		)}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Insurance Provider:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.insurance_provider || "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Insurance Expiry:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{app.insurance_expiry
 																			? format(
 																					new Date(app.insurance_expiry),
@@ -1257,11 +1271,11 @@ export default function AdminDashboard() {
 																			: "-"}
 																	</p>
 																</div>
-																<div>
+																<div className="min-w-0">
 																	<span className="text-muted-foreground">
 																		Applied:
 																	</span>
-																	<p className="font-medium">
+																	<p className="truncate font-medium">
 																		{format(
 																			new Date(app.created_at),
 																			"dd MMM yyyy",
@@ -1317,7 +1331,7 @@ export default function AdminDashboard() {
 														</div>
 
 														{app.application_status === "pending" && (
-															<div className="flex flex-col gap-2 lg:min-w-[200px]">
+															<div className="flex w-full flex-col gap-2 lg:w-auto lg:min-w-[200px]">
 																{rejectingId === app.id &&
 																rejectingType === "subcontractor" ? (
 																	<>
@@ -1330,10 +1344,11 @@ export default function AdminDashboard() {
 																			className="text-sm"
 																			rows={3}
 																		/>
-																		<div className="flex gap-2">
+																		<div className="flex flex-col gap-2 sm:flex-row">
 																			<Button
 																				size="sm"
 																				variant="destructive"
+																				className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																				onClick={() =>
 																					rejectSubcontractorApplication(app)
 																				}
@@ -1343,6 +1358,7 @@ export default function AdminDashboard() {
 																			<Button
 																				size="sm"
 																				variant="ghost"
+																				className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																				onClick={() => {
 																					setRejectingId(null);
 																					setRejectingType(null);
@@ -1358,22 +1374,24 @@ export default function AdminDashboard() {
 																		<Button
 																			size="sm"
 																			variant="default"
+																			className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																			onClick={() =>
 																				approveSubcontractorApplication(app)
 																			}
 																		>
-																			<CheckCircle className="mr-1 h-4 w-4" />
+																			<CheckCircle className="mr-1 h-4 w-4 shrink-0" />
 																			Approve
 																		</Button>
 																		<Button
 																			size="sm"
 																			variant="outline"
+																			className="w-full min-h-[44px] sm:w-auto sm:min-h-0"
 																			onClick={() => {
 																				setRejectingId(app.id);
 																				setRejectingType("subcontractor");
 																			}}
 																		>
-																			<XCircle className="mr-1 h-4 w-4" />
+																			<XCircle className="mr-1 h-4 w-4 shrink-0" />
 																			Reject
 																		</Button>
 																	</>
@@ -1417,27 +1435,31 @@ export default function AdminDashboard() {
 								<CardTitle>All Users</CardTitle>
 							</CardHeader>
 							<CardContent>
-								<div className="overflow-x-auto">
-									<Table>
+								<div className="overflow-x-auto rounded-md border">
+									<Table className="min-w-[700px]">
 										<TableHeader>
 											<TableRow>
-												<TableHead>Name</TableHead>
-												<TableHead>Email</TableHead>
-												<TableHead>Phone</TableHead>
-												<TableHead>Company</TableHead>
-												<TableHead>User Type</TableHead>
-												<TableHead>Joined</TableHead>
+												<TableHead className="min-w-[120px]">Name</TableHead>
+												<TableHead className="min-w-[180px]">Email</TableHead>
+												<TableHead className="min-w-[120px]">Phone</TableHead>
+												<TableHead className="min-w-[150px]">Company</TableHead>
+												<TableHead className="min-w-[100px]">User Type</TableHead>
+												<TableHead className="min-w-[120px]">Joined</TableHead>
 											</TableRow>
 										</TableHeader>
 										<TableBody>
 											{users.map((user) => (
 												<TableRow key={user.id}>
 													<TableCell className="font-medium">
-														{user.full_name}
+														<div className="truncate">{user.full_name}</div>
 													</TableCell>
-													<TableCell>{user.email}</TableCell>
+													<TableCell>
+														<div className="truncate">{user.email}</div>
+													</TableCell>
 													<TableCell>{user.phone || "-"}</TableCell>
-													<TableCell>{user.company_name || "-"}</TableCell>
+													<TableCell>
+														<div className="truncate">{user.company_name || "-"}</div>
+													</TableCell>
 													<TableCell>
 														<Badge
 															variant={
@@ -1478,31 +1500,35 @@ export default function AdminDashboard() {
 								<CardTitle>All Jobs</CardTitle>
 							</CardHeader>
 							<CardContent>
-								<div className="overflow-x-auto">
-									<Table>
+								<div className="overflow-x-auto rounded-md border">
+									<Table className="min-w-[900px]">
 										<TableHeader>
 											<TableRow>
-												<TableHead>Job Title</TableHead>
-												<TableHead>Trade</TableHead>
-												<TableHead>Location</TableHead>
-												<TableHead>Builder</TableHead>
-												<TableHead>Budget</TableHead>
-												<TableHead>Status</TableHead>
-												<TableHead>Posted</TableHead>
-												<TableHead>Actions</TableHead>
+												<TableHead className="min-w-[150px]">Job Title</TableHead>
+												<TableHead className="min-w-[100px]">Trade</TableHead>
+												<TableHead className="min-w-[150px]">Location</TableHead>
+												<TableHead className="min-w-[120px]">Builder</TableHead>
+												<TableHead className="min-w-[150px]">Budget</TableHead>
+												<TableHead className="min-w-[100px]">Status</TableHead>
+												<TableHead className="min-w-[120px]">Posted</TableHead>
+												<TableHead className="min-w-[140px]">Actions</TableHead>
 											</TableRow>
 										</TableHeader>
 										<TableBody>
 											{jobs.map((job) => (
 												<TableRow key={job.id}>
 													<TableCell className="font-medium">
-														{job.title}
+														<div className="truncate">{job.title}</div>
 													</TableCell>
 													<TableCell className="capitalize">
 														{job.trade_type.replace("_", " ")}
 													</TableCell>
-													<TableCell>{job.location}</TableCell>
-													<TableCell>{job.builder_name}</TableCell>
+													<TableCell>
+														<div className="truncate">{job.location}</div>
+													</TableCell>
+													<TableCell>
+														<div className="truncate">{job.builder_name}</div>
+													</TableCell>
 													<TableCell>
 														{job.budget_min && job.budget_max
 															? `$${job.budget_min.toLocaleString()} - $${job.budget_max.toLocaleString()}`
@@ -1537,7 +1563,7 @@ export default function AdminDashboard() {
 																	| "cancelled",
 															) => updateJobStatus(job.id, value)}
 														>
-															<SelectTrigger className="w-32">
+															<SelectTrigger className="w-full min-w-[120px]">
 																<SelectValue />
 															</SelectTrigger>
 															<SelectContent>
@@ -1580,25 +1606,27 @@ export default function AdminDashboard() {
 								<CardTitle>All Bids</CardTitle>
 							</CardHeader>
 							<CardContent>
-								<div className="overflow-x-auto">
-									<Table>
+								<div className="overflow-x-auto rounded-md border">
+									<Table className="min-w-[800px]">
 										<TableHeader>
 											<TableRow>
-												<TableHead>Subcontractor</TableHead>
-												<TableHead>Job Title</TableHead>
-												<TableHead>Bid Amount</TableHead>
-												<TableHead>Type</TableHead>
-												<TableHead>Status</TableHead>
-												<TableHead>Submitted</TableHead>
+												<TableHead className="min-w-[150px]">Subcontractor</TableHead>
+												<TableHead className="min-w-[150px]">Job Title</TableHead>
+												<TableHead className="min-w-[120px]">Bid Amount</TableHead>
+												<TableHead className="min-w-[100px]">Type</TableHead>
+												<TableHead className="min-w-[100px]">Status</TableHead>
+												<TableHead className="min-w-[120px]">Submitted</TableHead>
 											</TableRow>
 										</TableHeader>
 										<TableBody>
 											{bids.map((bid) => (
 												<TableRow key={bid.id}>
 													<TableCell className="font-medium">
-														{bid.subcontractor_name}
+														<div className="truncate">{bid.subcontractor_name}</div>
 													</TableCell>
-													<TableCell>{bid.job_title}</TableCell>
+													<TableCell>
+														<div className="truncate">{bid.job_title}</div>
+													</TableCell>
 													<TableCell>${bid.amount.toLocaleString()}</TableCell>
 													<TableCell>
 														<Badge variant="outline" className="capitalize">

@@ -21,13 +21,13 @@ export default function PageHeader({
 				className,
 			)}
 		>
-			<div>
-				<h1 className="text-foreground font-bold text-2xl">{title}</h1>
-				{description && (
-					<p className="text-muted-foreground mt-1">{description}</p>
-				)}
-			</div>
-			{actions && <div className="flex-shrink-0">{actions}</div>}
+		<div>
+			<h1 className="text-foreground font-bold text-xl sm:text-2xl">{title}</h1>
+			{description && (
+				<p className="text-muted-foreground mt-1">{description}</p>
+			)}
+		</div>
+		{actions && <div className="w-full shrink-0 sm:w-auto">{actions}</div>}
 		</div>
 	);
 }

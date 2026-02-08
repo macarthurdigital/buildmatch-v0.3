@@ -262,7 +262,7 @@ export default function BuilderCompanyPage() {
 	};
 
 	return (
-		<div className="space-y-6">
+		<div className="min-w-0 space-y-6 ">
 				<PageHeader
 					title="Company"
 					description="Invite site managers and approve access to your company."
@@ -283,7 +283,7 @@ export default function BuilderCompanyPage() {
 								managers after this.
 							</CardDescription>
 						</CardHeader>
-						<CardContent className="space-y-4">
+						<CardContent className="space-y-4 ">
 							<div className="space-y-2">
 								<Label htmlFor="companyName">Company name</Label>
 								<Input
@@ -313,7 +313,7 @@ export default function BuilderCompanyPage() {
 					</Card>
 				) : (
 					<>
-						<Card>
+						<Card className="">
 							<CardHeader>
 								<CardTitle>{company.name}</CardTitle>
 								<CardDescription>
@@ -325,7 +325,7 @@ export default function BuilderCompanyPage() {
 							</CardHeader>
 							<CardContent className="space-y-4">
 								<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-									<div className="flex-1 space-y-2">
+									<div className="min-w-0 flex-1 space-y-2">
 										<Label htmlFor="inviteEmail">Invite a site manager</Label>
 										<Input
 											id="inviteEmail"
@@ -333,6 +333,7 @@ export default function BuilderCompanyPage() {
 											value={invitedEmail}
 											onChange={(e) => setInvitedEmail(e.target.value)}
 											disabled={!isAdmin}
+											className="w-full"
 										/>
 										{!isAdmin && (
 											<p className="text-muted-foreground text-xs">
@@ -343,10 +344,10 @@ export default function BuilderCompanyPage() {
 									<Button
 										onClick={handleCreateInvite}
 										disabled={!isAdmin}
-										className="gap-2"
+										className="w-full gap-2 sm:w-auto sm:min-w-[140px]"
 									>
-										<UserPlus className="h-4 w-4" />
-										Create Invite
+										<UserPlus className="h-4 w-4 shrink-0" />
+										<span>Create Invite</span>
 									</Button>
 								</div>
 
@@ -355,33 +356,35 @@ export default function BuilderCompanyPage() {
 										<h3 className="font-semibold text-sm">Invites</h3>
 										<div className="space-y-2">
 											{invites.slice(0, 5).map((inv) => {
-												const inviteLink = `${window.location.origin}/builder/company/join?code=${encodeURIComponent(inv.invite_code)}`;
+												const inviteLink = typeof window !== 'undefined' 
+													? `${window.location.origin}/builder/company/join?code=${encodeURIComponent(inv.invite_code)}`
+													: '';
 												return (
 													<div
 														key={inv.id}
-														className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+														className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
 													>
-														<div className="space-y-1">
-															<div className="flex items-center gap-2">
-																<span className="font-medium text-foreground text-sm">
+														<div className="min-w-0 flex-1 space-y-1">
+															<div className="flex min-w-0 flex-wrap items-center gap-2">
+																<span className="min-w-0 truncate font-medium text-foreground text-sm">
 																	{inv.invited_email}
 																</span>
 																<Badge
 																	variant="secondary"
-																	className="capitalize"
+																	className="shrink-0 capitalize"
 																>
 																	{inv.status}
 																</Badge>
 															</div>
-															<div className="font-mono text-muted-foreground text-xs">
-																Code: {inv.invite_code}
+															<div className="min-w-0 break-all font-mono text-muted-foreground text-xs">
+																Code: <span className="select-all">{inv.invite_code}</span>
 															</div>
 														</div>
-														<div className="flex gap-2">
+														<div className="flex shrink-0 flex-wrap gap-2 sm:flex-nowrap">
 															<Button
 																variant="outline"
 																size="sm"
-																className="gap-2"
+																className="min-h-[44px] flex-1 gap-2 sm:min-h-0 sm:flex-none"
 																onClick={() =>
 																	copyText(
 																		inv.invite_code,
@@ -389,17 +392,19 @@ export default function BuilderCompanyPage() {
 																	)
 																}
 															>
-																<Copy className="h-4 w-4" /> Code
+																<Copy className="h-4 w-4 shrink-0" /> 
+																<span className="hidden sm:inline">Code</span>
 															</Button>
 															<Button
 																variant="outline"
 																size="sm"
-																className="gap-2"
+																className="min-h-[44px] flex-1 gap-2 sm:min-h-0 sm:flex-none"
 																onClick={() =>
 																	copyText(inviteLink, "Invite link copied")
 																}
 															>
-																<LinkIcon className="h-4 w-4" /> Link
+																<LinkIcon className="h-4 w-4 shrink-0" /> 
+																<span className="hidden sm:inline">Link</span>
 															</Button>
 														</div>
 													</div>
@@ -419,67 +424,71 @@ export default function BuilderCompanyPage() {
 								</CardDescription>
 							</CardHeader>
 							<CardContent>
-								<Table>
-									<TableHeader>
-										<TableRow>
-											<TableHead>Name</TableHead>
-											<TableHead>Email</TableHead>
-											<TableHead>Role</TableHead>
-											<TableHead>Status</TableHead>
-											<TableHead className="text-right">Actions</TableHead>
-										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{memberships.map((m) => (
-											<TableRow key={m.id}>
-												<TableCell className="font-medium">
-													{m.profile?.full_name ?? "—"}
-												</TableCell>
-												<TableCell className="text-muted-foreground">
-													{m.profile?.email ?? "—"}
-												</TableCell>
-												<TableCell className="capitalize">
-													{m.role.replace("_", " ")}
-												</TableCell>
-												<TableCell>
-													<Badge
-														variant={
-															m.status === "active"
-																? "default"
-																: m.status === "pending"
-																	? "secondary"
-																	: "outline"
-														}
-														className="capitalize"
-													>
-														{m.status}
-													</Badge>
-												</TableCell>
-												<TableCell className="text-right">
-													<div className="flex justify-end gap-2">
-														{isAdmin && m.status === "pending" && (
-															<Button
-																size="sm"
-																onClick={() => approveMember(m.id)}
-															>
-																Approve
-															</Button>
-														)}
-														{isAdmin && m.status !== "revoked" && (
-															<Button
-																size="sm"
-																variant="outline"
-																onClick={() => revokeMember(m.id)}
-															>
-																Revoke
-															</Button>
-														)}
-													</div>
-												</TableCell>
+								<div className="overflow-x-auto rounded-md border">
+									<Table className="min-w-[600px]">
+										<TableHeader>
+											<TableRow>
+												<TableHead>Name</TableHead>
+												<TableHead>Email</TableHead>
+												<TableHead>Role</TableHead>
+												<TableHead>Status</TableHead>
+												<TableHead className="text-right">Actions</TableHead>
 											</TableRow>
-										))}
-									</TableBody>
-								</Table>
+										</TableHeader>
+										<TableBody>
+											{memberships.map((m) => (
+												<TableRow key={m.id}>
+													<TableCell className="min-w-[120px] font-medium">
+														<div className="truncate">{m.profile?.full_name ?? "—"}</div>
+													</TableCell>
+													<TableCell className="min-w-[180px] text-muted-foreground">
+														<div className="truncate">{m.profile?.email ?? "—"}</div>
+													</TableCell>
+													<TableCell className="capitalize">
+														{m.role.replace("_", " ")}
+													</TableCell>
+													<TableCell>
+														<Badge
+															variant={
+																m.status === "active"
+																	? "default"
+																	: m.status === "pending"
+																		? "secondary"
+																		: "outline"
+															}
+															className="capitalize"
+														>
+															{m.status}
+														</Badge>
+													</TableCell>
+													<TableCell className="text-right">
+														<div className="flex flex-wrap justify-end gap-2">
+															{isAdmin && m.status === "pending" && (
+																<Button
+																	size="sm"
+																	className="min-h-[44px] min-w-[80px] sm:min-h-0 sm:min-w-0"
+																	onClick={() => approveMember(m.id)}
+																>
+																	Approve
+																</Button>
+															)}
+															{isAdmin && m.status !== "revoked" && (
+																<Button
+																	size="sm"
+																	variant="outline"
+																	className="min-h-[44px] min-w-[80px] sm:min-h-0 sm:min-w-0"
+																	onClick={() => revokeMember(m.id)}
+																>
+																	Revoke
+																</Button>
+															)}
+														</div>
+													</TableCell>
+												</TableRow>
+											))}
+										</TableBody>
+									</Table>
+								</div>
 							</CardContent>
 						</Card>
 					</>

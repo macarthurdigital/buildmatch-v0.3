@@ -204,41 +204,41 @@ export default function SubcontractorDashboard() {
 
 				<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
 					<Card className="bg-gradient-to-br from-sky-100/80 to-sky-50/40 dark:from-sky-500/10 dark:to-sky-500/5">
-						<CardContent className="pt-6">
-							<div className="flex items-center gap-3">
-								<div className="rounded-lg bg-sky-200/60 p-2 dark:bg-sky-500/20">
-									<Briefcase className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+						<CardContent className="px-3 py-4 sm:p-6">
+							<div className="flex items-center gap-2 sm:gap-3">
+								<div className="rounded-lg bg-sky-200/60 p-1.5 dark:bg-sky-500/20 sm:p-2">
+									<Briefcase className="h-4 w-4 text-sky-600 dark:text-sky-400 sm:h-5 sm:w-5" />
 								</div>
-								<div>
-									<p className="font-bold text-2xl">{stats.activeBids}</p>
-									<p className="text-muted-foreground text-sm">Active Bids</p>
+								<div className="min-w-0 flex-1">
+									<p className="font-bold text-lg sm:text-2xl">{stats.activeBids}</p>
+									<p className="text-muted-foreground text-xs sm:text-sm">Active Bids</p>
 								</div>
 							</div>
 						</CardContent>
 					</Card>
 
 					<Card className="bg-gradient-to-br from-amber-100/80 to-amber-50/40 dark:from-amber-500/10 dark:to-amber-500/5">
-						<CardContent className="pt-6">
-							<div className="flex items-center gap-3">
-								<div className="rounded-lg bg-amber-200/60 p-2 dark:bg-amber-500/20">
-									<FileText className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+						<CardContent className="px-3 py-4 sm:p-6">
+							<div className="flex items-center gap-2 sm:gap-3">
+								<div className="rounded-lg bg-amber-200/60 p-1.5 dark:bg-amber-500/20 sm:p-2">
+									<FileText className="h-4 w-4 text-amber-600 dark:text-amber-400 sm:h-5 sm:w-5" />
 								</div>
-								<div>
-									<p className="font-bold text-2xl">{stats.wonJobs}</p>
-									<p className="text-muted-foreground text-sm">Jobs Won</p>
+								<div className="min-w-0 flex-1">
+									<p className="font-bold text-lg sm:text-2xl">{stats.wonJobs}</p>
+									<p className="text-muted-foreground text-xs sm:text-sm">Jobs Won</p>
 								</div>
 							</div>
 						</CardContent>
 					</Card>
 
 					<Card className="bg-gradient-to-br from-emerald-100/80 to-emerald-50/40 dark:from-emerald-500/10 dark:to-emerald-500/5">
-						<CardContent className="px-3 pt-4 sm:px-6 sm:pt-6">
+						<CardContent className="px-3 py-4 sm:px-6 sm:pt-6">
 							<div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-								<div className="w-fit rounded-lg bg-emerald-200/60 p-2 dark:bg-emerald-500/20">
-									<DollarSign className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+								<div className="w-fit rounded-lg bg-emerald-200/60 p-1.5 dark:bg-emerald-500/20 sm:p-2">
+									<DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400 sm:h-5 sm:w-5" />
 								</div>
-								<div className="flex items-center gap-1.5">
-									<p className="font-bold text-base sm:text-2xl">
+								<div className="flex min-w-0 flex-1 items-center gap-1.5">
+									<p className="font-bold text-base sm:text-2xl truncate">
 										{netEarnings.loading
 											? "..."
 											: netEarnings.netEarnings >= 10000
@@ -248,7 +248,7 @@ export default function SubcontractorDashboard() {
 									<TooltipProvider>
 										<Tooltip>
 											<TooltipTrigger>
-												<Info className="h-3.5 w-3.5 text-muted-foreground" />
+												<Info className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 											</TooltipTrigger>
 											<TooltipContent className="max-w-xs">
 												<p>
@@ -267,20 +267,20 @@ export default function SubcontractorDashboard() {
 					</Card>
 
 					<Card className="bg-gradient-to-br from-violet-100/80 to-violet-50/40 dark:from-violet-500/10 dark:to-violet-500/5">
-						<CardContent className="pt-6">
-							<div className="flex items-center gap-3">
-								<div className="rounded-lg bg-violet-200/60 p-2 dark:bg-violet-500/20">
-									<Star className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+						<CardContent className="px-3 py-4 sm:p-6">
+							<div className="flex items-center gap-2 sm:gap-3">
+								<div className="rounded-lg bg-violet-200/60 p-1.5 dark:bg-violet-500/20 sm:p-2">
+									<Star className="h-4 w-4 text-violet-600 dark:text-violet-400 sm:h-5 sm:w-5" />
 								</div>
-								<div>
-									<p className="font-bold text-2xl">
+								<div className="min-w-0 flex-1">
+									<p className="font-bold text-lg sm:text-2xl">
 										{profileRating.loading
 											? "..."
 											: profileRating.totalReviews > 0
 												? profileRating.avgRating.toFixed(1)
 												: "New"}
 									</p>
-									<p className="text-muted-foreground text-sm">
+									<p className="text-muted-foreground text-xs sm:text-sm truncate">
 										{profileRating.totalReviews > 0
 											? `${profileRating.totalReviews} review${profileRating.totalReviews > 1 ? "s" : ""}`
 											: "Avg Rating"}

@@ -12,7 +12,7 @@ function MessagesContent() {
 
 export default function BuilderMessages() {
 	return (
-		<div className="flex h-[calc(100vh-8rem)] -m-6">
+		<div className="flex h-[calc(100vh-8rem)] -mx-3 -mt-2 sm:-m-6">
 			<Suspense
 				fallback={
 					<div className="flex w-full items-center justify-center">

@@ -1116,40 +1116,44 @@ export default function SubcontractorJobDetail() {
 	return (
 		<>
 			<div className="space-y-6">
-				<div className="flex items-center justify-between">
+				<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<Button
 						variant="ghost"
 						onClick={() => router.push("/subcontractor/jobs")}
-						className="gap-2"
+						className="w-fit gap-2"
 					>
 						<ArrowLeft className="h-4 w-4" /> Back to Jobs
 					</Button>
 					{profile &&
 						bidAccepted &&
 						(job.status === "open" || job.status === "in_progress") && (
-							<TrustSafetyActions
-								jobId={job.id}
-								jobTitle={job.title}
-								jobStatus={job.status}
-								currentUserProfileId={profile.id}
-								currentUserRole="subcontractor"
-								otherPartyProfileId={job.builder_id}
-								otherPartyName={
-									(job as any).builder?.full_name ||
-									(job as any).builder?.company_name
-								}
-								hasPaidMilestones={milestones.some((m) => m.status === "paid")}
-								onJobCancelled={() => router.push("/subcontractor/jobs")}
-								onIssueReported={fetchJobDetails}
-							/>
+							<div className="w-full sm:w-auto">
+								<TrustSafetyActions
+									jobId={job.id}
+									jobTitle={job.title}
+									jobStatus={job.status}
+									currentUserProfileId={profile.id}
+									currentUserRole="subcontractor"
+									otherPartyProfileId={job.builder_id}
+									otherPartyName={
+										(job as any).builder?.full_name ||
+										(job as any).builder?.company_name
+									}
+									hasPaidMilestones={milestones.some((m) => m.status === "paid")}
+									onJobCancelled={() => router.push("/subcontractor/jobs")}
+									onIssueReported={fetchJobDetails}
+								/>
+							</div>
 						)}
 				</div>
 
 				<Tabs defaultValue="overview" className="space-y-4">
-					<TabsList>
-						<TabsTrigger value="overview">Overview</TabsTrigger>
-						<TabsTrigger value="job-history">Job history</TabsTrigger>
-					</TabsList>
+					<div className="overflow-x-auto">
+						<TabsList className="inline-flex w-full min-w-fit">
+							<TabsTrigger value="overview" className="shrink-0">Overview</TabsTrigger>
+							<TabsTrigger value="job-history" className="shrink-0">Job history</TabsTrigger>
+						</TabsList>
+					</div>
 					<TabsContent value="overview" className="mt-4">
 				<div className="grid gap-6 lg:grid-cols-3">
 					<div className="space-y-6 lg:col-span-2">

@@ -1279,17 +1279,17 @@ export default function BuilderJobDetail() {
 	return (
 		<>
 			<div className="space-y-6">
-				<div className="flex items-center justify-between">
+				<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<Button
 						variant="ghost"
 						onClick={() =>
 							router.push("/builder/jobs" as Parameters<typeof router.push>[0])
 						}
-						className="gap-2"
+						className="w-fit gap-2"
 					>
 						<ArrowLeft className="h-4 w-4" /> Back to Jobs
 					</Button>
-					<div className="flex gap-2">
+					<div className="flex flex-wrap gap-2">
 						{profile &&
 							(job.status === "open" || job.status === "in_progress") && (
 								<TrustSafetyActions
@@ -1315,17 +1315,19 @@ export default function BuilderJobDetail() {
 									onIssueReported={fetchJobDetails}
 								/>
 							)}
-						<Button variant="outline" asChild>
+						<Button variant="outline" asChild className="min-h-[44px] sm:min-h-0">
 							<Link href={`/builder/jobs/${id}/edit`}>Edit Job</Link>
 						</Button>
 					</div>
 				</div>
 
 				<Tabs defaultValue="overview" className="space-y-4">
-					<TabsList>
-						<TabsTrigger value="overview">Overview</TabsTrigger>
-						<TabsTrigger value="job-history">Job history</TabsTrigger>
-					</TabsList>
+					<div className="overflow-x-auto">
+						<TabsList className="inline-flex w-full min-w-fit">
+							<TabsTrigger value="overview" className="shrink-0">Overview</TabsTrigger>
+							<TabsTrigger value="job-history" className="shrink-0">Job history</TabsTrigger>
+						</TabsList>
+					</div>
 					<TabsContent value="overview" className="mt-4">
 				<div className="grid gap-6 lg:grid-cols-3">
 					<div className="space-y-6 lg:col-span-2">

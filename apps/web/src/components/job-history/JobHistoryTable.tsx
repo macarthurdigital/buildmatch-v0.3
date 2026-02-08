@@ -64,54 +64,56 @@ export default function JobHistoryTable({
 	}
 
 	return (
-		<Table>
-			<TableHeader>
-				<TableRow>
-					<TableHead>Date & time</TableHead>
-					<TableHead>Description</TableHead>
-					<TableHead>Type</TableHead>
-					<TableHead className="text-right">Amount</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{entries.map((entry) => (
-					<TableRow key={entry.id}>
-						<TableCell className="whitespace-nowrap">
-							{format(new Date(entry.date), "dd MMM yyyy, HH:mm")}
-						</TableCell>
-						<TableCell>{entry.description}</TableCell>
-						<TableCell>
-							<Badge
-								variant={
-									entry.type === "payment"
-										? "default"
-										: entry.type === "refund"
-											? "secondary"
-											: "outline"
-								}
-							>
-								{TYPE_LABELS[entry.type] ?? entry.type}
-							</Badge>
-						</TableCell>
-						<TableCell className="text-right">
-							{entry.amount != null ? (
-								<span
-									className={`font-medium ${
-										entry.amount >= 0
-											? "text-green-600"
-											: "text-destructive"
-									}`}
-								>
-									{entry.amount >= 0 ? "+" : ""}$
-									{Math.abs(entry.amount).toLocaleString()}
-								</span>
-							) : (
-								<span className="text-muted-foreground">—</span>
-							)}
-						</TableCell>
+		<div className="overflow-x-auto rounded-md border">
+			<Table className="min-w-[600px]">
+				<TableHeader>
+					<TableRow>
+						<TableHead>Date & time</TableHead>
+						<TableHead>Description</TableHead>
+						<TableHead>Type</TableHead>
+						<TableHead className="text-right">Amount</TableHead>
 					</TableRow>
-				))}
-			</TableBody>
-		</Table>
+				</TableHeader>
+				<TableBody>
+					{entries.map((entry) => (
+						<TableRow key={entry.id}>
+							<TableCell className="whitespace-nowrap">
+								{format(new Date(entry.date), "dd MMM yyyy, HH:mm")}
+							</TableCell>
+							<TableCell>{entry.description}</TableCell>
+							<TableCell>
+								<Badge
+									variant={
+										entry.type === "payment"
+											? "default"
+											: entry.type === "refund"
+												? "secondary"
+												: "outline"
+									}
+								>
+									{TYPE_LABELS[entry.type] ?? entry.type}
+								</Badge>
+							</TableCell>
+							<TableCell className="text-right">
+								{entry.amount != null ? (
+									<span
+										className={`font-medium ${
+											entry.amount >= 0
+												? "text-green-600"
+												: "text-destructive"
+										}`}
+									>
+										{entry.amount >= 0 ? "+" : ""}$
+										{Math.abs(entry.amount).toLocaleString()}
+									</span>
+								) : (
+									<span className="text-muted-foreground">—</span>
+								)}
+							</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</div>
 	);
 }
