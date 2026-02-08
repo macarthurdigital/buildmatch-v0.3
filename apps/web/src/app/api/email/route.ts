@@ -1,5 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
+import { createElement } from "react";
+import ApplicationApproved from "@/emails/ApplicationApproved";
+import ApplicationRejected from "@/emails/ApplicationRejected";
+import PasswordReset from "@/emails/PasswordReset";
+import { renderEmail } from "@/emails/render";
+import Welcome from "@/emails/Welcome";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 /** Verified-domain "from" address (e.g. "BuildMatch <noreply@macarthurdigital.com.au>"). Required to send to any recipient; Resend only allows testing to your account email when using onboarding@resend.dev. */
@@ -73,155 +79,50 @@ function getSiteUrl(): string {
 	return "http://localhost:3000";
 }
 
+const SUBJECTS: Record<EmailType, string> = {
+	welcome: "Welcome to BuildMatch",
+	application_approved: "Congratulations! Your application is approved",
+	application_rejected: "Application update - BuildMatch",
+	password_reset: "Reset your password - BuildMatch",
+};
+
 /**
- * Generates email content (subject and HTML) based on email type
- * @param type - Type of email to generate
- * @param name - Recipient's name
- * @param resetLink - Optional password reset link
- * @returns Object with subject and html content
+ * Generates email content (subject and HTML) using React Email templates.
  */
-function getEmailContent(
+async function getEmailContent(
 	type: EmailType,
 	name: string,
 	resetLink?: string,
-): { subject: string; html: string } {
-	const siteUrl = getSiteUrl();
+): Promise<{ subject: string; html: string }> {
+	const siteUrl = getSiteUrl().replace(/\/$/, "");
+	const subject = SUBJECTS[type];
 	switch (type) {
 		case "welcome":
 			return {
-				subject: "Welcome to BuilderConnect! 🎉",
-				html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 30px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Welcome to BuilderConnect!</h1>
-            </div>
-            <div style="padding: 30px; background: #f9fafb;">
-              <h2 style="color: #1f2937;">Hi ${name},</h2>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                Thank you for applying to join BuilderConnect as a subcontractor! We're excited to have you.
-              </p>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                <strong>What happens next?</strong><br>
-                Our team will review your application within 1-2 business days. We'll send you an email once your application has been reviewed.
-              </p>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                In the meantime, make sure your profile information is complete and accurate to speed up the approval process.
-              </p>
-              <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                <p style="color: #6b7280; font-size: 14px;">
-                  If you have any questions, don't hesitate to reach out to our support team.
-                </p>
-                <p style="color: #6b7280; font-size: 14px;">
-                  Best regards,<br>
-                  The BuilderConnect Team
-                </p>
-              </div>
-            </div>
-          </div>
-        `,
+				subject,
+				html: await renderEmail(createElement(Welcome, { name, siteUrl })),
 			};
-
 		case "application_approved":
 			return {
-				subject: "Congratulations! Your Application is Approved ✅",
-				html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <div style="background: linear-gradient(135deg, #22c55e, #16a34a); padding: 30px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Application Approved!</h1>
-            </div>
-            <div style="padding: 30px; background: #f9fafb;">
-              <h2 style="color: #1f2937;">Congratulations ${name}! 🎉</h2>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                Great news! Your application to join BuilderConnect has been approved. You now have full access to our platform.
-              </p>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                <strong>What you can do now:</strong>
-              </p>
-              <ul style="color: #4b5563; font-size: 16px; line-height: 1.8;">
-                <li>Browse available jobs in your area</li>
-                <li>Submit bids on projects that match your skills</li>
-                <li>Connect with builders looking for quality tradespeople</li>
-                <li>Build your reputation through reviews</li>
-              </ul>
-              <div style="text-align: center; margin: 30px 0;">
-                <a href="${siteUrl}/login" style="background: #f97316; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
-                  Start Finding Jobs
-                </a>
-              </div>
-              <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                <p style="color: #6b7280; font-size: 14px;">
-                  Welcome to the BuilderConnect community!<br>
-                  The BuilderConnect Team
-                </p>
-              </div>
-            </div>
-          </div>
-        `,
+				subject,
+				html: await renderEmail(createElement(ApplicationApproved, { name, siteUrl })),
 			};
-
 		case "application_rejected":
 			return {
-				subject: "Application Update - BuilderConnect",
-				html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <div style="background: #6b7280; padding: 30px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Application Update</h1>
-            </div>
-            <div style="padding: 30px; background: #f9fafb;">
-              <h2 style="color: #1f2937;">Hi ${name},</h2>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                Thank you for your interest in joining BuilderConnect. After reviewing your application, we're unable to approve it at this time.
-              </p>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                This could be due to incomplete information or documentation. If you believe this was in error, please contact our support team for more information.
-              </p>
-              <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                <p style="color: #6b7280; font-size: 14px;">
-                  Best regards,<br>
-                  The BuilderConnect Team
-                </p>
-              </div>
-            </div>
-          </div>
-        `,
+				subject,
+				html: await renderEmail(createElement(ApplicationRejected, { name })),
 			};
-
 		case "password_reset":
 			return {
-				subject: "Reset Your Password - BuilderConnect",
-				html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 30px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Password Reset</h1>
-            </div>
-            <div style="padding: 30px; background: #f9fafb;">
-              <h2 style="color: #1f2937;">Hi ${name},</h2>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                We received a request to reset your password. Click the button below to create a new password:
-              </p>
-              <div style="text-align: center; margin: 30px 0;">
-                <a href="${resetLink || "#"}" style="background: #f97316; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
-                  Reset Password
-                </a>
-              </div>
-              <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-                This link will expire in 1 hour. If you didn't request a password reset, you can safely ignore this email.
-              </p>
-              <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                <p style="color: #6b7280; font-size: 14px;">
-                  Best regards,<br>
-                  The BuilderConnect Team
-                </p>
-              </div>
-            </div>
-          </div>
-        `,
+				subject,
+				html: await renderEmail(
+					createElement(PasswordReset, { name, resetLink: resetLink ?? "#" }),
+				),
 			};
-
 		default:
 			return {
-				subject: "BuilderConnect Notification",
-				html: `<p>Hello ${name}, you have a new notification from BuilderConnect.</p>`,
+				subject: "BuildMatch notification",
+				html: await renderEmail(createElement(Welcome, { name, siteUrl })),
 			};
 	}
 }
@@ -290,8 +191,11 @@ export async function POST(req: NextRequest) {
 			},
 		});
 
-		// Decode JWT payload to get user ID (works with ES256 tokens)
-		if (jwt) {
+		// Decode JWT payload to get user ID (works with ES256 tokens), or accept internal secret for server-to-server
+		const isInternalCall =
+			!!process.env.INTERNAL_EMAIL_SECRET &&
+			jwt === process.env.INTERNAL_EMAIL_SECRET;
+		if (!isInternalCall && jwt) {
 			const jwtPayload = decodeJwtPayload(jwt);
 			if (jwtPayload?.sub) {
 				callerUserId = jwtPayload.sub;
@@ -335,95 +239,97 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		// SECURITY: Validate email type permissions
-		if (type === "welcome") {
-			// For welcome emails, verify the email exists in profiles AND was created recently
-			const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+		// SECURITY: Validate email type permissions (skip when called with internal secret)
+		if (!isInternalCall) {
+			if (type === "welcome") {
+				// For welcome emails, verify the email exists in profiles AND was created recently
+				const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
-			const { data: targetProfile, error: profileError } = await admin
-				.from("profiles")
-				.select("id, email, created_at")
-				.eq("email", email)
-				.gte("created_at", fiveMinutesAgo)
-				.maybeSingle();
+				const { data: targetProfile, error: profileError } = await admin
+					.from("profiles")
+					.select("id, email, created_at")
+					.eq("email", email)
+					.gte("created_at", fiveMinutesAgo)
+					.maybeSingle();
 
-			if (profileError || !targetProfile) {
-				console.error(
-					"Target email not found in recent profiles for welcome email:",
-					email,
+				if (profileError || !targetProfile) {
+					console.error(
+						"Target email not found in recent profiles for welcome email:",
+						email,
+					);
+					return NextResponse.json(
+						{
+							success: false,
+							error: "Invalid recipient or account not recently created",
+						},
+						{ status: 400 },
+					);
+				}
+
+				console.log(
+					`Welcome email validated for recently created profile: ${targetProfile.id}`,
 				);
-				return NextResponse.json(
+			} else if (
+				type === "application_approved" ||
+				type === "application_rejected"
+			) {
+				// Require authentication for admin emails
+				if (!callerUserId) {
+					console.error("Authentication required for approval/rejection emails");
+					return NextResponse.json(
+						{ success: false, error: "Unauthorized" },
+						{ status: 401 },
+					);
+				}
+
+				// Check if user is an admin using the same has_role function used throughout the app
+				const { data: isAdmin, error: roleError } = await admin.rpc(
+					"has_role",
 					{
-						success: false,
-						error: "Invalid recipient or account not recently created",
+						_user_id: callerUserId,
+						_role: "admin",
 					},
-					{ status: 400 },
 				);
+
+				if (roleError || !isAdmin) {
+					console.error(
+						"User is not an admin, cannot send approval/rejection emails",
+					);
+					console.error("Email API admin check failed; caller user_id:", callerUserId);
+					return NextResponse.json(
+						{
+							success: false,
+							error: "Forbidden: Admin access required",
+						},
+						{ status: 403 },
+					);
+				}
+			} else if (type === "password_reset") {
+				// Password reset requires authentication
+				if (!callerUserId) {
+					console.error("Authentication required for password reset emails");
+					return NextResponse.json(
+						{ success: false, error: "Unauthorized" },
+						{ status: 401 },
+					);
+				}
 			}
 
-			console.log(
-				`Welcome email validated for recently created profile: ${targetProfile.id}`,
-			);
-		} else if (
-			type === "application_approved" ||
-			type === "application_rejected"
-		) {
-			// Require authentication for admin emails
-			if (!callerUserId) {
-				console.error("Authentication required for approval/rejection emails");
-				return NextResponse.json(
-					{ success: false, error: "Unauthorized" },
-					{ status: 401 },
-				);
-			}
+			// For non-welcome emails, validate that the target email exists in the system
+			if (type !== "welcome") {
+				const { data: targetProfile, error: profileError } = await admin
+					.from("profiles")
+					.select("id, email")
+					.eq("email", email)
+					.maybeSingle();
 
-			// Check if user is an admin using the same has_role function used throughout the app
-			const { data: isAdmin, error: roleError } = await admin.rpc(
-				"has_role",
-				{
-					_user_id: callerUserId,
-					_role: "admin",
-				},
-			);
-
-			if (roleError || !isAdmin) {
-				console.error(
-					"User is not an admin, cannot send approval/rejection emails",
-				);
-				console.error("Email API admin check failed; caller user_id:", callerUserId);
-				return NextResponse.json(
-					{
-						success: false,
-						error: "Forbidden: Admin access required",
-					},
-					{ status: 403 },
-				);
-			}
-		} else if (type === "password_reset") {
-			// Password reset requires authentication
-			if (!callerUserId) {
-				console.error("Authentication required for password reset emails");
-				return NextResponse.json(
-					{ success: false, error: "Unauthorized" },
-					{ status: 401 },
-				);
-			}
-		}
-
-		// For non-welcome emails, validate that the target email exists in the system
-		if (type !== "welcome") {
-			const { data: targetProfile, error: profileError } = await admin
-				.from("profiles")
-				.select("id, email")
-				.eq("email", email)
-				.maybeSingle();
-
-			if (profileError || !targetProfile) {
-				console.error("Target email not found in profiles:", email);
-				return NextResponse.json(
-					{ success: false, error: "Invalid recipient" },
-					{ status: 400 },
-				);
+				if (profileError || !targetProfile) {
+					console.error("Target email not found in profiles:", email);
+					return NextResponse.json(
+						{ success: false, error: "Invalid recipient" },
+						{ status: 400 },
+					);
+				}
 			}
 		}
 
@@ -431,7 +337,7 @@ export async function POST(req: NextRequest) {
 			`Sending ${type} email to ${email} for ${name} (requested by user ${callerUserId || "unauthenticated"})`,
 		);
 
-		const emailContent = getEmailContent(type, name, resetLink);
+		const emailContent = await getEmailContent(type, name, resetLink);
 
 		const res = await fetch("https://api.resend.com/emails", {
 			method: "POST",

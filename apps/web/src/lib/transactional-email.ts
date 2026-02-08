@@ -4,6 +4,10 @@
  * Resend emails for in-app notification types. Do not import from client code.
  */
 
+import { createElement } from "react";
+import Transactional from "@/emails/Transactional";
+import { renderEmail } from "@/emails/render";
+
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL =
 	process.env.RESEND_FROM_EMAIL || "BuilderConnect <onboarding@resend.dev>";
@@ -88,30 +92,6 @@ export async function getRecipient(
 	return data ?? null;
 }
 
-function wrapHtml(body: string, ctaUrl: string, ctaLabel: string): string {
-	return `
-<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-  <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 30px; text-align: center;">
-    <h1 style="color: white; margin: 0;">BuildMatch</h1>
-  </div>
-  <div style="padding: 30px; background: #f9fafb;">
-    ${body}
-    <div style="text-align: center; margin: 30px 0;">
-      <a href="${ctaUrl}" style="background: #f97316; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
-        ${ctaLabel}
-      </a>
-    </div>
-    <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-      <p style="color: #6b7280; font-size: 14px;">
-        You're receiving this because you use BuildMatch.<br>
-        The BuildMatch Team
-      </p>
-    </div>
-  </div>
-</div>
-`.trim();
-}
-
 /** Subject line per type (clear, short; no emoji in subject). */
 function getSubject(type: TransactionalEmailType): string {
 	const subjects: Record<TransactionalEmailType, string> = {
@@ -153,23 +133,23 @@ function getSubject(type: TransactionalEmailType): string {
 }
 
 /**
- * Build HTML email from notification content. Uses shared layout and CTA.
+ * Build HTML email from notification content using React Email template.
  */
-export function getTransactionalTemplate(
+export async function getTransactionalTemplate(
 	type: TransactionalEmailType,
 	name: string,
 	message: string,
 	actionUrl: string,
-): { subject: string; html: string } {
+): Promise<{ subject: string; html: string }> {
 	const subject = getSubject(type);
-	const greeting = name ? `Hi ${name},` : "Hi,";
-	const body = `
-    <h2 style="color: #1f2937;">${greeting}</h2>
-    <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-      ${message.replace(/\n/g, "<br>")}
-    </p>
-  `.trim();
-	const html = wrapHtml(body, actionUrl, "View in BuildMatch");
+	const html = await renderEmail(
+		createElement(Transactional, {
+			name,
+			message,
+			ctaUrl: actionUrl,
+			ctaLabel: "View in BuildMatch",
+		}),
+	);
 	return { subject, html };
 }
 
@@ -214,7 +194,7 @@ export async function sendTransactionalEmail(
 
 	const typeForTemplate: TransactionalEmailType =
 		params.type === "milestone_paid" ? "milestone_paid" : params.type;
-	const { subject, html } = getTransactionalTemplate(
+	const { subject, html } = await getTransactionalTemplate(
 		typeForTemplate,
 		recipient.full_name ?? "there",
 		params.message,

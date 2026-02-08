@@ -126,7 +126,7 @@ function PostJobContent() {
 	const router = useRouter();
 	const { profile } = useAuth();
 	const { toast } = useToast();
-	const { status: subscriptionStatus, loading: subscriptionLoading } =
+	const { status: subscriptionStatus, loading: subscriptionLoading, refresh: refreshSubscription } =
 		useBuilderSubscription();
 	const paymentStatus = useBuilderPaymentStatus(profile?.id);
 	const notifyMatchingSubsMutation = useNotifyMatchingSubs();
@@ -375,14 +375,30 @@ function PostJobContent() {
 			} else {
 				router.push(`/builder/jobs/${insertedJob.id}`);
 			}
-		} catch (error: any) {
+		} catch (error: unknown) {
 			logger.error("Error posting job:", error);
-			toast({
-				title: "Error posting job",
-				description:
-					error.message || "An error occurred while posting the job.",
-				variant: "destructive",
-			});
+			const err = error as { code?: string; message?: string };
+			const isRlsOrPermission =
+				err?.code === "42501" ||
+				(err?.message &&
+					(err.message.includes("row-level security") ||
+						err.message.includes("policy") ||
+						err.message.toLowerCase().includes("permission")));
+			if (isRlsOrPermission) {
+				await refreshSubscription();
+				toast({
+					title: "Couldn't post job",
+					description: "See below for details.",
+					variant: "destructive",
+				});
+			} else {
+				toast({
+					title: "Error posting job",
+					description:
+						(err?.message as string) || "An error occurred while posting the job.",
+					variant: "destructive",
+				});
+			}
 		} finally {
 			setIsLoading(false);
 		}
@@ -461,8 +477,12 @@ function PostJobContent() {
 		);
 	}
 
-	// Show upgrade required if builder cannot post jobs
+	// Show action/upgrade required if builder cannot post jobs
 	if (subscriptionStatus && !subscriptionStatus.can_post_jobs) {
+		const isActionRequired =
+			subscriptionStatus.has_pending_reviews ||
+			subscriptionStatus.has_overdue_payments;
+		const cardTitle = isActionRequired ? "Action required" : "Upgrade required";
 		return (
 			<PortalLayout type="builder">
 				<div className="mx-auto max-w-2xl">
@@ -473,7 +493,7 @@ function PostJobContent() {
 									<AlertTriangle className="h-6 w-6 text-destructive" />
 								</div>
 								<div>
-									<CardTitle>Upgrade Required</CardTitle>
+									<CardTitle>{cardTitle}</CardTitle>
 									<CardDescription className="text-destructive/80">
 										{subscriptionStatus.upgrade_reason}
 									</CardDescription>
@@ -482,7 +502,7 @@ function PostJobContent() {
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="rounded-lg bg-muted/50 p-4">
-								<h4 className="mb-2 font-medium">Your Current Usage</h4>
+								<h4 className="mb-2 font-medium">Your current usage</h4>
 								<ul className="space-y-1 text-muted-foreground text-sm">
 									<li>Jobs posted: {subscriptionStatus.job_count}</li>
 									<li>
@@ -499,16 +519,18 @@ function PostJobContent() {
 							</div>
 							<div className="flex gap-3">
 								<Button
-									variant="outline"
+									variant={isActionRequired ? "default" : "outline"}
 									onClick={() => router.push("/builder/jobs")}
 								>
-									View Jobs
+									View jobs
 								</Button>
-								<Button asChild>
-									<Link href="/builder/premium">
-										View Plans <ArrowRight className="ml-1 h-4 w-4" />
-									</Link>
-								</Button>
+								{!isActionRequired && (
+									<Button asChild>
+										<Link href="/builder/premium">
+											View plans <ArrowRight className="ml-1 h-4 w-4" />
+										</Link>
+									</Button>
+								)}
 							</div>
 						</CardContent>
 					</Card>

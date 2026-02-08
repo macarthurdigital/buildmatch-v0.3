@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+﻿import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -26,7 +26,8 @@ serve(async (req) => {
 	try {
 		const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 		const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-		const resendKey = Deno.env.get("RESEND_API_KEY");
+		const siteUrl = (Deno.env.get("SITE_URL") || Deno.env.get("NEXT_PUBLIC_SITE_URL") || "http://localhost:3000").replace(/\/$/, "");
+		const internalEmailSecret = Deno.env.get("INTERNAL_EMAIL_SECRET");
 
 		const supabaseAdmin = createClient(supabaseUrl, serviceKey);
 
@@ -229,37 +230,32 @@ serve(async (req) => {
 				user_id: inactiveProfile.user_id,
 				type: "job_updated",
 				title: "Action Required: Inactivity Flagged",
-				message: `You’ve been flagged for inactivity on “${job.title}”. Reply or take action within 72 hours to avoid cancellation.`,
+				message: `Youâ€™ve been flagged for inactivity on â€œ${job.title}â€. Reply or take action within 72 hours to avoid cancellation.`,
 				link,
 			});
 
-			// Email (best-effort)
-			if (resendKey && inactiveProfile.email) {
+			// Email via Next.js internal API (best-effort)
+			if (internalEmailSecret && inactiveProfile.email) {
 				try {
-					await fetch("https://api.resend.com/emails", {
+					const jobLink = `${siteUrl}${link}`;
+					const res = await fetch(`${siteUrl}/api/email/send-internal`, {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/json",
-							Authorization: `Bearer ${resendKey}`,
+							Authorization: `Bearer ${internalEmailSecret}`,
 						},
 						body: JSON.stringify({
-							from: "BuilderConnect <onboarding@resend.dev>",
-							to: [inactiveProfile.email],
-							subject: "Action Required: Inactivity Flagged",
-							html: `
-                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                  <h2 style="color:#111827;">Hi ${inactiveProfile.full_name || "there"},</h2>
-                  <p style="color:#374151; font-size: 16px; line-height: 1.6;">
-                    Your job <strong>“${job.title}”</strong> has been flagged for inactivity.
-                  </p>
-                  <p style="color:#374151; font-size: 16px; line-height: 1.6;">
-                    Please reply in the job chat within <strong>72 hours</strong> to avoid the job being reopened.
-                  </p>
-                  <p style="color:#6b7280; font-size: 14px;">If you’ve already responded, you can ignore this email.</p>
-                </div>
-              `,
+							type: "inactivity_flagged",
+							email: inactiveProfile.email,
+							name: inactiveProfile.full_name ?? "there",
+							jobTitle: job.title,
+							jobLink,
 						}),
 					});
+					if (!res.ok) {
+						const err = await res.text();
+						console.error("[inactivity] Email send failed (best-effort):", res.status, err);
+					}
 				} catch (e) {
 					console.error("[inactivity] Email send failed (best-effort):", e);
 				}
