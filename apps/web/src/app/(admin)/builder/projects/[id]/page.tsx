@@ -13,7 +13,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import PortalLayout from "@/components/portal/PortalLayout";
 import ProjectDocumentSection from "@/components/projects/ProjectDocumentSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,35 +120,31 @@ export default function ProjectDetail() {
 
 	if (loading) {
 		return (
-			<PortalLayout type="builder">
-				<div className="space-y-6">
-					<div className="h-8 w-48 animate-pulse rounded bg-muted" />
-					<div className="h-64 animate-pulse rounded-lg bg-muted" />
-				</div>
-			</PortalLayout>
+			<div className="space-y-6">
+				<div className="h-8 w-48 animate-pulse rounded bg-muted" />
+				<div className="h-64 animate-pulse rounded-lg bg-muted" />
+			</div>
 		);
 	}
 
 	if (!project) {
 		return (
-			<PortalLayout type="builder">
-				<div className="py-12 text-center">
-					<Building2 className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-					<h2 className="mb-2 font-semibold text-xl">Project not found</h2>
-					<p className="mb-4 text-muted-foreground">
-						This project doesn't exist or you don't have access to it.
-					</p>
-					<Button
-						onClick={() =>
-							router.push(
-								"/builder/projects" as Parameters<typeof router.push>[0],
-							)
-						}
-					>
-						Back to Projects
-					</Button>
-				</div>
-			</PortalLayout>
+			<div className="py-12 text-center">
+				<Building2 className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+				<h2 className="mb-2 font-semibold text-xl">Project not found</h2>
+				<p className="mb-4 text-muted-foreground">
+					This project doesn't exist or you don't have access to it.
+				</p>
+				<Button
+					onClick={() =>
+						router.push(
+							"/builder/projects" as Parameters<typeof router.push>[0],
+						)
+					}
+				>
+					Back to Projects
+				</Button>
+			</div>
 		);
 	}
 
@@ -159,8 +154,7 @@ export default function ProjectDetail() {
 	const completedJobs = jobs.filter((j) => j.status === "completed");
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				{/* Header */}
 				<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 					<div className="flex items-start gap-4">
@@ -340,6 +334,5 @@ export default function ProjectDetail() {
 					</TabsContent>
 				</Tabs>
 			</div>
-		</PortalLayout>
 	);
 }

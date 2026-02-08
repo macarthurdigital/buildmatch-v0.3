@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { OverduePaymentBanner } from "@/components/trust-safety/OverduePaymentBanner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -38,8 +37,7 @@ export default function BuilderDashboard() {
 		(subscriptionStatus?.has_pending_reviews ?? false);
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				{/* Overdue Payment Warning */}
 				<OverduePaymentBanner
 					overdueTimeLogsCount={paymentStatus.overdueTimeLogsCount}
@@ -306,6 +304,5 @@ export default function BuilderDashboard() {
 					</Card>
 				</div>
 			</div>
-		</PortalLayout>
 	);
 }

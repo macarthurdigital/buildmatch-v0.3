@@ -2,7 +2,6 @@
 import { ArrowLeft, CheckCircle, CreditCard, Lock } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -106,8 +105,7 @@ function PaymentContent() {
 
 	if (success) {
 		return (
-			<PortalLayout type="builder">
-				<div className="mx-auto max-w-lg py-12">
+			<div className="mx-auto max-w-lg py-12">
 					<Card>
 						<CardContent className="pt-8 text-center">
 							<div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
@@ -160,13 +158,11 @@ function PaymentContent() {
 						</CardContent>
 					</Card>
 				</div>
-			</PortalLayout>
 		);
 	}
 
 	return (
-		<PortalLayout type="builder">
-			<div className="mx-auto max-w-lg space-y-6">
+		<div className="mx-auto max-w-lg space-y-6">
 				<Button variant="ghost" onClick={() => router.back()} className="gap-2">
 					<ArrowLeft className="h-4 w-4" /> Back
 				</Button>
@@ -296,7 +292,6 @@ function PaymentContent() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }
 
@@ -304,17 +299,15 @@ export default function BuilderPayment() {
 	return (
 		<Suspense
 			fallback={
-				<PortalLayout type="builder">
-					<div className="mx-auto max-w-lg">
-						<Card>
-							<CardContent className="flex items-center justify-center py-12">
-								<div className="animate-pulse text-muted-foreground">
-									Loading payment form...
-								</div>
-							</CardContent>
-						</Card>
-					</div>
-				</PortalLayout>
+				<div className="mx-auto max-w-lg">
+					<Card>
+						<CardContent className="flex items-center justify-center py-12">
+							<div className="animate-pulse text-muted-foreground">
+								Loading payment form...
+							</div>
+						</CardContent>
+					</Card>
+				</div>
 			}
 		>
 			<PaymentContent />

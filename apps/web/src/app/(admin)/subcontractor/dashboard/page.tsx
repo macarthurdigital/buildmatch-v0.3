@@ -14,7 +14,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -197,8 +196,7 @@ export default function SubcontractorDashboard() {
 	};
 
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title={`Welcome back, ${profile?.full_name?.split(" ")[0] || ""}`}
 					description="Find jobs and manage your bids"
@@ -500,6 +498,5 @@ export default function SubcontractorDashboard() {
 					</Card>
 				</div>
 			</div>
-		</PortalLayout>
 	);
 }

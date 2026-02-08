@@ -17,7 +17,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -139,8 +138,7 @@ export default function BuilderPremium() {
 	const currentPlan = getCurrentPlanInfo();
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="Builder Plans"
 					description="Start free, pay only when you are ready to scale"
@@ -509,6 +507,5 @@ export default function BuilderPremium() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }

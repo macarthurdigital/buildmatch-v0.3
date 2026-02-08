@@ -4,7 +4,6 @@ import { Calendar, ClipboardList, Clock, DollarSign, Eye, MapPin } from "lucide-
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -180,8 +179,7 @@ export default function MyBids() {
 	};
 
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="My Bids"
 					description="Track the status of all your submitted bids"
@@ -371,6 +369,5 @@ export default function MyBids() {
 					</div>
 				)}
 			</div>
-		</PortalLayout>
 	);
 }

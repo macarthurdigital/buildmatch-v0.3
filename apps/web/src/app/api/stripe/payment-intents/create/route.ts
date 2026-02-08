@@ -2,7 +2,7 @@
  * POST /api/stripe/payment-intents/create
  *
  * Creates a PaymentIntent for a milestone payment or hourly job (timesheets) using Stripe Connect.
- * Accepts either milestone_id (fixed-price) or job_id (hourly). Authorizes (requires_capture) but does not capture.
+ * Accepts either milestone_id (fixed-price) or job_id (hourly). Card: authorizes (requires_capture) but does not capture; au_becs_debit: automatic capture.
  *
  * Authentication: Requires Bearer token (Supabase JWT)
  * Request: POST body: { milestone_id?: string, job_id?: string } (exactly one required)
@@ -16,6 +16,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { getCommissionRateAndFee } from "@/lib/commission";
+import type Stripe from "stripe";
 
 /** Sum approved time log amount: total_amount, else worker_details, else hours_worked * hourlyRate */
 function sumApprovedTimeLogAmount(
@@ -254,7 +255,7 @@ export async function POST(req: NextRequest) {
 
 		const { data: paymentMethod } = await admin
 			.from("payment_methods")
-			.select("id, stripe_payment_method_id")
+			.select("id, stripe_payment_method_id, type")
 			.eq("stripe_payment_method_id", profile.default_payment_method_id)
 			.eq("profile_id", profile.id)
 			.maybeSingle();
@@ -262,6 +263,18 @@ export async function POST(req: NextRequest) {
 		if (!paymentMethod) {
 			return NextResponse.json(
 				{ error: "Default payment method not found" },
+				{ status: 400 },
+			);
+		}
+
+		const allowedTypes = ["card", "au_becs_debit"];
+		const pmType = paymentMethod.type as string;
+		if (!allowedTypes.includes(pmType)) {
+			return NextResponse.json(
+				{
+					error:
+						"Default payment method type is not supported for payments. Please set a card or bank account as default.",
+				},
 				{ status: 400 },
 			);
 		}
@@ -290,21 +303,44 @@ export async function POST(req: NextRequest) {
 		};
 		if (milestoneId) metadata.milestone_id = milestoneId;
 
-		const paymentIntent = await stripe.paymentIntents.create({
+		// Build PaymentIntent parameters
+		const paymentIntentParams: Parameters<typeof stripe.paymentIntents.create>[0] = {
 			amount: amountInCents,
 			currency: "aud",
 			customer: profile.stripe_customer_id,
 			payment_method: paymentMethod.stripe_payment_method_id,
-			payment_method_types: ["card"],
+			payment_method_types: [pmType],
 			application_fee_amount: commission.applicationFeeInCents,
 			on_behalf_of: stripeAccount.stripe_account_id,
 			transfer_data: {
 				destination: stripeAccount.stripe_account_id,
 			},
 			confirm: true,
-			capture_method: "manual",
+			capture_method: pmType === "au_becs_debit" ? "automatic" : "manual",
 			metadata,
-		});
+		};
+
+		// For au_becs_debit, add mandate_data with customer acceptance
+		if (pmType === "au_becs_debit") {
+			// Get customer IP and user agent for mandate acceptance
+			const forwardedFor = req.headers.get("x-forwarded-for");
+			const realIp = req.headers.get("x-real-ip");
+			const ipAddress = forwardedFor?.split(",")[0]?.trim() || realIp || "127.0.0.1";
+			const userAgent = req.headers.get("user-agent") || "";
+
+			// Add mandate_data for BECS Direct Debit (required by Stripe)
+			paymentIntentParams.mandate_data = {
+				customer_acceptance: {
+					type: "online",
+					online: {
+						ip_address: ipAddress,
+						user_agent: userAgent,
+					},
+				},
+			};
+		}
+
+		const paymentIntent = await stripe.paymentIntents.create(paymentIntentParams);
 
 		const insertPayload: {
 			milestone_id: string | null;

@@ -13,7 +13,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -299,22 +298,19 @@ export default function SubcontractorMyJobs() {
 
 	if (loading) {
 		return (
-			<PortalLayout type="subcontractor">
-				<div className="space-y-6">
-					<Skeleton className="h-8 w-48" />
-					<div className="space-y-4">
-						{[1, 2, 3].map((i) => (
-							<Skeleton key={i} className="h-48 w-full" />
-						))}
-					</div>
+			<div className="space-y-6">
+				<Skeleton className="h-8 w-48" />
+				<div className="space-y-4">
+					{[1, 2, 3].map((i) => (
+						<Skeleton key={i} className="h-48 w-full" />
+					))}
 				</div>
-			</PortalLayout>
+			</div>
 		);
 	}
 
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="My Jobs"
 					description="Manage your active jobs and view your work history"
@@ -382,6 +378,5 @@ export default function SubcontractorMyJobs() {
 					</TabsContent>
 				</Tabs>
 			</div>
-		</PortalLayout>
 	);
 }

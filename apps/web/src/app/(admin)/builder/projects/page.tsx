@@ -11,7 +11,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,8 +110,7 @@ export default function BuilderProjects() {
 	};
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="My Projects"
 					description="Manage your construction projects and group jobs by site"
@@ -205,6 +203,5 @@ export default function BuilderProjects() {
 					</div>
 				)}
 			</div>
-		</PortalLayout>
 	);
 }

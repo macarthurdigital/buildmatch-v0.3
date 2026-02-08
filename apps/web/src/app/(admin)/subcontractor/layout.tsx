@@ -3,6 +3,7 @@ import { Clock, HardHat } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import Sidebar from "@/app/(admin)/_components/sidebar/Sidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,7 +21,9 @@ export default function SubcontractorLayout({
 		useState<string | null>(null);
 	const [checkingApproval, setCheckingApproval] = useState(false);
 
-	// Check subcontractor approval status: prefer profile.application_status, fallback to subcontractor_profiles
+	// Check subcontractor approval status (only when profile id/role changes, not on every profile refetch e.g. tab return)
+	const profileId = profile?.id;
+	const profileRole = profile?.role;
 	useEffect(() => {
 		async function checkSubcontractorApproval() {
 			if (!profile || profile.role !== "subcontractor") {
@@ -57,10 +60,12 @@ export default function SubcontractorLayout({
 			}
 		}
 
-		if (profile) {
+		if (profile && profile.role === "subcontractor") {
 			checkSubcontractorApproval();
+		} else {
+			setCheckingApproval(false);
 		}
-	}, [profile]);
+	}, [profileId, profileRole]);
 
 	// Redirect if not authenticated
 	useEffect(() => {
@@ -83,8 +88,8 @@ export default function SubcontractorLayout({
 		}
 	}, [profile, loading, hasDualAccess, router]);
 
-	// Loading state
-	if (loading || checkingApproval) {
+	// Full-screen loading only for initial auth load; don't block UI when re-checking approval (e.g. tab return)
+	if (loading) {
 		return (
 			<div className="flex min-h-screen items-center justify-center bg-background">
 				<div className="animate-pulse text-muted-foreground">Loading...</div>
@@ -198,6 +203,6 @@ export default function SubcontractorLayout({
 		);
 	}
 
-	// All checks passed - render children
-	return <>{children}</>;
+	// All checks passed - render children with Sidebar shell
+	return <Sidebar type="subcontractor">{children}</Sidebar>;
 }

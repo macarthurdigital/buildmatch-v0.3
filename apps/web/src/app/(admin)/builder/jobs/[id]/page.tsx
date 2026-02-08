@@ -35,7 +35,6 @@ import ProposedMilestonesList, {
 import TenderComparisonDialog from "@/components/bids/TenderComparisonDialog";
 import { RefundRequestsDialog } from "@/components/refunds/RefundRequestsDialog";
 import JobHistoryTable from "@/components/job-history/JobHistoryTable";
-import PortalLayout from "@/components/portal/PortalLayout";
 import SubcontractorProfileDialog from "@/components/profile/SubcontractorProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import ReviewPromptCard from "@/components/reviews/ReviewPromptCard";
@@ -797,36 +796,38 @@ export default function BuilderJobDetail() {
 				const createData = await createResponse.json();
 				paymentIntent = {
 					stripe_payment_intent_id: createData.payment_intent_id,
-					status: "requires_capture",
+					status: createData.status,
 				};
 			}
 
-			// Capture payment intent
-			const {
-				data: { session },
-			} = await supabase.auth.getSession();
+			// Capture payment intent only when it requires capture (e.g. card); au_becs_debit is already captured
+			if (paymentIntent.status === "requires_capture") {
+				const {
+					data: { session },
+				} = await supabase.auth.getSession();
 
-			if (!session?.access_token) {
-				throw new Error("Not authenticated");
-			}
+				if (!session?.access_token) {
+					throw new Error("Not authenticated");
+				}
 
-			const captureResponse = await fetch(
-				"/api/stripe/payment-intents/capture",
-				{
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						Authorization: `Bearer ${session.access_token}`,
+				const captureResponse = await fetch(
+					"/api/stripe/payment-intents/capture",
+					{
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${session.access_token}`,
+						},
+						body: JSON.stringify({
+							payment_intent_id: paymentIntent.stripe_payment_intent_id,
+						}),
 					},
-					body: JSON.stringify({
-						payment_intent_id: paymentIntent.stripe_payment_intent_id,
-					}),
-				},
-			);
+				);
 
-			if (!captureResponse.ok) {
-				const errorData = await captureResponse.json();
-				throw new Error(errorData.error || "Failed to capture payment");
+				if (!captureResponse.ok) {
+					const errorData = await captureResponse.json();
+					throw new Error(errorData.error || "Failed to capture payment");
+				}
 			}
 
 			// Refresh job details to get updated milestone status
@@ -952,22 +953,25 @@ export default function BuilderJobDetail() {
 				};
 			}
 
-			const captureRes = await fetch(
-				"/api/stripe/payment-intents/capture",
-				{
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						Authorization: `Bearer ${session.access_token}`,
+			// Capture only when payment requires capture (e.g. card); au_becs_debit is already captured
+			if (pi!.status === "requires_capture") {
+				const captureRes = await fetch(
+					"/api/stripe/payment-intents/capture",
+					{
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${session.access_token}`,
+						},
+						body: JSON.stringify({
+							payment_intent_id: pi!.stripe_payment_intent_id,
+						}),
 					},
-					body: JSON.stringify({
-						payment_intent_id: pi!.stripe_payment_intent_id,
-					}),
-				},
-			);
-			if (!captureRes.ok) {
-				const err = await captureRes.json();
-				throw new Error(err.error || "Failed to capture payment");
+				);
+				if (!captureRes.ok) {
+					const err = await captureRes.json();
+					throw new Error(err.error || "Failed to capture payment");
+				}
 			}
 
 			const amount = (pi!.amount ?? 0) / 100;
@@ -1247,29 +1251,25 @@ export default function BuilderJobDetail() {
 
 	if (loading) {
 		return (
-			<PortalLayout type="builder">
-				<div className="space-y-6">
-					<div className="h-8 w-48 animate-pulse rounded bg-muted" />
-					<Card>
-						<CardContent className="pt-6">
-							<div className="h-64 animate-pulse rounded-lg bg-muted" />
-						</CardContent>
-					</Card>
-				</div>
-			</PortalLayout>
+			<div className="space-y-6">
+				<div className="h-8 w-48 animate-pulse rounded bg-muted" />
+				<Card>
+					<CardContent className="pt-6">
+						<div className="h-64 animate-pulse rounded-lg bg-muted" />
+					</CardContent>
+				</Card>
+			</div>
 		);
 	}
 
 	if (!job) {
 		return (
-			<PortalLayout type="builder">
-				<div className="py-12 text-center">
-					<p className="text-muted-foreground">Job not found</p>
-					<Button asChild className="mt-4">
-						<Link href={"/builder/jobs" as const}>Back to Jobs</Link>
-					</Button>
-				</div>
-			</PortalLayout>
+			<div className="py-12 text-center">
+				<p className="text-muted-foreground">Job not found</p>
+				<Button asChild className="mt-4">
+					<Link href={"/builder/jobs" as const}>Back to Jobs</Link>
+				</Button>
+			</div>
 		);
 	}
 
@@ -1277,7 +1277,7 @@ export default function BuilderJobDetail() {
 	const acceptedBid = bids.find((b) => b.status === "accepted");
 
 	return (
-		<PortalLayout type="builder">
+		<>
 			<div className="space-y-6">
 				<div className="flex items-center justify-between">
 					<Button
@@ -2079,7 +2079,7 @@ export default function BuilderJobDetail() {
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
-		</PortalLayout>
+		</>
 	);
 }
 

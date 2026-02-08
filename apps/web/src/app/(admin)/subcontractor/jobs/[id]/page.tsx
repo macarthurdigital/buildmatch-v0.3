@@ -26,7 +26,6 @@ import ProposedMilestonesForm, {
 	type ProposedMilestone,
 } from "@/components/milestones/ProposedMilestonesForm";
 import JobHistoryTable from "@/components/job-history/JobHistoryTable";
-import PortalLayout from "@/components/portal/PortalLayout";
 import BuilderProfileDialog from "@/components/profile/BuilderProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import ReviewPromptCard from "@/components/reviews/ReviewPromptCard";
@@ -1090,36 +1089,32 @@ export default function SubcontractorJobDetail() {
 
 	if (loading) {
 		return (
-			<PortalLayout type="subcontractor">
-				<div className="space-y-6">
-					<div className="h-8 w-48 animate-pulse rounded bg-muted" />
-					<Card>
-						<CardContent className="pt-6">
-							<div className="h-64 animate-pulse rounded-lg bg-muted" />
-						</CardContent>
-					</Card>
-				</div>
-			</PortalLayout>
+			<div className="space-y-6">
+				<div className="h-8 w-48 animate-pulse rounded bg-muted" />
+				<Card>
+					<CardContent className="pt-6">
+						<div className="h-64 animate-pulse rounded-lg bg-muted" />
+					</CardContent>
+				</Card>
+			</div>
 		);
 	}
 
 	if (!job) {
 		return (
-			<PortalLayout type="subcontractor">
-				<div className="py-12 text-center">
-					<p className="text-muted-foreground">Job not found</p>
-					<Button asChild className="mt-4">
-						<Link href="/subcontractor/jobs">Back to Jobs</Link>
-					</Button>
-				</div>
-			</PortalLayout>
+			<div className="py-12 text-center">
+				<p className="text-muted-foreground">Job not found</p>
+				<Button asChild className="mt-4">
+					<Link href="/subcontractor/jobs">Back to Jobs</Link>
+				</Button>
+			</div>
 		);
 	}
 
 	const bidAccepted = existingBid?.status === "accepted";
 
 	return (
-		<PortalLayout type="subcontractor">
+		<>
 			<div className="space-y-6">
 				<div className="flex items-center justify-between">
 					<Button
@@ -2092,6 +2087,6 @@ export default function SubcontractorJobDetail() {
 					onSuccess={fetchJobDetails}
 				/>
 			)}
-		</PortalLayout>
+		</>
 	);
 }

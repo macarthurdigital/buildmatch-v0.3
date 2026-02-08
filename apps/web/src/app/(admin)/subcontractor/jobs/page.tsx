@@ -15,7 +15,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import BuilderProfileDialog from "@/components/profile/BuilderProfileDialog";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Badge } from "@/components/ui/badge";
@@ -210,8 +209,7 @@ export default function SubcontractorJobs() {
 	);
 
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="Browse Jobs"
 					description="Find work that matches your trade"
@@ -427,6 +425,5 @@ export default function SubcontractorJobs() {
 					</div>
 				)}
 			</div>
-		</PortalLayout>
 	);
 }

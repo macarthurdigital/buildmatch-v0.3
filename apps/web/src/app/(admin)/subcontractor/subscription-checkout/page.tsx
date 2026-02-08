@@ -10,7 +10,6 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -75,8 +74,7 @@ export default function SubcontractorSubscriptionCheckout() {
 
 	if (isSuccess) {
 		return (
-			<PortalLayout type="subcontractor">
-				<div className="mx-auto max-w-lg py-12 text-center">
+			<div className="mx-auto max-w-lg py-12 text-center">
 					<div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-accent/10">
 						<Check className="h-10 w-10 text-accent" />
 					</div>
@@ -106,13 +104,11 @@ export default function SubcontractorSubscriptionCheckout() {
 						</Button>
 					</div>
 				</div>
-			</PortalLayout>
 		);
 	}
 
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="mx-auto max-w-2xl space-y-6">
+		<div className="mx-auto max-w-2xl space-y-6">
 				<Button
 					variant="ghost"
 					onClick={() => router.push("/subcontractor/premium")}
@@ -267,6 +263,5 @@ export default function SubcontractorSubscriptionCheckout() {
 					🔒 This is a demo payment form. No real charges will be made.
 				</p>
 			</div>
-		</PortalLayout>
 	);
 }

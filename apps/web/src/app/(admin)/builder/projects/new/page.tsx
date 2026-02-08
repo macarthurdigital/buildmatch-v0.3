@@ -11,7 +11,6 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -238,8 +237,7 @@ export default function NewProject() {
 	);
 
 	return (
-		<PortalLayout type="builder">
-			<div className="mx-auto max-w-3xl space-y-6">
+		<div className="mx-auto max-w-3xl space-y-6">
 				<div className="flex items-center gap-4">
 					<Button
 						variant="ghost"
@@ -503,6 +501,5 @@ export default function NewProject() {
 					</div>
 				</form>
 			</div>
-		</PortalLayout>
 	);
 }

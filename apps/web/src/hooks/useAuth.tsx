@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
 interface Profile {
+    avatar_url: string;
 	id: string;
 	user_id: string;
 	role: "builder" | "subcontractor";

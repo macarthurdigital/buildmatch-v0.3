@@ -6,7 +6,7 @@
  * for use with Stripe Elements on the frontend.
  *
  * Authentication: Requires Bearer token (Supabase JWT)
- * Request: POST (no body required)
+ * Request: POST body optional: { payment_method_type?: "card" | "au_becs_debit" } (default "card")
  * Response:
  *   - 200: { success: true, client_secret: string }
  *   - 401: { error: "Missing/Invalid Authorization bearer token" }
@@ -38,10 +38,14 @@ export async function POST(req: NextRequest) {
 			email: getEmailFromRequest(req),
 		});
 
-		// Create SetupIntent
+		const body = await req.json().catch(() => ({}));
+		const paymentMethodType =
+			body?.payment_method_type === "au_becs_debit" ? "au_becs_debit" : "card";
+
+		// Create SetupIntent with requested type (card or BECS)
 		const setupIntent = await stripe.setupIntents.create({
 			customer: customerId,
-			payment_method_types: ["card"],
+			payment_method_types: [paymentMethodType],
 		});
 
 		return NextResponse.json({

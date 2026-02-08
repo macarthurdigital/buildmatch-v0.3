@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -65,8 +64,7 @@ const standardFeatures = [
 
 export default function SubcontractorPremium() {
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="Premium Subscription"
 					description="Priority placement, faster alerts, and powerful analytics"
@@ -294,6 +292,5 @@ export default function SubcontractorPremium() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }

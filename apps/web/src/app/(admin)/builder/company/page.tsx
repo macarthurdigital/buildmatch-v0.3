@@ -2,7 +2,6 @@
 import { Copy, Link as LinkIcon, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -263,8 +262,7 @@ export default function BuilderCompanyPage() {
 	};
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="Company"
 					description="Invite site managers and approve access to your company."
@@ -487,6 +485,5 @@ export default function BuilderCompanyPage() {
 					</>
 				)}
 			</div>
-		</PortalLayout>
 	);
 }

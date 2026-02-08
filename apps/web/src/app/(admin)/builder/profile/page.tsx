@@ -2,7 +2,6 @@
 import { Building, Save, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,8 +71,7 @@ export default function BuilderProfilePage() {
 	};
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="My Profile"
 					description="Manage your account details"
@@ -164,6 +162,5 @@ export default function BuilderProfilePage() {
 				{/* Payment Methods for Milestone Payments */}
 				<PaymentMethodList />
 			</div>
-		</PortalLayout>
 	);
 }

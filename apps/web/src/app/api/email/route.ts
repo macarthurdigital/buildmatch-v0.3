@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 import ApplicationApproved from "@/emails/ApplicationApproved";
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
 import ApplicationRejected from "@/emails/ApplicationRejected";
 import PasswordReset from "@/emails/PasswordReset";
 import { renderEmail } from "@/emails/render";
@@ -339,7 +340,7 @@ export async function POST(req: NextRequest) {
 
 		const emailContent = await getEmailContent(type, name, resetLink);
 
-		const res = await fetch("https://api.resend.com/emails", {
+		const res = await fetchWithRetry("https://api.resend.com/emails", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",

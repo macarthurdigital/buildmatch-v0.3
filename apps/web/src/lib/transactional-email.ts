@@ -7,6 +7,7 @@
 import { createElement } from "react";
 import Transactional from "@/emails/Transactional";
 import { renderEmail } from "@/emails/render";
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL =
@@ -202,7 +203,7 @@ export async function sendTransactionalEmail(
 	);
 
 	try {
-		const res = await fetch("https://api.resend.com/emails", {
+		const res = await fetchWithRetry("https://api.resend.com/emails", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",

@@ -72,6 +72,25 @@ export async function POST(req: NextRequest) {
 				.eq("profile_id", profile.id);
 		}
 
+		const last4 =
+			paymentMethod.type === "card" && paymentMethod.card
+				? paymentMethod.card.last4
+				: paymentMethod.type === "au_becs_debit" && paymentMethod.au_becs_debit
+					? paymentMethod.au_becs_debit.last4
+					: null;
+		const brand =
+			paymentMethod.type === "card" && paymentMethod.card
+				? paymentMethod.card.brand
+				: null;
+		const exp_month =
+			paymentMethod.type === "card" && paymentMethod.card
+				? paymentMethod.card.exp_month
+				: null;
+		const exp_year =
+			paymentMethod.type === "card" && paymentMethod.card
+				? paymentMethod.card.exp_year
+				: null;
+
 		// Store payment method in database
 		const { data: storedMethod, error: insertError } = await (admin
 			.from("payment_methods") as any)
@@ -80,22 +99,10 @@ export async function POST(req: NextRequest) {
 				stripe_payment_method_id: payment_method_id,
 				type: paymentMethod.type,
 				is_default: isDefault,
-				last4:
-					paymentMethod.type === "card" && paymentMethod.card
-						? paymentMethod.card.last4
-						: null,
-				brand:
-					paymentMethod.type === "card" && paymentMethod.card
-						? paymentMethod.card.brand
-						: null,
-				exp_month:
-					paymentMethod.type === "card" && paymentMethod.card
-						? paymentMethod.card.exp_month
-						: null,
-				exp_year:
-					paymentMethod.type === "card" && paymentMethod.card
-						? paymentMethod.card.exp_year
-						: null,
+				last4,
+				brand,
+				exp_month,
+				exp_year,
 			} as any)
 			.select()
 			.single();
@@ -132,14 +139,8 @@ export async function POST(req: NextRequest) {
 				stripe_payment_method_id: payment_method_id,
 				type: paymentMethod.type,
 				is_default: isDefault,
-				last4:
-					paymentMethod.type === "card" && paymentMethod.card
-						? paymentMethod.card.last4
-						: null,
-				brand:
-					paymentMethod.type === "card" && paymentMethod.card
-						? paymentMethod.card.brand
-						: null,
+				last4,
+				brand,
 			},
 		});
 	} catch (error: any) {

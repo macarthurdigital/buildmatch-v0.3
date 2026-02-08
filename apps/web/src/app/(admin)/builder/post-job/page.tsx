@@ -22,7 +22,6 @@ import { z } from "zod";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import PreferredContactSelector from "@/components/jobs/PreferredContactSelector";
 import PremiumRecommendations from "@/components/jobs/PremiumRecommendations";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { OverduePaymentBanner } from "@/components/trust-safety/OverduePaymentBanner";
 import {
 	AlertDialog,
@@ -419,8 +418,7 @@ function PostJobContent() {
 	// If job was just posted, show success screen with recommendations
 	if (postedJob) {
 		return (
-			<PortalLayout type="builder">
-				<div className="mx-auto max-w-2xl space-y-6">
+			<div className="mx-auto max-w-2xl space-y-6">
 					<Card className="border-green-500/30 bg-green-500/5">
 						<CardContent className="pt-6">
 							<div className="space-y-4 text-center">
@@ -458,22 +456,19 @@ function PostJobContent() {
 						onClose={() => router.push("/builder/jobs")}
 					/>
 				</div>
-			</PortalLayout>
 		);
 	}
 
 	// Show loading state while checking subscription
 	if (subscriptionLoading) {
 		return (
-			<PortalLayout type="builder">
-				<div className="mx-auto max-w-2xl">
+			<div className="mx-auto max-w-2xl">
 					<Card>
 						<CardContent className="flex items-center justify-center py-12">
 							<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
 						</CardContent>
 					</Card>
 				</div>
-			</PortalLayout>
 		);
 	}
 
@@ -484,8 +479,7 @@ function PostJobContent() {
 			subscriptionStatus.has_overdue_payments;
 		const cardTitle = isActionRequired ? "Action required" : "Upgrade required";
 		return (
-			<PortalLayout type="builder">
-				<div className="mx-auto max-w-2xl">
+			<div className="mx-auto max-w-2xl">
 					<Card className="border-destructive/50 bg-destructive/5">
 						<CardHeader>
 							<div className="flex items-center gap-3">
@@ -534,14 +528,12 @@ function PostJobContent() {
 							</div>
 						</CardContent>
 					</Card>
-				</div>
-			</PortalLayout>
-		);
-	}
+			</div>
+	);
+}
 
 	return (
-		<PortalLayout type="builder">
-			<div className="mx-auto max-w-2xl space-y-4">
+		<div className="mx-auto max-w-2xl space-y-4">
 				{/* Overdue Payment Warning */}
 				<OverduePaymentBanner
 					overdueTimeLogsCount={paymentStatus.overdueTimeLogsCount}
@@ -1023,7 +1015,6 @@ function PostJobContent() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }
 
@@ -1031,17 +1022,15 @@ export default function PostJob() {
 	return (
 		<Suspense
 			fallback={
-				<PortalLayout type="builder">
-					<div className="mx-auto max-w-2xl">
-						<Card>
-							<CardContent className="flex items-center justify-center py-12">
-								<div className="animate-pulse text-muted-foreground">
-									Loading job form...
-								</div>
-							</CardContent>
-						</Card>
-					</div>
-				</PortalLayout>
+				<div className="mx-auto max-w-2xl">
+					<Card>
+						<CardContent className="flex items-center justify-center py-12">
+							<div className="animate-pulse text-muted-foreground">
+								Loading job form...
+							</div>
+						</CardContent>
+					</Card>
+				</div>
 			}
 		>
 			<PostJobContent />

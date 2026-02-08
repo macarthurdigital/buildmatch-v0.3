@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
 				schema: "public",
 			},
 			global: {
-				fetch: createFetchWithTimeout(),
+				fetch: createFetchWithTimeout(30_000),
 				headers: {
 					apikey: SUPABASE_SERVICE_ROLE_KEY,
 				},
@@ -92,7 +92,20 @@ export async function GET(req: NextRequest) {
 			.eq("user_id", userId)
 			.maybeSingle();
 
-		if (profileError || !profile) {
+		if (profileError) {
+			if (isSupabaseConnectionTimeout(profileError)) {
+				return NextResponse.json(
+					{ error: "Database temporarily unavailable. Please try again." },
+					{ status: 503 },
+				);
+			}
+			console.error("Error fetching profile:", profileError);
+			return NextResponse.json(
+				{ error: "Failed to load profile" },
+				{ status: 500 },
+			);
+		}
+		if (!profile) {
 			return NextResponse.json(
 				{ error: "Profile not found" },
 				{ status: 404 },
@@ -114,6 +127,12 @@ export async function GET(req: NextRequest) {
 			.order("created_at", { ascending: false });
 
 		if (methodsError) {
+			if (isSupabaseConnectionTimeout(methodsError)) {
+				return NextResponse.json(
+					{ error: "Database temporarily unavailable. Please try again." },
+					{ status: 503 },
+				);
+			}
 			console.error("Error fetching payment methods:", methodsError);
 			return NextResponse.json(
 				{ error: "Failed to fetch payment methods" },
@@ -125,12 +144,18 @@ export async function GET(req: NextRequest) {
 			success: true,
 			payment_methods: paymentMethods || [],
 		});
-	} catch (error: any) {
+	} catch (error: unknown) {
+		if (isSupabaseConnectionTimeout(error)) {
+			return NextResponse.json(
+				{ error: "Database temporarily unavailable. Please try again." },
+				{ status: 503 },
+			);
+		}
 		console.error("Error listing payment methods:", error);
 		return NextResponse.json(
 			{
 				error: "Failed to list payment methods",
-				details: error.message,
+				details: error instanceof Error ? error.message : "Unknown error",
 			},
 			{ status: 500 },
 		);

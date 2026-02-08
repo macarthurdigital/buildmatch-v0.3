@@ -151,8 +151,12 @@ function MilestonePaymentStatus({
 			<PaymentStatusBadge status={paymentIntent.status} />
 			{paymentIntent.payment_method && (
 				<p className="text-muted-foreground text-xs">
-					Payment method: {paymentIntent.payment_method.brand || "Card"} ••••{" "}
-					{paymentIntent.payment_method.last4}
+					Payment method:{" "}
+					{paymentIntent.payment_method.type === "au_becs_debit"
+						? "Bank account"
+						: (paymentIntent.payment_method.brand || "Card")}
+					{" "}
+					•••• {paymentIntent.payment_method.last4}
 				</p>
 			)}
 			{userType === "subcontractor" && paymentIntent.net_amount && (
@@ -485,13 +489,12 @@ export default function MilestoneList({
 																				className="h-full w-full object-cover"
 																			/>
 																			{idx === 3 &&
-																				milestone.progress_photos.length >
+																				(milestone.progress_photos?.length ?? 0) >
 																					4 && (
 																					<div className="absolute inset-0 flex items-center justify-center bg-black/60">
 																						<span className="font-medium text-sm text-white">
 																							+
-																							{milestone.progress_photos
-																								.length - 4}
+																							{(milestone.progress_photos?.length ?? 0) - 4}
 																						</span>
 																					</div>
 																				)}

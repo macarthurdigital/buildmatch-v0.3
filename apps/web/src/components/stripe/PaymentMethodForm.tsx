@@ -1,12 +1,13 @@
 "use client";
 
 import {
+	AuBankAccountElement,
 	CardElement,
 	Elements,
 	useElements,
 	useStripe,
 } from "@stripe/react-stripe-js";
-import { Loader2, CreditCard } from "lucide-react";
+import { Loader2, CreditCard, Landmark } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,21 +24,26 @@ import { useAuth } from "@/hooks/useAuth";
 import { getStripe } from "@/lib/stripe/client";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 
+export type PaymentMethodType = "card" | "au_becs_debit";
+
 interface PaymentMethodFormProps {
+	methodType?: PaymentMethodType;
 	onSuccess?: () => void;
 	onCancel?: () => void;
 }
 
 interface PaymentMethodFormInnerProps extends PaymentMethodFormProps {
 	clientSecret: string;
+	methodType: PaymentMethodType;
 }
 
 function PaymentMethodFormInner({
 	onSuccess,
 	onCancel,
 	clientSecret,
+	methodType,
 }: PaymentMethodFormInnerProps) {
-	const { refreshProfile } = useAuth();
+	const { refreshProfile, profile, session } = useAuth();
 	const stripe = useStripe();
 	const elements = useElements();
 	const [loading, setLoading] = useState(false);
@@ -55,13 +61,6 @@ function PaymentMethodFormInner({
 		setError(null);
 
 		try {
-			// Get card element
-			const cardElement = elements.getElement(CardElement);
-			if (!cardElement) {
-				throw new Error("Card element not found");
-			}
-
-			// Get session token
 			const {
 				data: { session },
 			} = await supabase.auth.getSession();
@@ -74,23 +73,61 @@ function PaymentMethodFormInner({
 				throw new Error("Setup intent not initialized");
 			}
 
-			// Confirm setup intent with card using the client_secret from initialization
-			const { error: confirmError, setupIntent } =
-				await stripe.confirmCardSetup(clientSecret, {
-					payment_method: {
-						card: cardElement,
-					},
-				});
+			let paymentMethodId: string;
 
-			if (confirmError) {
-				throw new Error(confirmError.message || "Failed to confirm card setup");
+			if (methodType === "card") {
+				const cardElement = elements.getElement(CardElement);
+				if (!cardElement) {
+					throw new Error("Card element not found");
+				}
+				const { error: confirmError, setupIntent } =
+					await stripe.confirmCardSetup(clientSecret, {
+						payment_method: { card: cardElement },
+					});
+				if (confirmError) {
+					throw new Error(confirmError.message || "Failed to confirm card setup");
+				}
+				if (!setupIntent.payment_method) {
+					throw new Error("No payment method returned from setup intent");
+				}
+				paymentMethodId =
+					typeof setupIntent.payment_method === "string"
+						? setupIntent.payment_method
+						: setupIntent.payment_method.id;
+			} else {
+				const bankElement = elements.getElement(AuBankAccountElement);
+				if (!bankElement) {
+					throw new Error("Bank account element not found");
+				}
+				const name =
+					profile?.full_name ||
+					(session?.user?.user_metadata?.full_name as string | undefined) ||
+					"";
+				const email =
+					profile?.email ||
+					(session?.user?.email as string | undefined) ||
+					"";
+				const { error: confirmError, setupIntent } =
+					await stripe.confirmAuBecsDebitSetup(clientSecret, {
+						payment_method: {
+							au_becs_debit: bankElement,
+							billing_details: { name, email },
+						},
+					});
+				if (confirmError) {
+					throw new Error(
+						confirmError.message || "Failed to confirm bank account setup",
+					);
+				}
+				if (!setupIntent.payment_method) {
+					throw new Error("No payment method returned from setup intent");
+				}
+				paymentMethodId =
+					typeof setupIntent.payment_method === "string"
+						? setupIntent.payment_method
+						: setupIntent.payment_method.id;
 			}
 
-			if (!setupIntent.payment_method) {
-				throw new Error("No payment method returned from setup intent");
-			}
-
-			// Attach payment method
 			const attachResponse = await fetch(
 				"/api/stripe/payment-methods/attach",
 				{
@@ -99,9 +136,7 @@ function PaymentMethodFormInner({
 						"Content-Type": "application/json",
 						Authorization: `Bearer ${session.access_token}`,
 					},
-					body: JSON.stringify({
-						payment_method_id: setupIntent.payment_method,
-					}),
+					body: JSON.stringify({ payment_method_id: paymentMethodId }),
 				},
 			);
 
@@ -120,12 +155,13 @@ function PaymentMethodFormInner({
 			if (onSuccess) {
 				onSuccess();
 			}
-		} catch (err: any) {
+		} catch (err: unknown) {
+			const message = err instanceof Error ? err.message : "Failed to add payment method";
 			logger.error("Error adding payment method:", err);
-			setError(err.message || "Failed to add payment method");
+			setError(message);
 			toast({
 				title: "Error",
-				description: err.message || "Failed to add payment method",
+				description: message,
 				variant: "destructive",
 			});
 		} finally {
@@ -133,36 +169,45 @@ function PaymentMethodFormInner({
 		}
 	};
 
+	const isCard = methodType === "card";
+	const title = isCard ? "Add card" : "Add bank account";
+	const description = isCard
+		? "Add a card to pay for milestone payments"
+		: "Add an Australian bank account (BECS) to pay for milestone payments";
+	const submitLabel = isCard ? "Add card" : "Add bank account";
+
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
-					<CreditCard className="h-5 w-5" />
-					Add Payment Method
+					{isCard ? (
+						<CreditCard className="h-5 w-5" />
+					) : (
+						<Landmark className="h-5 w-5" />
+					)}
+					{title}
 				</CardTitle>
-				<CardDescription>
-					Add a card to pay for milestone payments
-				</CardDescription>
+				<CardDescription>{description}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<form onSubmit={handleSubmit} className="space-y-4">
 					<div className="rounded-lg border p-4">
-						<CardElement
-							options={{
-								style: {
-									base: {
-										fontSize: "16px",
-										color: "#424770",
-										"::placeholder": {
-											color: "#aab7c4",
+						{isCard ? (
+							<CardElement
+								options={{
+									style: {
+										base: {
+											fontSize: "16px",
+											color: "#424770",
+											"::placeholder": { color: "#aab7c4" },
 										},
+										invalid: { color: "#9e2146" },
 									},
-									invalid: {
-										color: "#9e2146",
-									},
-								},
-							}}
-						/>
+								}}
+							/>
+						) : (
+							<AuBankAccountElement />
+						)}
 					</div>
 
 					{error && (
@@ -179,7 +224,7 @@ function PaymentMethodFormInner({
 									Adding...
 								</>
 							) : (
-								"Add Card"
+								submitLabel
 							)}
 						</Button>
 						{onCancel && (
@@ -194,7 +239,11 @@ function PaymentMethodFormInner({
 	);
 }
 
-export default function PaymentMethodForm(props: PaymentMethodFormProps) {
+export default function PaymentMethodForm({
+	methodType = "card",
+	onSuccess,
+	onCancel,
+}: PaymentMethodFormProps) {
 	const [stripeInstance, setStripeInstance] = useState<Stripe | null>(null);
 	const [clientSecret, setClientSecret] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -208,7 +257,6 @@ export default function PaymentMethodForm(props: PaymentMethodFormProps) {
 				}
 				setStripeInstance(stripe);
 
-				// Get setup intent client secret
 				const {
 					data: { session },
 				} = await supabase.auth.getSession();
@@ -222,8 +270,10 @@ export default function PaymentMethodForm(props: PaymentMethodFormProps) {
 					{
 						method: "POST",
 						headers: {
+							"Content-Type": "application/json",
 							Authorization: `Bearer ${session.access_token}`,
 						},
+						body: JSON.stringify({ payment_method_type: methodType }),
 					},
 				);
 
@@ -234,11 +284,14 @@ export default function PaymentMethodForm(props: PaymentMethodFormProps) {
 
 				const { client_secret } = await response.json();
 				setClientSecret(client_secret);
-			} catch (error: any) {
+			} catch (error: unknown) {
 				logger.error("Error initializing Stripe:", error);
 				toast({
 					title: "Error",
-					description: error.message || "Failed to initialize payment form",
+					description:
+						error instanceof Error
+							? error.message
+							: "Failed to initialize payment form",
 					variant: "destructive",
 				});
 			} finally {
@@ -247,7 +300,7 @@ export default function PaymentMethodForm(props: PaymentMethodFormProps) {
 		}
 
 		initialize();
-	}, []);
+	}, [methodType]);
 
 	if (loading || !stripeInstance || !clientSecret) {
 		return (
@@ -269,9 +322,10 @@ export default function PaymentMethodForm(props: PaymentMethodFormProps) {
 	return (
 		<Elements stripe={stripeInstance || null} options={options}>
 			<PaymentMethodFormInner
-				onSuccess={props.onSuccess}
-				onCancel={props.onCancel}
+				onSuccess={onSuccess}
+				onCancel={onCancel}
 				clientSecret={clientSecret}
+				methodType={methodType}
 			/>
 		</Elements>
 	);

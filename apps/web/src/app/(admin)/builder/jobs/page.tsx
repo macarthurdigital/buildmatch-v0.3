@@ -4,7 +4,6 @@ import { Briefcase, Calendar, MapPin, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -77,8 +76,7 @@ export default function BuilderJobs() {
 	};
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="My Jobs"
 					description="Manage and track all your posted jobs"
@@ -193,6 +191,5 @@ export default function BuilderJobs() {
 					</div>
 				)}
 			</div>
-		</PortalLayout>
 	);
 }

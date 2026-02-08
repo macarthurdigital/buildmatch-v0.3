@@ -13,7 +13,6 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -278,8 +277,7 @@ export default function PreferredContacts() {
 	);
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="Preferred Contacts"
 					description="Your favourite subcontractors for quick access"
@@ -476,6 +474,5 @@ export default function PreferredContacts() {
 					</div>
 				)}
 			</div>
-		</PortalLayout>
 	);
 }

@@ -16,7 +16,6 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -181,8 +180,7 @@ export default function BuilderSubscriptionCheckoutPage() {
 	const currentPlan = getCurrentPlanInfo();
 
 	return (
-		<PortalLayout type="builder">
-			<div className="space-y-8">
+		<div className="space-y-8">
 				<div>
 					<h1 className="mb-2 font-bold text-3xl text-foreground">
 						Builder Plans
@@ -567,6 +565,5 @@ export default function BuilderSubscriptionCheckoutPage() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }

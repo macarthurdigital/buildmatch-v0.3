@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,39 +61,34 @@ export default function EditJob() {
 	// Loading state
 	if (loading) {
 		return (
-			<PortalLayout type="builder">
-				<div className="mx-auto max-w-2xl">
-					<Card>
-						<CardContent className="flex items-center justify-center py-12">
-							<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-						</CardContent>
-					</Card>
-				</div>
-			</PortalLayout>
+			<div className="mx-auto max-w-2xl">
+				<Card>
+					<CardContent className="flex items-center justify-center py-12">
+						<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+					</CardContent>
+				</Card>
+			</div>
 		);
 	}
 
 	// Not found state
 	if (!job) {
 		return (
-			<PortalLayout type="builder">
-				<div className="mx-auto max-w-2xl py-12 text-center">
-					<p className="mb-4 text-muted-foreground">
-						Job not found or you don't have permission to edit it.
-					</p>
-					<Button asChild>
-						<Link href="/builder/jobs">Back to Jobs</Link>
-					</Button>
-				</div>
-			</PortalLayout>
+			<div className="mx-auto max-w-2xl py-12 text-center">
+				<p className="mb-4 text-muted-foreground">
+					Job not found or you don't have permission to edit it.
+				</p>
+				<Button asChild>
+					<Link href="/builder/jobs">Back to Jobs</Link>
+				</Button>
+			</div>
 		);
 	}
 
 	// Cannot edit state
 	if (!rules.canEdit) {
 		return (
-			<PortalLayout type="builder">
-				<div className="mx-auto max-w-2xl space-y-6">
+			<div className="mx-auto max-w-2xl space-y-6">
 					<Button
 						variant="ghost"
 						onClick={() => router.back()}
@@ -122,13 +116,11 @@ export default function EditJob() {
 						</CardContent>
 					</Card>
 				</div>
-			</PortalLayout>
 		);
 	}
 
 	return (
-		<PortalLayout type="builder">
-			<div className="mx-auto max-w-2xl space-y-6">
+		<div className="mx-auto max-w-2xl space-y-6">
 				<Button variant="ghost" onClick={() => router.back()} className="gap-2">
 					<ArrowLeft className="h-4 w-4" /> Back
 				</Button>
@@ -403,6 +395,5 @@ export default function EditJob() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }

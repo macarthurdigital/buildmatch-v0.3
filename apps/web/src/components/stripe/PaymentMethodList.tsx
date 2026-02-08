@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, Trash2, Star, Plus, Loader2 } from "lucide-react";
+import { CreditCard, Landmark, Trash2, Star, Plus, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,13 +17,12 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import PaymentMethodForm from "./PaymentMethodForm";
+import PaymentMethodForm, { type PaymentMethodType } from "./PaymentMethodForm";
 
 interface PaymentMethod {
 	id: string;
@@ -42,6 +41,8 @@ export default function PaymentMethodList() {
 	const [loading, setLoading] = useState(true);
 	const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 	const [showAddDialog, setShowAddDialog] = useState(false);
+	const [addDialogMethodType, setAddDialogMethodType] =
+		useState<PaymentMethodType>("card");
 	const [deletingId, setDeletingId] = useState<string | null>(null);
 	const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
 
@@ -183,6 +184,13 @@ export default function PaymentMethodList() {
 		return brand.charAt(0).toUpperCase() + brand.slice(1);
 	};
 
+	const getMethodLabel = (method: PaymentMethod) => {
+		if (method.type === "au_becs_debit") {
+			return `Bank account •••• ${method.last4 ?? "----"}`;
+		}
+		return `${getCardBrandName(method.brand)} •••• ${method.last4 ?? "----"}`;
+	};
+
 	if (loading) {
 		return (
 			<Card>
@@ -192,7 +200,7 @@ export default function PaymentMethodList() {
 						Payment Methods
 					</CardTitle>
 					<CardDescription>
-						Manage your payment methods for milestone payments
+						Pay with a card or bank account.
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -214,33 +222,57 @@ export default function PaymentMethodList() {
 							Payment Methods
 						</CardTitle>
 						<CardDescription>
-							Manage your payment methods for milestone payments
+							Pay with a card or bank account.
 						</CardDescription>
 					</div>
-					<Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-						<DialogTrigger asChild>
-							<Button className="gap-2">
-								<Plus className="h-4 w-4" />
-								Add Card
-							</Button>
-						</DialogTrigger>
-						<DialogContent>
-							<DialogHeader>
-								<DialogTitle>Add Payment Method</DialogTitle>
-								<DialogDescription>
-									Add a new card to pay for milestone payments
-								</DialogDescription>
-							</DialogHeader>
-							<PaymentMethodForm
-								onSuccess={() => {
-									setShowAddDialog(false);
-									fetchPaymentMethods();
-								}}
-								onCancel={() => setShowAddDialog(false)}
-							/>
-						</DialogContent>
-					</Dialog>
+					<div className="flex gap-2">
+						<Button
+							className="gap-2"
+							variant="outline"
+							onClick={() => {
+								setAddDialogMethodType("card");
+								setShowAddDialog(true);
+							}}
+						>
+							<Plus className="h-4 w-4" />
+							Add card
+						</Button>
+						<Button
+							className="gap-2"
+							onClick={() => {
+								setAddDialogMethodType("au_becs_debit");
+								setShowAddDialog(true);
+							}}
+						>
+							<Plus className="h-4 w-4" />
+							Add bank account
+						</Button>
+					</div>
 				</div>
+				<Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+					<DialogContent>
+						<DialogHeader>
+							<DialogTitle>
+								{addDialogMethodType === "card"
+									? "Add card"
+									: "Add bank account (BECS)"}
+							</DialogTitle>
+							<DialogDescription>
+								{addDialogMethodType === "card"
+									? "Add a new card to pay for milestone payments"
+									: "Add an Australian bank account to pay for milestone payments"}
+							</DialogDescription>
+						</DialogHeader>
+						<PaymentMethodForm
+							methodType={addDialogMethodType}
+							onSuccess={() => {
+								setShowAddDialog(false);
+								fetchPaymentMethods();
+							}}
+							onCancel={() => setShowAddDialog(false)}
+						/>
+					</DialogContent>
+				</Dialog>
 			</CardHeader>
 			<CardContent>
 				{paymentMethods.length === 0 ? (
@@ -249,13 +281,29 @@ export default function PaymentMethodList() {
 						<p className="mt-4 text-sm text-muted-foreground">
 							No payment methods added yet
 						</p>
-						<Button
-							className="mt-4 gap-2"
-							onClick={() => setShowAddDialog(true)}
-						>
-							<Plus className="h-4 w-4" />
-							Add Your First Card
-						</Button>
+						<div className="mt-4 flex justify-center gap-2">
+							<Button
+								className="gap-2"
+								variant="outline"
+								onClick={() => {
+									setAddDialogMethodType("card");
+									setShowAddDialog(true);
+								}}
+							>
+								<Plus className="h-4 w-4" />
+								Add card
+							</Button>
+							<Button
+								className="gap-2"
+								onClick={() => {
+									setAddDialogMethodType("au_becs_debit");
+									setShowAddDialog(true);
+								}}
+							>
+								<Plus className="h-4 w-4" />
+								Add bank account
+							</Button>
+						</div>
 					</div>
 				) : (
 					<div className="space-y-3">
@@ -265,11 +313,15 @@ export default function PaymentMethodList() {
 								className="flex items-center justify-between rounded-lg border p-4"
 							>
 								<div className="flex items-center gap-4">
-									<CreditCard className="h-5 w-5 text-muted-foreground" />
+									{method.type === "au_becs_debit" ? (
+										<Landmark className="h-5 w-5 text-muted-foreground" />
+									) : (
+										<CreditCard className="h-5 w-5 text-muted-foreground" />
+									)}
 									<div>
 										<div className="flex items-center gap-2">
 											<span className="font-medium">
-												{getCardBrandName(method.brand)} •••• {method.last4}
+												{getMethodLabel(method)}
 											</span>
 											{method.is_default && (
 												<Badge variant="default" className="gap-1">
@@ -278,11 +330,13 @@ export default function PaymentMethodList() {
 												</Badge>
 											)}
 										</div>
-										{method.exp_month && method.exp_year && (
-											<p className="text-xs text-muted-foreground">
-												Expires {method.exp_month}/{method.exp_year}
-											</p>
-										)}
+										{method.type === "card" &&
+											method.exp_month &&
+											method.exp_year && (
+												<p className="text-xs text-muted-foreground">
+													Expires {method.exp_month}/{method.exp_year}
+												</p>
+											)}
 									</div>
 								</div>
 								<div className="flex items-center gap-2">

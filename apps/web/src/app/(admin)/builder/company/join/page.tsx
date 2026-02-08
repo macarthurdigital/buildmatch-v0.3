@@ -1,7 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -73,8 +72,7 @@ function JoinCompanyContent() {
 	};
 
 	return (
-		<PortalLayout type="builder">
-			<div className="max-w-xl">
+		<div className="max-w-xl">
 				<Card>
 					<CardHeader>
 						<CardTitle>Join a company</CardTitle>
@@ -112,7 +110,6 @@ function JoinCompanyContent() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }
 
@@ -120,17 +117,15 @@ export default function BuilderJoinCompanyPage() {
 	return (
 		<Suspense
 			fallback={
-				<PortalLayout type="builder">
-					<div className="max-w-xl">
-						<Card>
-							<CardContent className="flex items-center justify-center py-12">
-								<div className="animate-pulse text-muted-foreground">
-									Loading invite form...
-								</div>
-							</CardContent>
-						</Card>
-					</div>
-				</PortalLayout>
+				<div className="max-w-xl">
+					<Card>
+						<CardContent className="flex items-center justify-center py-12">
+							<div className="animate-pulse text-muted-foreground">
+								Loading invite form...
+							</div>
+						</CardContent>
+					</Card>
+				</div>
 			}
 		>
 			<JoinCompanyContent />

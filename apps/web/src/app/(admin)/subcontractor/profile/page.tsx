@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import PortfolioUploader from "@/components/profile/PortfolioUploader";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Button } from "@/components/ui/button";
@@ -183,22 +182,19 @@ export default function SubcontractorProfilePage() {
 
 	if (loading) {
 		return (
-			<PortalLayout type="subcontractor">
-				<div className="space-y-6">
-					<div className="h-8 w-48 animate-pulse rounded bg-muted" />
-					<Card>
-						<CardContent className="pt-6">
-							<div className="h-96 animate-pulse rounded-lg bg-muted" />
-						</CardContent>
-					</Card>
-				</div>
-			</PortalLayout>
+			<div className="space-y-6">
+				<div className="h-8 w-48 animate-pulse rounded bg-muted" />
+				<Card>
+					<CardContent className="pt-6">
+						<div className="h-96 animate-pulse rounded-lg bg-muted" />
+					</CardContent>
+				</Card>
+			</div>
 		);
 	}
 
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="space-y-8">
+		<div className="space-y-8">
 				<PageHeader
 					title="My Profile"
 					description="Manage your professional profile and get found by builders"
@@ -504,6 +500,5 @@ export default function SubcontractorProfilePage() {
 					<SubcontractorStripeOnboarding />
 				</section>
 			</div>
-		</PortalLayout>
 	);
 }

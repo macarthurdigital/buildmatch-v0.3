@@ -3,7 +3,6 @@ import { formatDistanceToNow } from "date-fns";
 import { Clock, Eye, EyeOff, Star, TrendingUp, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import PortalLayout from "@/components/portal/PortalLayout";
 import BlindReviewNotice from "@/components/reviews/BlindReviewNotice";
 import CategoryRating from "@/components/reviews/CategoryRating";
 import UserBadges from "@/components/reviews/UserBadges";
@@ -219,8 +218,7 @@ export default function SubcontractorReviews() {
 	const overallRating = Math.round(avgRating * 2) / 2;
 
 	return (
-		<PortalLayout type="subcontractor">
-			<div className="space-y-6">
+		<div className="space-y-6">
 				<PageHeader
 					title="My Reviews"
 					description="See what builders say about your work"
@@ -535,6 +533,5 @@ export default function SubcontractorReviews() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }

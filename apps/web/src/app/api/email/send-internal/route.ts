@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 import InactivityFlagged from "@/emails/InactivityFlagged";
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
 import { renderEmail } from "@/emails/render";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
 			}),
 		);
 
-		const res = await fetch("https://api.resend.com/emails", {
+		const res = await fetchWithRetry("https://api.resend.com/emails", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
