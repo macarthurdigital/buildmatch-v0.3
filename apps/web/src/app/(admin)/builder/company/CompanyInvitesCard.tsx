@@ -1,0 +1,100 @@
+import { UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { Company, InviteRow, MembershipRow } from "./types";
+import { InviteListItem } from "./InviteListItem";
+
+interface CompanyInvitesCardProps {
+	company: Company;
+	myMembership: MembershipRow | null;
+	isAdmin: boolean;
+	invites: InviteRow[];
+	invitedEmail: string;
+	setInvitedEmail: (value: string) => void;
+	onCreateInvite: () => void;
+	copyText: (text: string, successMsg: string) => void;
+}
+
+export function CompanyInvitesCard({
+	company,
+	myMembership,
+	isAdmin,
+	invites,
+	invitedEmail,
+	setInvitedEmail,
+	onCreateInvite,
+	copyText,
+}: CompanyInvitesCardProps) {
+	return (
+		<Card className="min-w-0">
+			<CardHeader>
+				<CardTitle className="break-words">{company.name}</CardTitle>
+				<CardDescription>
+					Your role:{" "}
+					<span className="font-medium text-foreground">
+						{myMembership?.role.replace("_", " ")}
+					</span>
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="space-y-4">
+				<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+					<div className="min-w-0 flex-1 space-y-2">
+						<Label htmlFor="inviteEmail">Invite a site manager</Label>
+						<Input
+							id="inviteEmail"
+							placeholder="site.manager@company.com"
+							value={invitedEmail}
+							onChange={(e) => setInvitedEmail(e.target.value)}
+							disabled={!isAdmin}
+							className="w-full"
+						/>
+						{!isAdmin && (
+							<p className="text-muted-foreground text-xs">
+								Only company admins can create invites.
+							</p>
+						)}
+					</div>
+					<Button
+						onClick={onCreateInvite}
+						disabled={!isAdmin}
+						className="w-full gap-2 sm:w-auto sm:min-w-[140px]"
+					>
+						<UserPlus className="h-4 w-4 shrink-0" />
+						<span>Create Invite</span>
+					</Button>
+				</div>
+
+				{isAdmin && invites.length > 0 && (
+					<div className="space-y-3">
+						<h3 className="font-semibold text-sm">Invites</h3>
+						<div className="space-y-2">
+							{invites.slice(0, 5).map((inv) => {
+								const inviteLink =
+									typeof window !== "undefined"
+										? `${window.location.origin}/builder/company/join?code=${encodeURIComponent(inv.invite_code)}`
+										: "";
+								return (
+									<InviteListItem
+										key={inv.id}
+										invite={inv}
+										inviteLink={inviteLink}
+										onCopyCode={(code) => copyText(code, "Invite code copied")}
+										onCopyLink={(link) => copyText(link, "Invite link copied")}
+									/>
+								);
+							})}
+						</div>
+					</div>
+				)}
+			</CardContent>
+		</Card>
+	);
+}
