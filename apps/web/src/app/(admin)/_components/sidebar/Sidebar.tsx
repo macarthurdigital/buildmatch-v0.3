@@ -75,7 +75,7 @@ export default function Sidebar({ children, type }: SidebarProps) {
               className="mr-2 hidden sm:block data-[orientation=vertical]:h-4"
             />
             {breadcrumbItems.length > 0 && (
-              <Breadcrumb className="min-w-0 flex-1">
+              <Breadcrumb className="min-w-0 flex-1 md:visible hidden">
                 <BreadcrumbList className="min-w-0">
                   {breadcrumbItems.map((item, index) => (
                     <div key={index} className="flex min-w-0 items-center gap-2">
