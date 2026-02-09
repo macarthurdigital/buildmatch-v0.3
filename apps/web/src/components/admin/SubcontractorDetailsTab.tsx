@@ -1,6 +1,12 @@
 import { format } from "date-fns";
 import { AlertTriangle, CheckCircle, Crown, Shield, Star } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -316,8 +322,121 @@ export default function SubcontractorDetailsTab() {
 					<CardTitle>Approved Subcontractors</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<div className="overflow-x-auto">
-						<Table>
+					{subcontractors.length === 0 ? (
+						<div className="py-8 text-center text-muted-foreground">
+							No approved subcontractors found
+						</div>
+					) : (
+						<>
+							{/* Accordion view for small screens */}
+							<div className="min-w-0 md:hidden">
+								<Accordion type="single" collapsible className="w-full rounded-md border">
+									{subcontractors.map((sub) => {
+										const insuranceStatus = getInsuranceStatus(sub.insurance_expiry);
+										return (
+											<AccordionItem key={sub.id} value={sub.id}>
+												<AccordionTrigger className="min-w-0 px-4">
+													<div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
+														<span className="truncate font-medium">{sub.full_name}</span>
+														<span className="text-muted-foreground text-xs">
+															{sub.company_name || sub.email}
+														</span>
+													</div>
+												</AccordionTrigger>
+												<AccordionContent className="px-4 pb-4">
+													<div className="space-y-2 text-sm">
+														<div>
+															<span className="text-muted-foreground">Trades:</span>{" "}
+															<div className="mt-1 flex flex-wrap gap-1">
+																{sub.trades.slice(0, 2).map((trade) => (
+																	<Badge
+																		key={trade}
+																		variant="outline"
+																		className="text-xs capitalize"
+																	>
+																		{trade.replace("_", " ")}
+																	</Badge>
+																))}
+																{sub.trades.length > 2 && (
+																	<Badge variant="secondary" className="text-xs">
+																		+{sub.trades.length - 2}
+																	</Badge>
+																)}
+															</div>
+														</div>
+														<div>
+															<span className="text-muted-foreground">Experience:</span>{" "}
+															{sub.years_experience ? `${sub.years_experience} yrs` : "—"}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Bids (Won):</span>{" "}
+															{sub.total_bids} ({sub.accepted_bids})
+														</div>
+														<div>
+															<span className="text-muted-foreground">Win rate:</span>{" "}
+															<span
+																className={
+																	sub.win_rate >= 30
+																		? "text-green-600"
+																		: sub.win_rate >= 15
+																			? "text-amber-600"
+																			: ""
+																}
+															>
+																{sub.win_rate.toFixed(0)}%
+															</span>
+														</div>
+														<div>
+															<span className="text-muted-foreground">Rating:</span>{" "}
+															{sub.total_reviews > 0 ? (
+																<span className="flex items-center gap-1">
+																	<Star className="h-4 w-4 fill-amber-500 text-amber-500" />
+																	{sub.avg_rating.toFixed(1)} ({sub.total_reviews})
+																</span>
+															) : (
+																<span className="text-muted-foreground">—</span>
+															)}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Jobs done:</span>{" "}
+															{sub.jobs_completed}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Insurance:</span>{" "}
+															<div
+																className={`inline-flex items-center gap-1 ${insuranceStatus.color}`}
+															>
+																{insuranceStatus.icon}
+																<span className="text-xs">{insuranceStatus.status}</span>
+															</div>
+															{sub.insurance_expiry && (
+																<p className="text-muted-foreground text-xs">
+																	{format(new Date(sub.insurance_expiry), "dd MMM yy")}
+																</p>
+															)}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Premium:</span>{" "}
+															{sub.has_premium ? (
+																<Badge className="bg-amber-500 hover:bg-amber-600">
+																	<Crown className="mr-1 h-3 w-3" />
+																	Premium
+																</Badge>
+															) : (
+																<Badge variant="secondary">Free</Badge>
+															)}
+														</div>
+													</div>
+												</AccordionContent>
+											</AccordionItem>
+										);
+									})}
+								</Accordion>
+							</div>
+
+							{/* Table view for medium screens and up */}
+							<div className="hidden overflow-x-auto md:block">
+								<Table>
 							<TableHeader>
 								<TableRow>
 									<TableHead>Subcontractor</TableHead>
@@ -430,19 +549,11 @@ export default function SubcontractorDetailsTab() {
 										</TableRow>
 									);
 								})}
-								{subcontractors.length === 0 && (
-									<TableRow>
-										<TableCell
-											colSpan={9}
-											className="py-8 text-center text-muted-foreground"
-										>
-											No approved subcontractors found
-										</TableCell>
-									</TableRow>
-								)}
 							</TableBody>
-						</Table>
-					</div>
+								</Table>
+							</div>
+						</>
+					)}
 				</CardContent>
 			</Card>
 		</div>

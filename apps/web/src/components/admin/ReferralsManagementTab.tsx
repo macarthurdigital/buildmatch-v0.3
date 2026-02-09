@@ -8,6 +8,12 @@ import {
 	Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -298,107 +304,191 @@ export default function ReferralsManagementTab() {
 						Referral Management
 					</CardTitle>
 				</CardHeader>
-				<CardContent>
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Referrer</TableHead>
-									<TableHead>Referral Code</TableHead>
-									<TableHead>Referee</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead>Reward</TableHead>
-									<TableHead>Created</TableHead>
-									<TableHead>Completed</TableHead>
-									<TableHead>Paid</TableHead>
-									<TableHead>Actions</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{referrals.map((ref) => (
-									<TableRow
-										key={ref.id}
-										className={ref.status === "completed" ? "bg-amber-50" : ""}
-									>
-										<TableCell>
-											<div>
-												<p className="font-medium">{ref.referrer_name}</p>
-												<p className="text-muted-foreground text-xs">
-													{ref.referrer_email}
-												</p>
-											</div>
-										</TableCell>
-										<TableCell>
-											<code className="rounded bg-muted px-2 py-1 text-xs">
-												{ref.referral_code}
-											</code>
-										</TableCell>
-										<TableCell>
-											{ref.referee_name || ref.referee_email ? (
-												<div>
-													<p className="font-medium">
-														{ref.referee_name || "Pending"}
-													</p>
-													<p className="text-muted-foreground text-xs">
-														{ref.referee_email}
-													</p>
-												</div>
-											) : (
-												<span className="text-muted-foreground">
-													Not used yet
-												</span>
-											)}
-										</TableCell>
-										<TableCell>{getStatusBadge(ref.status)}</TableCell>
-										<TableCell className="font-medium">
-											${ref.reward_amount}
-										</TableCell>
-										<TableCell className="text-sm">
-											{format(new Date(ref.created_at), "dd MMM yyyy")}
-										</TableCell>
-										<TableCell className="text-sm">
-											{ref.completed_at
-												? format(new Date(ref.completed_at), "dd MMM yyyy")
-												: "-"}
-										</TableCell>
-										<TableCell className="text-sm">
-											{ref.paid_at
-												? format(new Date(ref.paid_at), "dd MMM yyyy")
-												: "-"}
-										</TableCell>
-										<TableCell>
-											{ref.status === "completed" && (
-												<Button
-													size="sm"
-													onClick={() => markAsPaid(ref.id)}
-													disabled={processingId === ref.id}
-												>
-													{processingId === ref.id ? (
-														<div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-													) : (
-														<>
-															<DollarSign className="mr-1 h-4 w-4" />
-															Mark Paid
-														</>
-													)}
-												</Button>
-											)}
-										</TableCell>
-									</TableRow>
-								))}
-								{referrals.length === 0 && (
-									<TableRow>
-										<TableCell
-											colSpan={9}
-											className="py-8 text-center text-muted-foreground"
+				<CardContent className="">
+					{referrals.length === 0 ? (
+						<div className="py-8 text-center text-muted-foreground">
+							No referrals found
+						</div>
+					) : (
+						<>
+							{/* Accordion view for small screens */}
+							<div className="min-w-0 overflow-hidden md:hidden">
+								<Accordion type="single" collapsible className="w-full min-w-0 overflow-hidden rounded-md border">
+									{referrals.map((ref) => (
+										<AccordionItem
+											key={ref.id}
+											value={ref.id}
+											className={ref.status === "completed" ? "bg-amber-50" : ""}
 										>
-											No referrals found
-										</TableCell>
-									</TableRow>
-								)}
-							</TableBody>
-						</Table>
-					</div>
+											<AccordionTrigger className="min-w-0 overflow-hidden px-4">
+												<div className="flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden text-left">
+													<span className="min-w-0 truncate font-medium">{ref.referrer_name}</span>
+													<div className="shrink-0">{getStatusBadge(ref.status)}</div>
+												</div>
+											</AccordionTrigger>
+											<AccordionContent className="min-w-0 overflow-hidden px-4 pb-4">
+												<div className="min-w-0 space-y-2 overflow-hidden text-sm">
+													<div className="min-w-0 overflow-hidden">
+														<span className="text-muted-foreground">Code:</span>{" "}
+														<code className="inline-block max-w-full break-all rounded bg-muted px-2 py-1 text-xs">
+															{ref.referral_code}
+														</code>
+													</div>
+													<div className="min-w-0 overflow-hidden">
+														<span className="text-muted-foreground">Referee:</span>{" "}
+														{ref.referee_name || ref.referee_email ? (
+															<span className="break-all">
+																{ref.referee_name || "Pending"}
+																{ref.referee_email && (
+																	<span className="block text-muted-foreground text-xs">
+																		{ref.referee_email}
+																	</span>
+																)}
+															</span>
+														) : (
+															<span className="text-muted-foreground">
+																Not used yet
+															</span>
+														)}
+													</div>
+													<div>
+														<span className="text-muted-foreground">Reward:</span>{" "}
+														<span className="font-medium">${ref.reward_amount}</span>
+													</div>
+													<div>
+														<span className="text-muted-foreground">Created:</span>{" "}
+														{format(new Date(ref.created_at), "dd MMM yyyy")}
+													</div>
+													<div>
+														<span className="text-muted-foreground">Completed:</span>{" "}
+														{ref.completed_at
+															? format(new Date(ref.completed_at), "dd MMM yyyy")
+															: "—"}
+													</div>
+													<div>
+														<span className="text-muted-foreground">Paid:</span>{" "}
+														{ref.paid_at
+															? format(new Date(ref.paid_at), "dd MMM yyyy")
+															: "—"}
+													</div>
+													{ref.status === "completed" && (
+														<div className="pt-2">
+															<Button
+																size="sm"
+																onClick={() => markAsPaid(ref.id)}
+																disabled={processingId === ref.id}
+															>
+																{processingId === ref.id ? (
+																	<div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+																) : (
+																	<>
+																		<DollarSign className="mr-1 h-4 w-4" />
+																		Mark Paid
+																	</>
+																)}
+															</Button>
+														</div>
+													)}
+												</div>
+											</AccordionContent>
+										</AccordionItem>
+									))}
+								</Accordion>
+							</div>
+
+							{/* Table view for medium screens and up */}
+							<div className="hidden overflow-x-auto md:block">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Referrer</TableHead>
+											<TableHead>Referral Code</TableHead>
+											<TableHead>Referee</TableHead>
+											<TableHead>Status</TableHead>
+											<TableHead>Reward</TableHead>
+											<TableHead>Created</TableHead>
+											<TableHead>Completed</TableHead>
+											<TableHead>Paid</TableHead>
+											<TableHead>Actions</TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
+										{referrals.map((ref) => (
+											<TableRow
+												key={ref.id}
+												className={ref.status === "completed" ? "bg-amber-50" : ""}
+											>
+												<TableCell>
+													<div>
+														<p className="font-medium">{ref.referrer_name}</p>
+														<p className="text-muted-foreground text-xs">
+															{ref.referrer_email}
+														</p>
+													</div>
+												</TableCell>
+												<TableCell>
+													<code className="rounded bg-muted px-2 py-1 text-xs">
+														{ref.referral_code}
+													</code>
+												</TableCell>
+												<TableCell>
+													{ref.referee_name || ref.referee_email ? (
+														<div>
+															<p className="font-medium">
+																{ref.referee_name || "Pending"}
+															</p>
+															<p className="text-muted-foreground text-xs">
+																{ref.referee_email}
+															</p>
+														</div>
+													) : (
+														<span className="text-muted-foreground">
+															Not used yet
+														</span>
+													)}
+												</TableCell>
+												<TableCell>{getStatusBadge(ref.status)}</TableCell>
+												<TableCell className="font-medium">
+													${ref.reward_amount}
+												</TableCell>
+												<TableCell className="text-sm">
+													{format(new Date(ref.created_at), "dd MMM yyyy")}
+												</TableCell>
+												<TableCell className="text-sm">
+													{ref.completed_at
+														? format(new Date(ref.completed_at), "dd MMM yyyy")
+														: "-"}
+												</TableCell>
+												<TableCell className="text-sm">
+													{ref.paid_at
+														? format(new Date(ref.paid_at), "dd MMM yyyy")
+														: "-"}
+												</TableCell>
+												<TableCell>
+													{ref.status === "completed" && (
+														<Button
+															size="sm"
+															onClick={() => markAsPaid(ref.id)}
+															disabled={processingId === ref.id}
+														>
+															{processingId === ref.id ? (
+																<div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+															) : (
+																<>
+																	<DollarSign className="mr-1 h-4 w-4" />
+																	Mark Paid
+																</>
+															)}
+														</Button>
+													)}
+												</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</div>
+						</>
+					)}
 				</CardContent>
 			</Card>
 		</div>

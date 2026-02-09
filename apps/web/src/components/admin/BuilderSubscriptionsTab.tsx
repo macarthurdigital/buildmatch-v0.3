@@ -1,6 +1,12 @@
 import { format } from "date-fns";
 import { Briefcase, Clock, Crown, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -303,121 +309,203 @@ export default function BuilderSubscriptionsTab() {
 					<CardTitle>Builder Subscriptions & Usage</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Builder</TableHead>
-									<TableHead>Company</TableHead>
-									<TableHead>Plan</TableHead>
-									<TableHead>Jobs Posted</TableHead>
-									<TableHead>Monthly Volume</TableHead>
-									<TableHead>Trial Days</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead>Expires</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{builders.map((builder) => {
-									const usageStatus = getUsageStatus(builder);
-									return (
-										<TableRow key={builder.id}>
-											<TableCell>
-												<div>
-													<p className="font-medium">{builder.full_name}</p>
-													<p className="text-muted-foreground text-xs">
-														{builder.email}
-													</p>
-												</div>
-											</TableCell>
-											<TableCell>{builder.company_name || "-"}</TableCell>
-											<TableCell>{getTierBadge(builder.plan_type)}</TableCell>
-											<TableCell>
-												<div className="flex items-center gap-2">
-													<Briefcase className="h-4 w-4 text-muted-foreground" />
-													<span>{builder.job_count}</span>
-													{builder.plan_type === "starter" && (
-														<span className="text-muted-foreground text-xs">
-															/ 3
-														</span>
-													)}
-												</div>
-												{builder.plan_type === "starter" &&
-													builder.job_count > 0 && (
-														<Progress
-															value={(builder.job_count / 3) * 100}
-															className="mt-1 h-1"
-														/>
-													)}
-											</TableCell>
-											<TableCell>
-												<div>
-													<span className="font-medium">
-														${builder.monthly_volume.toLocaleString()}
-													</span>
-													{builder.plan_type === "pro" && (
-														<>
-															<span className="text-muted-foreground text-xs">
-																{" "}
-																/ $150k
-															</span>
-															<Progress
-																value={(builder.monthly_volume / 150000) * 100}
-																className="mt-1 h-1"
-															/>
-														</>
-													)}
-												</div>
-											</TableCell>
-											<TableCell>
-												{builder.plan_type === "starter" ? (
-													<div className="flex items-center gap-1">
-														<Clock className="h-4 w-4 text-muted-foreground" />
-														<span
-															className={
-																builder.trial_days_remaining <= 14
-																	? "text-amber-600"
-																	: ""
-															}
-														>
-															{builder.trial_days_remaining} days
-														</span>
+					{builders.length === 0 ? (
+						<div className="py-8 text-center text-muted-foreground">
+							No builders found
+						</div>
+					) : (
+						<>
+							{/* Accordion view for small screens */}
+							<div className="min-w-0 md:hidden">
+								<Accordion type="single" collapsible className="w-full rounded-md border">
+									{builders.map((builder) => {
+										const usageStatus = getUsageStatus(builder);
+										return (
+											<AccordionItem key={builder.id} value={builder.id}>
+												<AccordionTrigger className="min-w-0 px-4">
+													<div className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
+														<div className="min-w-0">
+															<p className="truncate font-medium">{builder.full_name}</p>
+															<p className="truncate text-muted-foreground text-xs">
+																{builder.email}
+															</p>
+														</div>
+														<div className="shrink-0">
+															{getTierBadge(builder.plan_type)}
+														</div>
 													</div>
-												) : (
-													<span className="text-muted-foreground">N/A</span>
-												)}
-											</TableCell>
-											<TableCell>
-												<span className={usageStatus.color}>
-													{usageStatus.status}
-												</span>
-											</TableCell>
-											<TableCell>
-												{builder.current_period_end ? (
-													format(
-														new Date(builder.current_period_end),
-														"dd MMM yyyy",
-													)
-												) : (
-													<span className="text-muted-foreground">-</span>
-												)}
-											</TableCell>
+												</AccordionTrigger>
+												<AccordionContent className="px-4 pb-4">
+													<div className="space-y-2 text-sm">
+														<div>
+															<span className="text-muted-foreground">Company:</span>{" "}
+															{builder.company_name || "—"}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Jobs posted:</span>{" "}
+															{builder.plan_type === "starter"
+																? `${builder.job_count} / 3`
+																: builder.job_count}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Monthly volume:</span>{" "}
+															<span className="font-medium">
+																${builder.monthly_volume.toLocaleString()}
+															</span>
+															{builder.plan_type === "pro" && (
+																<span className="text-muted-foreground text-xs">
+																	{" "}
+																	/ $150k
+																</span>
+															)}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Trial days:</span>{" "}
+															{builder.plan_type === "starter" ? (
+																<span
+																	className={
+																		builder.trial_days_remaining <= 14
+																			? "text-amber-600"
+																			: ""
+																	}
+																>
+																	{builder.trial_days_remaining} days
+																</span>
+															) : (
+																<span className="text-muted-foreground">N/A</span>
+															)}
+														</div>
+														<div>
+															<span className="text-muted-foreground">Status:</span>{" "}
+															<span className={usageStatus.color}>
+																{usageStatus.status}
+															</span>
+														</div>
+														<div>
+															<span className="text-muted-foreground">Expires:</span>{" "}
+															{builder.current_period_end
+																? format(
+																		new Date(builder.current_period_end),
+																		"dd MMM yyyy",
+																	)
+																: "—"}
+														</div>
+													</div>
+												</AccordionContent>
+											</AccordionItem>
+										);
+									})}
+								</Accordion>
+							</div>
+
+							{/* Table view for medium screens and up */}
+							<div className="hidden overflow-x-auto md:block">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Builder</TableHead>
+											<TableHead>Company</TableHead>
+											<TableHead>Plan</TableHead>
+											<TableHead>Jobs Posted</TableHead>
+											<TableHead>Monthly Volume</TableHead>
+											<TableHead>Trial Days</TableHead>
+											<TableHead>Status</TableHead>
+											<TableHead>Expires</TableHead>
 										</TableRow>
-									);
-								})}
-								{builders.length === 0 && (
-									<TableRow>
-										<TableCell
-											colSpan={8}
-											className="py-8 text-center text-muted-foreground"
-										>
-											No builders found
-										</TableCell>
-									</TableRow>
-								)}
-							</TableBody>
-						</Table>
-					</div>
+									</TableHeader>
+									<TableBody>
+										{builders.map((builder) => {
+											const usageStatus = getUsageStatus(builder);
+											return (
+												<TableRow key={builder.id}>
+													<TableCell>
+														<div>
+															<p className="font-medium">{builder.full_name}</p>
+															<p className="text-muted-foreground text-xs">
+																{builder.email}
+															</p>
+														</div>
+													</TableCell>
+													<TableCell>{builder.company_name || "-"}</TableCell>
+													<TableCell>{getTierBadge(builder.plan_type)}</TableCell>
+													<TableCell>
+														<div className="flex items-center gap-2">
+															<Briefcase className="h-4 w-4 text-muted-foreground" />
+															<span>{builder.job_count}</span>
+															{builder.plan_type === "starter" && (
+																<span className="text-muted-foreground text-xs">
+																	/ 3
+																</span>
+															)}
+														</div>
+														{builder.plan_type === "starter" &&
+															builder.job_count > 0 && (
+																<Progress
+																	value={(builder.job_count / 3) * 100}
+																	className="mt-1 h-1"
+																/>
+															)}
+													</TableCell>
+													<TableCell>
+														<div>
+															<span className="font-medium">
+																${builder.monthly_volume.toLocaleString()}
+															</span>
+															{builder.plan_type === "pro" && (
+																<>
+																	<span className="text-muted-foreground text-xs">
+																		{" "}
+																		/ $150k
+																	</span>
+																	<Progress
+																		value={(builder.monthly_volume / 150000) * 100}
+																		className="mt-1 h-1"
+																	/>
+																</>
+															)}
+														</div>
+													</TableCell>
+													<TableCell>
+														{builder.plan_type === "starter" ? (
+															<div className="flex items-center gap-1">
+																<Clock className="h-4 w-4 text-muted-foreground" />
+																<span
+																	className={
+																		builder.trial_days_remaining <= 14
+																			? "text-amber-600"
+																			: ""
+																	}
+																>
+																	{builder.trial_days_remaining} days
+																</span>
+															</div>
+														) : (
+															<span className="text-muted-foreground">N/A</span>
+														)}
+													</TableCell>
+													<TableCell>
+														<span className={usageStatus.color}>
+															{usageStatus.status}
+														</span>
+													</TableCell>
+													<TableCell>
+														{builder.current_period_end ? (
+															format(
+																new Date(builder.current_period_end),
+																"dd MMM yyyy",
+															)
+														) : (
+															<span className="text-muted-foreground">-</span>
+														)}
+													</TableCell>
+												</TableRow>
+											);
+										})}
+									</TableBody>
+								</Table>
+							</div>
+						</>
+					)}
 				</CardContent>
 			</Card>
 		</div>
