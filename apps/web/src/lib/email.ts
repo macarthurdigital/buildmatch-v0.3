@@ -5,13 +5,16 @@ export type EmailType =
 	| "welcome"
 	| "application_approved"
 	| "application_rejected"
-	| "password_reset";
+	| "password_reset"
+	| "admin_application_submitted";
 
 export interface SendEmailParams {
 	type: EmailType;
 	email: string;
 	name: string;
 	resetLink?: string;
+	/** Required when type is admin_application_submitted */
+	role?: "builder" | "subcontractor";
 }
 
 export interface SendEmailResponse {
@@ -52,6 +55,7 @@ export async function sendEmail(
 				email: params.email,
 				name: params.name,
 				resetLink: params.resetLink || null,
+				role: params.role || null,
 			}),
 		});
 

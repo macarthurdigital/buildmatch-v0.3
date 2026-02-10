@@ -115,6 +115,24 @@ function BuilderSignupContent() {
 				accessToken: authData.session?.access_token ?? undefined, // Pass token if available
 			});
 
+			try {
+				const notifyRes = await fetch("/api/notify-admin-application", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						email: data.email,
+						name: data.fullName,
+						role: "builder",
+					}),
+				});
+				if (!notifyRes.ok) {
+					const err = await notifyRes.json().catch(() => ({}));
+					logger.error("Failed to send admin notification:", err);
+				}
+			} catch (emailError) {
+				logger.error("Failed to send admin notification:", emailError);
+			}
+
 			// Sign out immediately - they need admin approval first
 			await supabase.auth.signOut();
 

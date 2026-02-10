@@ -34,14 +34,14 @@ export default function About() {
 		<div className="min-h-screen bg-background">
 			<main>
 				{/* Hero Section */}
-				<section className="bg-primary py-20 text-primary-foreground lg:py-32">
+				<section className="bg-gradient-hero py-20 text-primary-foreground dark:text-primary lg:py-32">
 					<div className="container mx-auto px-4">
 						<div className="mx-auto max-w-3xl text-center">
 							<h1 className="mb-6 font-bold text-4xl lg:text-5xl">
 								Australia's Most Exclusive
 								<span className="text-accent"> Trade Network</span>
 							</h1>
-							<p className="text-lg text-primary-foreground/80 leading-relaxed">
+							<p className="text-lg text-primary-foreground/80 dark:text-primary/80 leading-relaxed">
 								BuildMatch connects the best builders with the top
 								subcontractors in the country—vetted & referred. We're not for
 								everyone. We're for the best. Both sides are vetted, secure
@@ -88,10 +88,10 @@ export default function About() {
 										<div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-accent/20">
 											<Hammer className="h-12 w-12 text-accent" />
 										</div>
-										<p className="mb-2 font-semibold text-primary-foreground text-xl">
+										<p className="mb-2 font-semibold text-primary-foreground dark:text-primary text-xl">
 											"Finding the right trades shouldn't be this hard."
 										</p>
-										<p className="text-primary-foreground/70 text-sm">
+										<p className="text-primary-foreground/70 dark:text-primary/70 text-sm">
 											— The thought that started it all
 										</p>
 									</div>
@@ -102,10 +102,10 @@ export default function About() {
 				</section>
 
 				{/* Values Section */}
-				<section className="bg-primary py-20">
+				<section className="bg-gradient-hero py-20">
 					<div className="container mx-auto px-4">
 						<div className="mx-auto max-w-4xl">
-							<h2 className="mb-12 text-center font-bold text-3xl text-primary-foreground">
+							<h2 className="mb-12 text-center font-bold text-3xl text-primary-foreground dark:text-primary">
 								What We Stand For
 							</h2>
 							<div className="grid gap-8 sm:grid-cols-2">
@@ -117,10 +117,10 @@ export default function About() {
 										<div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-accent/20">
 											<value.icon className="h-6 w-6 text-accent" />
 										</div>
-										<h3 className="mb-2 font-semibold text-primary-foreground text-xl">
-											{value.title}
+<h3 className="mb-2 font-semibold text-primary-foreground dark:text-primary text-xl">
+										{value.title}
 										</h3>
-										<p className="text-primary-foreground/70">
+										<p className="text-primary-foreground/70 dark:text-primary/70">
 											{value.description}
 										</p>
 									</div>

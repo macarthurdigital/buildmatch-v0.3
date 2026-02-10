@@ -123,6 +123,24 @@ function SubcontractorSignupContent() {
 				yearsExperience: Number.parseInt(data.yearsExperience), // Pass years_experience
 			});
 
+			try {
+				const notifyRes = await fetch("/api/notify-admin-application", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						email: data.email,
+						name: data.fullName,
+						role: "subcontractor",
+					}),
+				});
+				if (!notifyRes.ok) {
+					const err = await notifyRes.json().catch(() => ({}));
+					logger.error("Failed to send admin notification:", err);
+				}
+			} catch (emailError) {
+				logger.error("Failed to send admin notification:", emailError);
+			}
+
 			// Send welcome email (only if we have a session - email confirmation might not provide one)
 			if (authData.session?.access_token) {
 				try {

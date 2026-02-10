@@ -17,7 +17,7 @@ export function Hero() {
 				<div className="max-w-4xl">
 					{/* Badge */}
 					<div className="mb-8 flex animate-fade-up flex-wrap items-center gap-3">
-						<span className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 font-medium text-primary-foreground text-sm">
+						<span className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 font-medium dark:text-primary text-primary-foreground text-sm">
 							Australia's Most Exclusive Trade Network
 						</span>
 						<span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/20 px-3 py-1.5 font-semibold text-accent text-xs uppercase tracking-wide">
@@ -26,16 +26,16 @@ export function Hero() {
 					</div>
 
 					{/* Headline */}
-					<h1 className="mb-6 animate-fade-up-delay-1 font-extrabold text-4xl text-primary-foreground leading-[1.1] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
+					<h1 className="mb-6 animate-fade-up-delay-1 font-extrabold text-4xl text-primary-foreground dark:text-primary leading-[1.1] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
 						Finding the right trades
 						<br />
-						<span className="text-primary-foreground/60">
+						<span className="text-primary-foreground/60 dark:text-primary/60">
 							shouldn't be this hard.
 						</span>
 					</h1>
 
 					{/* Subheadline */}
-					<p className="mb-10 max-w-2xl animate-fade-up-delay-2 text-lg text-primary-foreground/70 leading-relaxed md:text-xl">
+					<p className="mb-10 max-w-2xl animate-fade-up-delay-2 text-lg text-primary-foreground/70 dark:text-primary/70 leading-relaxed md:text-xl">
 						Founded by a chippie with over a decade on the tools, we've built an
 						exclusive inner circle of Australia's elite builders and trades.
 						Both sides are vetted. You can't just sign up — you have to earn
@@ -43,7 +43,7 @@ export function Hero() {
 						the best.
 					</p>
 
-					<p className="mb-10 animate-fade-up-delay-2 font-semibold text-primary-foreground text-xl md:text-2xl">
+					<p className="mb-10 animate-fade-up-delay-2 font-semibold text-primary-foreground dark:text-primary text-xl md:text-2xl">
 						Apply to join. Prove your worth. Build with the best.
 					</p>
 
@@ -62,7 +62,7 @@ export function Hero() {
 
 					{/* Brand tagline */}
 					<div className="mb-8 animate-fade-up-delay-3">
-						<p className="font-bold text-3xl text-primary-foreground tracking-tight sm:text-4xl">
+						<p className="font-bold text-3xl text-primary-foreground dark:text-primary tracking-tight sm:text-4xl">
 							BuildMatch
 						</p>
 						<p className="font-semibold text-2xl text-accent sm:text-3xl">
@@ -71,7 +71,7 @@ export function Hero() {
 					</div>
 
 					{/* Trust indicators */}
-					<div className="flex animate-fade-up-delay-3 flex-wrap items-center gap-4 text-primary-foreground/50 text-sm md:gap-8">
+					<div className="flex animate-fade-up-delay-3 flex-wrap items-center gap-4 text-primary-foreground/50 dark:text-primary/50 text-sm md:gap-8">
 						<span>Vetted & referred</span>
 						<span className="hidden h-1 w-1 rounded-full bg-primary-foreground/30 sm:block" />
 						<span>Vetted members</span>
