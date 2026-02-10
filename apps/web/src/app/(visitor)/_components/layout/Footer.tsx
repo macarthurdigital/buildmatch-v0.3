@@ -47,7 +47,7 @@ export function Footer() {
 								{links.map((link) => (
 									<li key={link.name}>
 										<Link
-											href={link.href }
+											href={link.href as any}
 											className="text-primary-foreground/80 dark:text-primary/80 text-sm transition-colors hover:text-primary-foreground dark:hover:text-primary"
 										>
 											{link.name}
