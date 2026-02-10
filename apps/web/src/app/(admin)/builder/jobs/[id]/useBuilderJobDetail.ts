@@ -75,6 +75,10 @@ export function useBuilderJobDetail(id: string | undefined) {
 		useState(0);
 	const [refundRequestsDialogOpen, setRefundRequestsDialogOpen] =
 		useState(false);
+	const [paymentMethodRequiredOpen, setPaymentMethodRequiredOpen] =
+		useState(false);
+	const [pendingAcceptBid, setPendingAcceptBid] =
+		useState<BidWithSubcontractor | null>(null);
 
 	const fetchJobDetails = useCallback(async () => {
 		if (!id) return;
@@ -251,59 +255,88 @@ export function useBuilderJobDetail(id: string | undefined) {
 		if (id && profile) fetchPendingRefundRequests();
 	}, [id, profile?.id, fetchPendingRefundRequests]);
 
-	const handleAcceptBid = useCallback(
-		async (bid: BidWithSubcontractor) => {
+	/** Performs the actual accept (no payment-method gate). Used by handleAcceptBid and after payment method added. */
+	const doAcceptBid = useCallback(
+		(bid: BidWithSubcontractor) => {
 			if (bid.pricing_type === "hourly") {
 				if (!id) return;
-				try {
-					const { data, error } = await supabase.rpc("accept_bid", {
-						_bid_id: bid.id,
-						_job_id: id,
-					});
+				(async () => {
+					try {
+						const { data, error } = await supabase.rpc("accept_bid", {
+							_bid_id: bid.id,
+							_job_id: id,
+						});
 
-					if (error) throw error;
+						if (error) throw error;
 
-					const result = data as { success: boolean; error?: string };
-					if (!result.success) {
-						throw new Error(result.error || "Failed to accept bid");
-					}
+						const result = data as { success: boolean; error?: string };
+						if (!result.success) {
+							throw new Error(result.error || "Failed to accept bid");
+						}
 
-					// Notify subcontractor their bid was accepted
-					const subUserId = await getUserIdFromProfileId(bid.subcontractor_id);
-					if (subUserId && job) {
-						await createNotification({
-							userId: subUserId,
-							type: "bid_accepted",
-							title: "Bid Accepted! 🎉",
-							message: `Your hourly bid for "${job.title}" has been accepted. You can now log your timesheets.`,
-							link: `/subcontractor/jobs/${id}`,
-							jobId: id,
-							callerProfileId: profile?.id,
+						const subUserId = await getUserIdFromProfileId(bid.subcontractor_id);
+						if (subUserId && job) {
+							await createNotification({
+								userId: subUserId,
+								type: "bid_accepted",
+								title: "Bid Accepted! 🎉",
+								message: `Your hourly bid for "${job.title}" has been accepted. You can now log your timesheets.`,
+								link: `/subcontractor/jobs/${id}`,
+								jobId: id,
+								callerProfileId: profile?.id,
+							});
+						}
+
+						toast({
+							title: "Bid Accepted",
+							description: `Hourly contract started at $${bid.hourly_rate}/hr. The subcontractor can now log timesheets.`,
+						});
+
+						fetchJobDetails();
+					} catch (error: any) {
+						logger.error("Error accepting hourly bid:", error);
+						toast({
+							title: "Error",
+							description: error.message || "Something went wrong",
+							variant: "destructive",
 						});
 					}
-
-					toast({
-						title: "Bid Accepted",
-						description: `Hourly contract started at $${bid.hourly_rate}/hr. The subcontractor can now log timesheets.`,
-					});
-
-					fetchJobDetails();
-				} catch (error: any) {
-					logger.error("Error accepting hourly bid:", error);
-					toast({
-						title: "Error",
-						description: error.message || "Something went wrong",
-						variant: "destructive",
-					});
-				}
+				})();
 			} else {
-				// For fixed-price bids, open milestone setup dialog
 				setSelectedBid(bid);
 				setMilestoneDialogOpen(true);
 			}
 		},
 		[id, job, profile?.id, fetchJobDetails],
 	);
+
+	const handleAcceptBid = useCallback(
+		(bid: BidWithSubcontractor) => {
+			if (
+				profile?.role === "builder" &&
+				!profile?.default_payment_method_id
+			) {
+				setPendingAcceptBid(bid);
+				setPaymentMethodRequiredOpen(true);
+				return;
+			}
+			doAcceptBid(bid);
+		},
+		[profile?.role, profile?.default_payment_method_id, doAcceptBid],
+	);
+
+	const completePendingAcceptAfterPaymentMethodAdded = useCallback(() => {
+		const bid = pendingAcceptBid;
+		setPendingAcceptBid(null);
+		setPaymentMethodRequiredOpen(false);
+		if (bid) doAcceptBid(bid);
+	}, [pendingAcceptBid, doAcceptBid]);
+
+	const cancelPaymentMethodRequired = useCallback(() => {
+		setPendingAcceptBid(null);
+		setPaymentMethodRequiredOpen(false);
+	}, []);
+
 
 	const handleCreateMilestones = useCallback(
 		async (milestonesToCreate: Milestone[]) => {
@@ -1234,6 +1267,12 @@ export function useBuilderJobDetail(id: string | undefined) {
 		setCompareDialogOpen,
 		setRefundConfirm,
 		setRefundRequestsDialogOpen,
+		// Payment method required (gate for quote acceptance)
+		paymentMethodRequiredOpen,
+		setPaymentMethodRequiredOpen,
+		pendingAcceptBid,
+		completePendingAcceptAfterPaymentMethodAdded,
+		cancelPaymentMethodRequired,
 		// Refund amount setter
 		setRefundAmount: useCallback((amount: number) => {
 			setRefundConfirm((prev) =>

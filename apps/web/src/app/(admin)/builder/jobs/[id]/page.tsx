@@ -27,6 +27,7 @@ import { JobStatisticsCard } from "./JobStatisticsCard";
 import { SiteVisitsSection } from "./SiteVisitsSection";
 import { JobHistoryTabContent } from "./JobHistoryTabContent";
 import { RefundConfirmDialog } from "./RefundConfirmDialog";
+import { AddPaymentMethodRequiredDialog } from "@/components/stripe/AddPaymentMethodRequiredDialog";
 
 export default function BuilderJobDetail() {
 	const { id } = useParams<{ id: string }>();
@@ -79,7 +80,7 @@ export default function BuilderJobDetail() {
 
 				<Tabs defaultValue="overview" className="space-y-4">
 					<div className="overflow-x-auto">
-						<TabsList className="inline-flex w-full min-w-fit">
+						<TabsList className="inline-flex w-full md:w-auto min-w-fit">
 							<TabsTrigger value="overview" className="shrink-0">
 								Overview
 							</TabsTrigger>
@@ -267,6 +268,16 @@ export default function BuilderJobDetail() {
 				refunding={data.refunding}
 				onConfirm={data.confirmRefund}
 				setRefundAmount={data.setRefundAmount}
+			/>
+
+			<AddPaymentMethodRequiredDialog
+				open={data.paymentMethodRequiredOpen}
+				onOpenChange={(open) => {
+					data.setPaymentMethodRequiredOpen(open);
+					if (!open) data.cancelPaymentMethodRequired();
+				}}
+				onSuccess={data.completePendingAcceptAfterPaymentMethodAdded}
+				onCancel={data.cancelPaymentMethodRequired}
 			/>
 		</>
 	);

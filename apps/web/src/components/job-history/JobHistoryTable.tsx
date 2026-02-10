@@ -144,8 +144,8 @@ export default function JobHistoryTable({
 			</div>
 
 			{/* Table view for medium screens and up */}
-			<div className="hidden overflow-x-auto rounded-md border md:block">
-				<Table className="min-w-[600px]">
+			<div className="hidden overflow-x-auto rounded-md md:block p-4">
+				<Table className="min-w-[600px] ">
 					<TableHeader>
 						<TableRow>
 							<TableHead>Date & time</TableHead>
