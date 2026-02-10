@@ -10,6 +10,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
@@ -28,13 +29,8 @@ export function Navbar() {
 			<div className="container mx-auto px-4">
 				<div className="flex h-16 items-center justify-between md:h-20">
 					{/* Logo */}
-					<Link href="/" className="flex items-center gap-2">
-						<div className="flex h-10 w-10 items-center justify-center rounded-lg bg-foreground">
-							<span className="font-bold text-background text-xl">B</span>
-						</div>
-						<span className="font-bold text-foreground text-xl">
-							BuildMatch
-						</span>
+					<Link href="/" className="flex items-center">
+						<Logo width={140} />
 					</Link>
 
 					{/* Desktop Navigation */}
@@ -42,7 +38,7 @@ export function Navbar() {
 						{navLinks.map((link) => (
 							<Link
 								key={link.name}
-								href={link.href}
+								href={link.href as any}
 								className={cn(
 									"font-medium text-sm transition-colors hover:text-foreground",
 									pathname === link.href
@@ -129,7 +125,7 @@ export function Navbar() {
 							{navLinks.map((link) => (
 								<Link
 									key={link.name}
-									href={link.href}
+									href={link.href as any}
 									className={cn(
 										"py-2 font-medium text-base transition-colors",
 										pathname === link.href

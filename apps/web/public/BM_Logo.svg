@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 321.29 167">
+  <defs>
+    <style>
+      .cls-1 {
+        font-family: Inter-SemiBold, Inter;
+        font-size: 44.37px;
+        font-variation-settings: 'opsz' 14, 'wght' 600;
+        font-weight: 600;
+      }
+
+      .cls-2 {
+        letter-spacing: 0em;
+      }
+
+      .cls-2, .cls-3 {
+        fill: #5da546;
+      }
+
+      .cls-4 {
+        fill: #101010;
+      }
+
+      .cls-5 {
+        fill: #231f20;
+      }
+    </style>
+  </defs>
+  <g>
+    <path class="cls-4" d="m93.13,19.33v11.91l7.27,1.43v14.54h13.19s-.78-11.26,10.91-12.9,15.33,6.92,15.33,6.92c0,0-16.68-.29-16.61,13.97.07,14.26,16.97,11.83,16.97,11.83,0,0-1.64,8.2-14.12,8.13-12.48-.07-12.55-13.26-12.55-13.26h-13.05v15.19l-7.34,1.71v12.33h41.06s15.9-1.85,18.82-16.18c2.92-14.33-10.55-19.25-10.55-19.25l-5.77-1-.07-.71s15.19-2,13.4-18.82c-1.78-16.82-20.96-15.54-20.96-15.54l-35.93-.29Z"/>
+    <g>
+      <path class="cls-3" d="m145.37,91.12h25.29v-31.69s-3.81-9.04-16.36-23.26c0,0-.8,11.07-5.77,15.77v2.73s7.81,2.46,8.5,17.06c.7,14.6-11.66,17.81-11.66,17.81v1.59Z"/>
+      <path class="cls-3" d="m145.37,19.33h25.29l18.36,28.52h.64l18.39-28.52h20.1v71.79h-17.47v-43.99l-18.39,29.51h-5.53l-18.63-29.3s-6.49-9.55-10.48-13.26c-3.99-3.71-12.51-14.4-12.28-14.76Z"/>
+    </g>
+  </g>
+  <text class="cls-1" transform="translate(39.65 140.18)"><tspan class="cls-5" x="0" y="0">Build</tspan><tspan class="cls-3" x="107.34" y="0">Ma</tspan><tspan class="cls-2" x="173.74" y="0">t</tspan><tspan class="cls-3" x="188.97" y="0">ch</tspan></text>
+</svg>
