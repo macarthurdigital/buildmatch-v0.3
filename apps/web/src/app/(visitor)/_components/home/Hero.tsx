@@ -55,7 +55,7 @@ export function Hero() {
 								<ArrowRight className="h-5 w-5" />
 							</Link>
 						</Button>
-						<Button variant="hero-outline" size="lg" asChild>
+						<Button variant="secondary" className="" size="lg" asChild>
 							<Link href="/signup/subcontractor">I'm a Subcontractor</Link>
 						</Button>
 					</div>

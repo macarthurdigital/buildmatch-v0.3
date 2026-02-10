@@ -80,7 +80,7 @@ export function Navbar() {
 						</Button>
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
-								<Button size="sm" variant="success" className="gap-1">
+								<Button size="sm" variant="hero" className="gap-1">
 									Get Started
 									<ChevronDown className="h-4 w-4" />
 								</Button>
@@ -168,7 +168,7 @@ export function Navbar() {
 										Sign In
 									</Link>
 								</Button>
-								<Button variant="success" className="w-full" asChild>
+								<Button variant="default" className="w-full" asChild>
 									<Link href="/signup/builder" onClick={() => setIsOpen(false)}>
 										Get Started
 									</Link>

@@ -21,7 +21,7 @@ const buttonVariants = cva(
 				link: "text-primary underline-offset-4 hover:underline",
 				accent:
 					"bg-success text-success-foreground shadow-[var(--shadow-success)] hover:bg-success/90 hover:shadow-lg",
-				hero: "bg-gradient-accent text-success-foreground shadow-[var(--shadow-success)] hover:-translate-y-0.5 hover:opacity-90 hover:shadow-lg",
+				hero: "bg-gradient-accent text-success-foreground shadow-[var(--shadow-success)] hover:-translate-y-0.5 hover:opacity-90 hover:shadow-lg text-primary-foreground dark:text-primary",
 				"hero-outline":
 					"border-2 border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground backdrop-blur-sm hover:bg-primary-foreground/20",
 				success:
