@@ -1,0 +1,406 @@
+"use client";
+import {
+	CheckCircle,
+	Clock,
+	Copy,
+	DollarSign,
+	Gift,
+	Share2,
+	Users,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+
+interface Referral {
+	id: string;
+	referral_code: string;
+	referee_email: string | null;
+	status: string;
+	reward_amount: number;
+	created_at: string;
+	completed_at: string | null;
+	paid_at: string | null;
+}
+
+export default function Referrals() {
+	const { profile } = useAuth();
+	const [referrals, setReferrals] = useState<Referral[]>([]);
+	const [referralCode, setReferralCode] = useState<string>("");
+	const [loading, setLoading] = useState(true);
+	const [stats, setStats] = useState({
+		totalReferrals: 0,
+		pendingReferrals: 0,
+		completedReferrals: 0,
+		totalEarnings: 0,
+	});
+
+	useEffect(() => {
+		if (profile) {
+			fetchReferralData();
+		}
+	}, [profile]);
+
+	const generateReferralCode = () => {
+		const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+		let code = "BM-";
+		for (let i = 0; i < 6; i++) {
+			code += chars.charAt(Math.floor(Math.random() * chars.length));
+		}
+		return code;
+	};
+
+	const fetchReferralData = async () => {
+		if (!profile) return;
+
+		try {
+			// Check if user has a referral code, if not create one
+			const { data: existingReferrals, error: fetchError } = await supabase
+				.from("referrals")
+				.select("*")
+				.eq("referrer_id", profile.id)
+				.order("created_at", { ascending: false });
+
+			if (fetchError) throw fetchError;
+
+			if (existingReferrals && existingReferrals.length > 0) {
+				setReferrals(existingReferrals);
+				setReferralCode(existingReferrals[0].referral_code);
+
+				// Calculate stats
+				const pending = existingReferrals.filter(
+					(r) => r.status === "pending" || r.status === "signed_up",
+				).length;
+				const completed = existingReferrals.filter(
+					(r) => r.status === "completed" || r.status === "paid",
+				).length;
+				const earnings = existingReferrals
+					.filter((r) => r.status === "paid")
+					.reduce((sum, r) => sum + Number(r.reward_amount), 0);
+
+				setStats({
+					totalReferrals: existingReferrals.length,
+					pendingReferrals: pending,
+					completedReferrals: completed,
+					totalEarnings: earnings,
+				});
+			} else {
+				// One placeholder row per referrer; when someone signs up with this code,
+				// the trigger updates this row with referee_id and status (no second row).
+				// Create initial referral entry with code
+				const newCode = generateReferralCode();
+				const { data: newReferral, error: createError } = await supabase
+					.from("referrals")
+					.insert({
+						referrer_id: profile.id,
+						referral_code: newCode,
+						status: "pending",
+						reward_amount: 0,
+					})
+					.select()
+					.single();
+
+				if (createError) throw createError;
+				setReferralCode(newCode);
+				setReferrals(newReferral ? [newReferral] : []);
+			}
+		} catch (error) {
+			logger.error("Error fetching referral data:", error);
+			toast.error("Failed to load referral data");
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	const copyReferralLink = () => {
+		const link = `${window.location.origin}/get-started?ref=${referralCode}`;
+		navigator.clipboard.writeText(link);
+		toast.success("Referral link copied to clipboard!");
+	};
+
+	const copyReferralCode = () => {
+		navigator.clipboard.writeText(referralCode);
+		toast.success("Referral code copied to clipboard!");
+	};
+
+	const shareReferral = async () => {
+		const link = `${window.location.origin}/get-started?ref=${referralCode}`;
+		const text =
+			"Join BuildMatch using my referral link and get connected with quality builders and subcontractors!";
+
+		if (navigator.share) {
+			try {
+				await navigator.share({
+					title: "Join BuildMatch",
+					text: text,
+					url: link,
+				});
+			} catch (error) {
+				copyReferralLink();
+			}
+		} else {
+			copyReferralLink();
+		}
+	};
+
+	if (!profile) {
+		return (
+			<div className="flex min-h-[40vh] items-center justify-center">
+				<div className="animate-pulse text-muted-foreground">Loading...</div>
+			</div>
+		);
+	}
+
+	return (
+		<div className="mx-auto max-w-4xl space-y-8">
+				{/* Header */}
+				<div className="text-center">
+					<h1 className="mb-2 font-bold text-3xl text-foreground dark:text-primary">
+						Refer & Earn
+					</h1>
+					<p className="text-muted-foreground dark:text-primary/80">
+						When your referral completes their first job, you unlock rewards.
+					</p>
+				</div>
+
+				{/* Referral Code Card */}
+				<Card className="border-primary/20 bg-gradient-to-r from-primary/10 to-primary/5">
+					<CardHeader>
+						<CardTitle className="flex items-center gap-2">
+							<Gift className="h-5 w-5 text-primary" />
+							Your Referral Code
+						</CardTitle>
+						<CardDescription>
+							Share this code with friends and colleagues to earn rewards
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-4">
+						<div className="flex flex-col gap-3 sm:flex-row">
+							<div className="flex-1 rounded-lg border-2 border-primary/30 border-dashed bg-background p-4 text-center">
+								<p className="font-bold font-mono text-2xl text-primary tracking-wider">
+									{loading ? "..." : referralCode}
+								</p>
+							</div>
+							<div className="flex gap-2 sm:flex-col">
+								<Button
+									onClick={copyReferralCode}
+									variant="outline"
+									className="flex-1"
+								>
+									<Copy className="mr-2 h-4 w-4" />
+									Copy Code
+								</Button>
+								<Button onClick={shareReferral} className="flex-1">
+									<Share2 className="mr-2 h-4 w-4" />
+									Share
+								</Button>
+							</div>
+						</div>
+
+						<div className="border-border border-t pt-4">
+							<p className="mb-2 text-muted-foreground text-sm">
+								Or share your referral link:
+							</p>
+							<div className="flex gap-2">
+								<Input
+									readOnly
+									value={`${window.location.origin}/get-started?ref=${referralCode}`}
+									className="font-mono text-sm"
+								/>
+								<Button
+									onClick={copyReferralLink}
+									size="icon"
+									variant="outline"
+								>
+									<Copy className="h-4 w-4" />
+								</Button>
+							</div>
+						</div>
+					</CardContent>
+				</Card>
+
+				{/* Stats Grid */}
+				<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+					<Card>
+						<CardContent className="pt-6">
+							<div className="flex items-center gap-3">
+								<div className="rounded-lg bg-primary/10 p-2">
+									<Users className="h-5 w-5 text-primary" />
+								</div>
+								<div>
+									<p className="font-bold text-2xl text-foreground dark:text-primary">{stats.totalReferrals}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">
+										Total Referrals
+									</p>
+								</div>
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardContent className="pt-6">
+							<div className="flex items-center gap-3">
+								<div className="rounded-lg bg-amber-500/10 p-2">
+									<Clock className="h-5 w-5 text-amber-500" />
+								</div>
+								<div>
+									<p className="font-bold text-2xl text-foreground dark:text-amber-600">{stats.pendingReferrals}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">Pending</p>
+								</div>
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardContent className="pt-6">
+							<div className="flex items-center gap-3">
+								<div className="rounded-lg bg-green-500/10 p-2">
+									<CheckCircle className="h-5 w-5 text-green-500" />
+								</div>
+								<div>
+									<p className="font-bold text-2xl text-foreground dark:text-green-600">{stats.completedReferrals}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">Completed</p>
+								</div>
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardContent className="pt-6">
+							<div className="flex items-center gap-3">
+								<div className="rounded-lg bg-primary/10 p-2">
+									<DollarSign className="h-5 w-5 text-primary" />
+								</div>
+								<div>
+									<p className="font-bold text-2xl text-foreground dark:text-primary">${stats.totalEarnings}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">Total Earned</p>
+								</div>
+							</div>
+						</CardContent>
+					</Card>
+				</div>
+
+				{/* How it Works */}
+				<Card>
+					<CardHeader>
+						<CardTitle>How It Works</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<div className="grid gap-6 md:grid-cols-3">
+							<div className="text-center">
+								<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+									<span className="font-bold text-primary text-xl">1</span>
+								</div>
+								<h3 className="mb-2 font-semibold">Share Your Code</h3>
+								<p className="text-muted-foreground text-sm">
+									Send your unique referral code or link to builders and
+									subcontractors
+								</p>
+							</div>
+							<div className="text-center">
+								<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+									<span className="font-bold text-primary text-xl">2</span>
+								</div>
+								<h3 className="mb-2 font-semibold">They Sign Up</h3>
+								<p className="text-muted-foreground text-sm">
+									Your referral creates an account using your code and joins
+									BuildMatch
+								</p>
+							</div>
+							<div className="text-center">
+								<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+									<span className="font-bold text-primary text-xl">3</span>
+								</div>
+								<h3 className="mb-2 font-semibold">You Unlock Rewards</h3>
+								<p className="text-muted-foreground text-sm">
+									Subcontractor referrals unlock 50% off your next-job
+									commission rate. Builder referrals unlock 1 month of Premium.
+								</p>
+							</div>
+						</div>
+					</CardContent>
+				</Card>
+
+				{/* Referral History */}
+				<Card>
+					<CardHeader>
+						<CardTitle>Referral History</CardTitle>
+						<CardDescription>
+							Track the status of your referrals
+						</CardDescription>
+					</CardHeader>
+					<CardContent>
+						{loading ? (
+							<div className="space-y-3">
+								{[1, 2, 3].map((i) => (
+									<div
+										key={i}
+										className="h-16 animate-pulse rounded-lg bg-muted"
+									/>
+								))}
+							</div>
+						) : referrals.filter((r) => r.referee_email).length === 0 ? (
+							<div className="py-8 text-center text-muted-foreground dark:text-primary/80">
+								<Users className="mx-auto mb-4 h-12 w-12 opacity-50" />
+								<p>No referrals yet</p>
+								<p className="mt-1 text-sm">
+									Share your code to start earning!
+								</p>
+							</div>
+						) : (
+							<div className="space-y-3">
+								{referrals
+									.filter((r) => r.referee_email)
+									.map((referral) => (
+										<div
+											key={referral.id}
+											className="flex items-center justify-between rounded-lg border border-border p-4"
+										>
+											<div>
+												<p className="font-medium">{referral.referee_email}</p>
+												<p className="text-muted-foreground text-sm">
+													{new Date(referral.created_at).toLocaleDateString()}
+												</p>
+											</div>
+											<div className="flex items-center gap-3">
+												<span
+													className={`rounded-full px-2 py-1 text-xs ${
+														referral.status === "paid"
+															? "bg-green-500/15 text-green-700 dark:text-green-400"
+															: referral.status === "completed"
+																? "bg-blue-500/15 text-blue-700 dark:text-blue-400"
+																: referral.status === "signed_up"
+																	? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+																	: "bg-muted text-muted-foreground"
+													}`}
+												>
+													{referral.status === "paid"
+														? "Paid"
+														: referral.status === "completed"
+															? "Job Completed"
+															: referral.status === "signed_up"
+																? "Signed Up"
+																: "Pending"}
+												</span>
+												{/* Monetary payout removed; rewards are applied automatically */}
+											</div>
+										</div>
+									))}
+							</div>
+						)}
+					</CardContent>
+				</Card>
+			</div>
+	);
+}

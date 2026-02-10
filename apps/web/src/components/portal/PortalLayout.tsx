@@ -25,6 +25,7 @@ import { type ReactNode, useState } from "react";
 import { SupportChatWidget } from "@/components/support/SupportChatWidget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/Logo";
 import { useAuth } from "@/hooks/useAuth";
 import { useBuilderPendingActions } from "@/hooks/useBuilderPendingActions";
 import { useUnreadMessages } from "@/hooks/useUnreadMessages";
@@ -166,11 +167,8 @@ export default function PortalLayout({ children, type }: PortalLayoutProps) {
 			<header className="sticky top-0 z-50 border-border border-b bg-card">
 				<div className="container mx-auto flex h-16 items-center justify-between px-4">
 					<div className="flex items-center gap-6">
-						<Link href="/" className="flex items-center gap-2">
-							<div className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground">
-								<span className="font-bold text-background text-sm">B</span>
-							</div>
-							<span className="font-bold text-lg">BuildMatch</span>
+						<Link href="/" className="flex items-center">
+							<Logo width={120} />
 						</Link>
 						<span className="hidden text-muted-foreground text-sm sm:inline">
 							| {type === "builder" ? "Builder Portal" : "Subcontractor Portal"}
@@ -183,9 +181,9 @@ export default function PortalLayout({ children, type }: PortalLayoutProps) {
 									key={link.name}
 									href={link.href as any}
 									className={cn(
-										"font-medium text-sm transition-colors hover:text-foreground",
+										"font-medium text-sm transition-colors hover:text-foreground dark:hover:text-primary",
 										pathname === link.href
-											? "text-foreground"
+											? "text-foreground dark:text-primary"
 											: "text-muted-foreground",
 									)}
 								>

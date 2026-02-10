@@ -8,12 +8,8 @@ import {
 	Share2,
 	Users,
 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Footer } from "@/components/layout/Footer";
-import { Navbar } from "@/components/layout/Navbar";
-import PortalLayout from "@/components/portal/PortalLayout";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -39,7 +35,7 @@ interface Referral {
 }
 
 export default function Referrals() {
-	const { profile, user } = useAuth();
+	const { profile } = useAuth();
 	const [referrals, setReferrals] = useState<Referral[]>([]);
 	const [referralCode, setReferralCode] = useState<string>("");
 	const [loading, setLoading] = useState(true);
@@ -158,51 +154,22 @@ export default function Referrals() {
 		}
 	};
 
-	// Require authenticated user with a profile (approved users only for subbies)
-	if (!user || !profile) {
+	if (!profile) {
 		return (
-			<div className="flex min-h-screen flex-col">
-				<Navbar />
-				<main className="flex-1 bg-background">
-					<div className="container mx-auto px-4 py-16">
-						<Card className="mx-auto max-w-2xl">
-							<CardContent className="flex flex-col items-center justify-center py-12">
-								<Gift className="mb-6 h-16 w-16 text-primary" />
-								<h2 className="mb-4 font-bold text-2xl text-foreground">
-									Refer & Earn
-								</h2>
-								<p className="mb-6 max-w-md text-center text-muted-foreground">
-									Sign up or log in to get your unique referral code and start
-									earning rewards when your referral completes their first job.
-								</p>
-								<div className="flex gap-4">
-									<Button asChild>
-										<Link href="/login">Log In</Link>
-									</Button>
-									<Button variant="outline" asChild>
-										<Link href="/get-started">Sign Up</Link>
-									</Button>
-								</div>
-							</CardContent>
-						</Card>
-					</div>
-				</main>
-				<Footer />
+			<div className="flex min-h-[40vh] items-center justify-center">
+				<div className="animate-pulse text-muted-foreground">Loading...</div>
 			</div>
 		);
 	}
 
-	const portalType = profile.role === "builder" ? "builder" : "subcontractor";
-
 	return (
-		<PortalLayout type={portalType}>
-			<div className="mx-auto max-w-4xl space-y-8">
+		<div className="mx-auto max-w-4xl space-y-8">
 				{/* Header */}
 				<div className="text-center">
-					<h1 className="mb-2 font-bold text-3xl text-foreground">
+					<h1 className="mb-2 font-bold text-3xl text-foreground dark:text-primary">
 						Refer & Earn
 					</h1>
-					<p className="text-muted-foreground">
+					<p className="text-muted-foreground dark:text-primary/80">
 						When your referral completes their first job, you unlock rewards.
 					</p>
 				</div>
@@ -272,8 +239,8 @@ export default function Referrals() {
 									<Users className="h-5 w-5 text-primary" />
 								</div>
 								<div>
-									<p className="font-bold text-2xl">{stats.totalReferrals}</p>
-									<p className="text-muted-foreground text-sm">
+									<p className="font-bold text-2xl text-foreground dark:text-primary">{stats.totalReferrals}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">
 										Total Referrals
 									</p>
 								</div>
@@ -288,8 +255,8 @@ export default function Referrals() {
 									<Clock className="h-5 w-5 text-amber-500" />
 								</div>
 								<div>
-									<p className="font-bold text-2xl">{stats.pendingReferrals}</p>
-									<p className="text-muted-foreground text-sm">Pending</p>
+									<p className="font-bold text-2xl text-foreground dark:text-amber-600">{stats.pendingReferrals}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">Pending</p>
 								</div>
 							</div>
 						</CardContent>
@@ -302,10 +269,8 @@ export default function Referrals() {
 									<CheckCircle className="h-5 w-5 text-green-500" />
 								</div>
 								<div>
-									<p className="font-bold text-2xl">
-										{stats.completedReferrals}
-									</p>
-									<p className="text-muted-foreground text-sm">Completed</p>
+									<p className="font-bold text-2xl text-foreground dark:text-green-600">{stats.completedReferrals}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">Completed</p>
 								</div>
 							</div>
 						</CardContent>
@@ -318,8 +283,8 @@ export default function Referrals() {
 									<DollarSign className="h-5 w-5 text-primary" />
 								</div>
 								<div>
-									<p className="font-bold text-2xl">${stats.totalEarnings}</p>
-									<p className="text-muted-foreground text-sm">Total Earned</p>
+									<p className="font-bold text-2xl text-foreground dark:text-primary">${stats.totalEarnings}</p>
+									<p className="text-muted-foreground text-sm dark:text-primary/80">Total Earned</p>
 								</div>
 							</div>
 						</CardContent>
@@ -386,7 +351,7 @@ export default function Referrals() {
 								))}
 							</div>
 						) : referrals.filter((r) => r.referee_email).length === 0 ? (
-							<div className="py-8 text-center text-muted-foreground">
+							<div className="py-8 text-center text-muted-foreground dark:text-primary/80">
 								<Users className="mx-auto mb-4 h-12 w-12 opacity-50" />
 								<p>No referrals yet</p>
 								<p className="mt-1 text-sm">
@@ -412,12 +377,12 @@ export default function Referrals() {
 												<span
 													className={`rounded-full px-2 py-1 text-xs ${
 														referral.status === "paid"
-															? "bg-green-100 text-green-800"
+															? "bg-green-500/15 text-green-700 dark:text-green-400"
 															: referral.status === "completed"
-																? "bg-blue-100 text-blue-800"
+																? "bg-blue-500/15 text-blue-700 dark:text-blue-400"
 																: referral.status === "signed_up"
-																	? "bg-amber-100 text-amber-800"
-																	: "bg-gray-100 text-gray-800"
+																	? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+																	: "bg-muted text-muted-foreground"
 													}`}
 												>
 													{referral.status === "paid"
@@ -437,6 +402,5 @@ export default function Referrals() {
 					</CardContent>
 				</Card>
 			</div>
-		</PortalLayout>
 	);
 }

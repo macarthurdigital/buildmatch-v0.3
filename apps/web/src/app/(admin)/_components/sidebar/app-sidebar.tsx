@@ -98,7 +98,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: 0,
     },
     { href: "/builder/reviews", label: "Reviews", icon: Star, badge: 0 },
-    { href: "/referrals", label: "Refer a Friend", icon: Gift, badge: 0 },
+    { href: "/builder/referrals", label: "Refer a Friend", icon: Gift, badge: 0 },
   ]
 
   const subcontractorNavItems = [
@@ -142,7 +142,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: 0,
     },
     
-    { href: "/referrals", label: "Refer a Friend", icon: Gift, badge: 0 },
+    { href: "/subcontractor/referrals", label: "Refer a Friend", icon: Gift, badge: 0 },
   ]
 
   const navItems = type === "builder" ? builderNavItems : subcontractorNavItems
@@ -174,7 +174,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
             <SidebarMenuButton size="lg" asChild>
               <Link href="/" >
                 <div className="  text-sidebar-primary-foreground flex aspect-square  items-center justify-center rounded-lg">
-                  <LogoIcon size={52} />
+                  <LogoIcon className="w-full h-full" size={52} />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight ">
                   <span className="truncate font-medium">BuildMatch</span>
