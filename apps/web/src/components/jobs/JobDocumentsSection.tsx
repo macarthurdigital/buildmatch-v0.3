@@ -1,0 +1,277 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FileText, Image, Calendar, ExternalLink, FolderOpen, X, Loader2, Receipt, FileCheck } from 'lucide-react';
+import { format } from 'date-fns';
+import { logger } from '@/lib/logger';
+import { toast } from 'sonner';
+
+interface JobDocumentAssignment {
+  id: string;
+  job_id: string;
+  document_id: string;
+  document_name: string;
+  document_url: string;
+  document_type: string;
+  assigned_at: string;
+}
+
+interface JobDocumentsSectionProps {
+  jobId: string;
+  isBuilder: boolean;
+  onRefresh?: () => void;
+}
+
+const typeConfig: Record<string, { icon: typeof FileText; label: string; color: string }> = {
+  plan: { icon: FileText, label: 'Plan', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' },
+  schedule: { icon: Calendar, label: 'Schedule', color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400' },
+  photo: { icon: Image, label: 'Photo', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400' },
+  invoice: { icon: Receipt, label: 'Invoice', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400' },
+  contract: { icon: FileCheck, label: 'Contract', color: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-400' },
+};
+
+const tabDefinitions = [
+  { key: 'plan', label: 'Plans', icon: FileText },
+  { key: 'photo', label: 'Photos', icon: Image },
+  { key: 'schedule', label: 'Schedules', icon: Calendar },
+  { key: 'contract', label: 'Contracts', icon: FileCheck },
+  { key: 'invoice', label: 'Invoices', icon: Receipt },
+];
+
+function DocumentList({
+  documents,
+  isBuilder,
+  removing,
+  onRemove,
+}: {
+  documents: JobDocumentAssignment[];
+  isBuilder: boolean;
+  removing: string | null;
+  onRemove: (doc: JobDocumentAssignment) => void;
+}) {
+  if (documents.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground text-center py-4">
+        No documents in this category
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {documents.map(doc => {
+        const config = typeConfig[doc.document_type] || typeConfig.plan;
+        const Icon = config.icon;
+
+        return (
+          <div
+            key={doc.id}
+            className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors group"
+          >
+            <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
+            <div className="flex-1 min-w-0">
+              <a
+                href={doc.document_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium truncate block hover:underline"
+              >
+                {doc.document_name}
+              </a>
+              <p className="text-xs text-muted-foreground">
+                Added {format(new Date(doc.assigned_at), 'dd MMM yyyy, h:mm a')}
+              </p>
+            </div>
+            <a
+              href={doc.document_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-1 hover:bg-muted rounded shrink-0"
+            >
+              <ExternalLink className="h-4 w-4 text-muted-foreground" />
+            </a>
+            {isBuilder && doc.document_type !== 'contract' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                disabled={removing === doc.id}
+                onClick={() => onRemove(doc)}
+              >
+                {removing === doc.id ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <X className="h-4 w-4 text-destructive" />
+                )}
+              </Button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: JobDocumentsSectionProps) {
+  const [documents, setDocuments] = useState<JobDocumentAssignment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [deleteConfirmDoc, setDeleteConfirmDoc] = useState<JobDocumentAssignment | null>(null);
+
+  useEffect(() => {
+    fetchDocuments();
+  }, [jobId]);
+
+  const fetchDocuments = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('job_document_assignments')
+        .select('*')
+        .eq('job_id', jobId)
+        .order('assigned_at', { ascending: false });
+
+      if (error) throw error;
+      setDocuments(data || []);
+    } catch (error) {
+      logger.error('Error fetching job documents:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemove = async (assignmentId: string) => {
+    setRemoving(assignmentId);
+    try {
+      const { error } = await supabase
+        .from('job_document_assignments')
+        .delete()
+        .eq('id', assignmentId);
+
+      if (error) throw error;
+      setDocuments(prev => prev.filter(d => d.id !== assignmentId));
+      toast.success('Document removed from job');
+      onRefresh?.();
+    } catch (error) {
+      logger.error('Error removing document assignment:', error);
+      toast.error('Failed to remove document');
+    } finally {
+      setRemoving(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="py-6 flex items-center justify-center">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (documents.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <FolderOpen className="h-5 w-5" />
+            Project Documents
+          </CardTitle>
+          <CardDescription>
+            Documents and contracts for this job will appear here
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground text-center py-4">
+            No documents yet. Contracts will be generated automatically when a bid is accepted.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Group documents by type
+  const grouped: Record<string, JobDocumentAssignment[]> = {};
+  for (const tab of tabDefinitions) {
+    grouped[tab.key] = documents.filter(d => d.document_type === tab.key);
+  }
+
+  // Find the first tab that has documents to use as default
+  const defaultTab = tabDefinitions.find(t => grouped[t.key].length > 0)?.key || 'plan';
+
+  return (
+    <>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg flex items-center gap-2">
+          <FolderOpen className="h-5 w-5" />
+          Project Documents ({documents.length})
+        </CardTitle>
+        <CardDescription>
+          Documents from the project assigned to this job
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Tabs defaultValue={defaultTab}>
+          <TabsList className="w-full grid grid-cols-5">
+            {tabDefinitions.map(tab => {
+              const count = grouped[tab.key].length;
+              const Icon = tab.icon;
+              return (
+                <TabsTrigger key={tab.key} value={tab.key} className="text-xs gap-1">
+                  <Icon className="h-3.5 w-3.5" />
+                  {tab.label}
+                  {count > 0 && (
+                    <Badge variant="secondary" className="ml-1 h-4 min-w-4 px-1 text-[10px]">
+                      {count}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+          {tabDefinitions.map(tab => (
+            <TabsContent key={tab.key} value={tab.key} className="mt-3">
+              <DocumentList
+                documents={grouped[tab.key]}
+                isBuilder={isBuilder}
+                removing={removing}
+                onRemove={setDeleteConfirmDoc}
+              />
+            </TabsContent>
+          ))}
+        </Tabs>
+      </CardContent>
+    </Card>
+
+      <AlertDialog open={!!deleteConfirmDoc} onOpenChange={(open) => { if (!open) setDeleteConfirmDoc(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Document</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove &quot;{deleteConfirmDoc?.document_name}&quot; from this job? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deleteConfirmDoc) {
+                  handleRemove(deleteConfirmDoc.id);
+                  setDeleteConfirmDoc(null);
+                }
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

@@ -1,0 +1,1 @@
+ALTER TABLE public.project_defects ADD COLUMN markup_url text;

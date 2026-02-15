@@ -1,6 +1,13 @@
 "use client";
 import { formatDistanceToNow } from "date-fns";
-import { CheckCircle, Clock, MessageSquare, Star, XCircle } from "lucide-react";
+import {
+	CheckCircle,
+	Clock,
+	FileText,
+	MessageSquare,
+	Star,
+	XCircle,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -23,6 +30,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 import { calculateGST, formatCurrency } from "@/lib/gst";
 import { useStartConversation } from "@/hooks/useChat";
 import type { BidWithSubcontractor } from "./types";
@@ -54,6 +63,56 @@ export function BidCard({
 	const { startConversation } = useStartConversation();
 	const subProfile = bid.subcontractor.subcontractor_profile?.[0];
 	const [expanded, setExpanded] = useState(false);
+	const [previewingContract, setPreviewingContract] = useState(false);
+
+	const handlePreviewContract = async () => {
+		if (!jobId) return;
+		setPreviewingContract(true);
+		try {
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+			if (!session?.access_token) {
+				toast({
+					title: "Error",
+					description: "Please sign in to preview the contract",
+					variant: "destructive",
+				});
+				return;
+			}
+			const res = await fetch(`/api/jobs/${jobId}/contract`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${session.access_token}`,
+				},
+				body: JSON.stringify({ bid_id: bid.id, draft: true }),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				throw new Error((data as { error?: string }).error || "Failed to preview contract");
+			}
+			if ((data as { document_url?: string }).document_url) {
+				window.open((data as { document_url: string }).document_url, "_blank");
+			} else if ((data as { pdf_base64?: string }).pdf_base64) {
+				const base64 = (data as { pdf_base64: string }).pdf_base64;
+				const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+				const blob = new Blob([bytes], { type: "application/pdf" });
+				window.open(URL.createObjectURL(blob), "_blank");
+			} else {
+				throw new Error("No document returned");
+			}
+		} catch (err: unknown) {
+			toast({
+				title: "Error",
+				description:
+					err instanceof Error ? err.message : "Failed to preview contract",
+				variant: "destructive",
+			});
+		} finally {
+			setPreviewingContract(false);
+		}
+	};
 
 	const handleMessage = async () => {
 		const conversationId = await startConversation(bid.subcontractor_id, jobId);
@@ -158,18 +217,119 @@ export function BidCard({
 						{expanded ? "Hide" : "View"}
 					</Button>
 					{showActions && (
-						<button
-							type="button"
-							className="inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 font-medium text-white text-xs transition-colors hover:bg-emerald-700 sm:flex-none"
-							onClick={(e) => {
-								e.preventDefault();
-								e.stopPropagation();
-								onAccept?.(bid);
-							}}
-						>
-							<CheckCircle className="mr-1 h-3 w-3" />
-							Accept
-						</button>
+						<AlertDialog>
+							<AlertDialogTrigger asChild>
+								<Button
+									size="sm"
+									className="h-8 shrink-0 bg-emerald-600 text-xs text-white hover:bg-emerald-700 sm:flex-none"
+								>
+									<CheckCircle className="mr-1 h-3 w-3" />
+									Accept
+								</Button>
+							</AlertDialogTrigger>
+							<AlertDialogContent>
+								<AlertDialogHeader>
+									<AlertDialogTitle>Accept this bid?</AlertDialogTitle>
+									<AlertDialogDescription asChild>
+										<div className="space-y-3">
+											<p className="text-muted-foreground text-sm">
+												You are about to accept the bid from{" "}
+												<strong className="text-foreground">
+													{bid.subcontractor.full_name}
+												</strong>
+												. This will notify the subcontractor and begin the
+												project setup process.
+											</p>
+											{(() => {
+												const isGstReg =
+													subProfile?.is_gst_registered ?? false;
+												const gst = calculateGST(
+													bid.amount,
+													bid.is_gst_inclusive ?? true,
+													isGstReg,
+												);
+												return (
+													<div className="space-y-1 rounded-md border bg-muted/50 p-3">
+														{gst.gstApplies ? (
+															<>
+																<div className="flex justify-between text-sm">
+																	<span className="text-muted-foreground">
+																		Subtotal (ex. GST)
+																	</span>
+																	<span className="font-medium text-foreground">
+																		{formatCurrency(gst.exGst)}
+																	</span>
+																</div>
+																<div className="flex justify-between text-sm">
+																	<span className="text-muted-foreground">
+																		GST (10%)
+																	</span>
+																	<span className="font-medium text-foreground">
+																		{formatCurrency(gst.gstAmount)}
+																	</span>
+																</div>
+																<div className="flex justify-between border-t pt-1 text-sm font-semibold">
+																	<span>Total (inc. GST)</span>
+																	<span>
+																		{formatCurrency(gst.incGst)}
+																	</span>
+																</div>
+															</>
+														) : (
+															<div className="flex justify-between text-sm font-semibold">
+																<span>Total</span>
+																<span>{formatCurrency(gst.exGst)}</span>
+															</div>
+														)}
+													</div>
+												);
+											})()}
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												className="w-full"
+												disabled={previewingContract}
+												onClick={(e) => {
+													e.preventDefault();
+													handlePreviewContract();
+												}}
+											>
+												<FileText className="mr-2 h-4 w-4" />
+												{previewingContract
+													? "Generating preview…"
+													: "Preview draft contract"}
+											</Button>
+											<p className="border-t pt-3 text-muted-foreground text-xs">
+												By clicking &quot;Yes, Accept bid&quot;, you confirm that
+												you have reviewed the Subcontractor Agreement and agree
+												to be bound by its terms. This engagement will be
+												contracted and paid exclusively through BuildMatch in
+												accordance with the{" "}
+												<a
+													href="/terms"
+													target="_blank"
+													rel="noopener noreferrer"
+													className="text-primary underline hover:text-primary/80"
+												>
+													Master Terms of Service
+												</a>
+												.
+											</p>
+										</div>
+									</AlertDialogDescription>
+								</AlertDialogHeader>
+								<AlertDialogFooter>
+									<AlertDialogCancel>Cancel</AlertDialogCancel>
+									<AlertDialogAction
+										className="bg-emerald-600 text-white hover:bg-emerald-700"
+										onClick={() => onAccept?.(bid)}
+									>
+										Yes, Accept bid
+									</AlertDialogAction>
+								</AlertDialogFooter>
+							</AlertDialogContent>
+						</AlertDialog>
 					)}
 				</div>
 			</div>

@@ -34,3 +34,27 @@ export function getBuilderPlanFromPriceId(priceId: string): BuilderPlanSlug | nu
 	if (priceId === STRIPE_PRICE_BUILDER_PREMIUM) return "premium";
 	return null;
 }
+
+/** Subcontractor subscription Price ID (recurring monthly). Set in env. */
+export const STRIPE_PRICE_SUBCONTRACTOR_PREMIUM =
+	process.env.STRIPE_PRICE_SUBCONTRACTOR_PREMIUM ?? "";
+
+export type SubcontractorPlanSlug = "premium";
+
+/** plan_type value stored in subscriptions table for subcontractor plans */
+export type SubcontractorPlanType = "subcontractor_premium";
+
+export function getSubcontractorPriceId(
+	plan: SubcontractorPlanSlug = "premium",
+): string | null {
+	const id = plan === "premium" ? STRIPE_PRICE_SUBCONTRACTOR_PREMIUM : "";
+	return id || null;
+}
+
+/** Map Stripe Price ID to subcontractor plan_type for subscriptions table */
+export function getSubcontractorPlanFromPriceId(
+	priceId: string,
+): SubcontractorPlanType | null {
+	if (priceId === STRIPE_PRICE_SUBCONTRACTOR_PREMIUM) return "subcontractor_premium";
+	return null;
+}

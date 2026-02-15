@@ -1,3 +1,4 @@
+'use client';
 import {
 	ArrowRight,
 	BadgeCheck,
@@ -7,8 +8,11 @@ import {
 	Crown,
 	Headphones,
 	TrendingUp,
+	X,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,12 +67,42 @@ const standardFeatures = [
 ];
 
 export default function SubcontractorPremium() {
+	const searchParams = useSearchParams();
+	const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+	const success = searchParams.get("success") === "true";
+	const hasShown = useRef(false);
+
+	useEffect(() => {
+		if (!success || hasShown.current) return;
+		hasShown.current = true;
+		setShowSuccessBanner(true);
+	}, [success]);
+
 	return (
 		<div className="space-y-6">
 				<PageHeader
 					title="Premium Subscription"
 					description="Priority placement, faster alerts, and powerful analytics"
 				/>
+
+				{showSuccessBanner && (
+					<Card className="border-emerald-500/50 bg-emerald-500/10">
+						<CardContent className="flex items-center justify-between py-4">
+							<p className="font-medium text-foreground">
+								Your Premium subscription is now active. You’ve got priority
+								placement, premium tools, and priority support.
+							</p>
+							<Button
+								variant="ghost"
+								size="icon"
+								aria-label="Dismiss"
+								onClick={() => setShowSuccessBanner(false)}
+							>
+								<X className="h-4 w-4" />
+							</Button>
+						</CardContent>
+					</Card>
+				)}
 
 				{/* Compare Plans */}
 				<div className="grid gap-6 md:grid-cols-2">
@@ -143,8 +177,8 @@ export default function SubcontractorPremium() {
 									</li>
 								))}
 							</ul>
-							<Button variant="accent" size="lg" className="w-full" asChild>
-								<Link href="/subcontractor/subscription-checkout">
+							<Button variant="hero" size="lg" className="w-full" asChild>
+								<Link href="/subcontractor/subscription-checkout?plan=premium">
 									Upgrade to Premium
 									<ArrowRight className="h-5 w-5" />
 								</Link>

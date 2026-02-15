@@ -18,6 +18,8 @@ import {
   LogOut,
   UserCircle,
   CreditCard,
+  Calendar,
+  FileText,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -73,6 +75,8 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: 0,
     },
     { href: "/builder/company", label: "Company", icon: Building2, badge: 0 },
+    { href: "/builder/calendar", label: "Calendar", icon: Calendar, badge: 0 },
+    { href: "/builder/documents", label: "Documents", icon: FileText, badge: 0 },
     {
       href: "/builder/projects",
       label: "Projects",
@@ -115,12 +119,27 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: 0,
       group: "Jobs",
     },
+    
     {
       href: "/subcontractor/jobs",
       label: "Available Jobs",
       icon: Search,
       badge: 0,
       group: "Jobs",
+    },
+    {
+      href: "/subcontractor/documents",
+      label: "Documents",
+      icon: FileText,
+      badge: 0,
+      group: "Admin",
+    },
+    {
+      href: "/subcontractor/calendar",
+      label: "Calendar",
+      icon: Calendar,
+      badge: 0,
+      group: "Admin",
     },
     {
       href: "/subcontractor/my-bids",

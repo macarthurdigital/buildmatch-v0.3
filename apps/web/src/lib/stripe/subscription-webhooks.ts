@@ -1,12 +1,15 @@
 /**
- * Stripe subscription webhook handlers for builder plans.
+ * Stripe subscription webhook handlers for builder and subcontractor plans.
  * Syncs customer.subscription.created/updated/deleted to subscriptions table
  * and sends in-app + email notifications.
  */
 
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getBuilderPlanFromPriceId } from "@/lib/stripe/config";
+import {
+	getBuilderPlanFromPriceId,
+	getSubcontractorPlanFromPriceId,
+} from "@/lib/stripe/config";
 import { sendTransactionalEmail } from "@/lib/transactional-email";
 
 /** Safely convert Stripe Unix timestamp (seconds) to ISO string; fallback if missing/invalid */
@@ -56,6 +59,23 @@ async function getBuilderProfileByCustomerId(
 	return { profile_id: data.id, user_id: data.user_id };
 }
 
+/** Resolve subcontractor profile_id from Stripe customer ID */
+async function getSubcontractorProfileByCustomerId(
+	admin: SupabaseClient,
+	customerId: string,
+): Promise<{ profile_id: string; user_id: string } | null> {
+	const { data } = await admin
+		.from("profiles")
+		.select("id, user_id")
+		.eq("stripe_customer_id", customerId)
+		.eq("role", "subcontractor")
+		.maybeSingle();
+	if (!data) return null;
+	return { profile_id: data.id, user_id: data.user_id };
+}
+
+type ResolvedProfile = { profile_id: string; user_id: string; role: "builder" | "subcontractor" };
+
 export async function handleSubscriptionUpdated(
 	admin: SupabaseClient,
 	event: Stripe.Event,
@@ -70,10 +90,16 @@ export async function handleSubscriptionUpdated(
 		return;
 	}
 
-	const profile = await getBuilderProfileByCustomerId(admin, customerId);
-	if (!profile) {
+	let resolved: ResolvedProfile | null = null;
+	const builderProfile = await getBuilderProfileByCustomerId(admin, customerId);
+	if (builderProfile) resolved = { ...builderProfile, role: "builder" };
+	else {
+		const subProfile = await getSubcontractorProfileByCustomerId(admin, customerId);
+		if (subProfile) resolved = { ...subProfile, role: "subcontractor" };
+	}
+	if (!resolved) {
 		console.warn(
-			"[subscription webhook] No builder profile for customer:",
+			"[subscription webhook] No builder or subcontractor profile for customer:",
 			customerId,
 		);
 		return;
@@ -86,11 +112,15 @@ export async function handleSubscriptionUpdated(
 		return;
 	}
 
-	const planType = getBuilderPlanFromPriceId(priceId);
+	const planType =
+		resolved.role === "builder"
+			? getBuilderPlanFromPriceId(priceId)
+			: getSubcontractorPlanFromPriceId(priceId);
 	if (!planType) {
 		console.warn(
-			"[subscription webhook] Unknown builder price:",
+			"[subscription webhook] Unknown price for role:",
 			priceId,
+			resolved.role,
 			"subscription:",
 			subscription.id,
 		);
@@ -101,7 +131,9 @@ export async function handleSubscriptionUpdated(
 	const periodStart = toPeriodISO(item.current_period_start);
 	const periodEnd = toPeriodISO(item.current_period_end);
 
-	// One row per builder: update by stripe_subscription_id or by profile_id + builder plan
+	const planTypesForProfile =
+		resolved.role === "builder" ? ["pro", "premium"] : ["subcontractor_premium"];
+
 	const { data: existingBySubId } = await admin
 		.from("subscriptions")
 		.select("id, stripe_subscription_id, status")
@@ -111,8 +143,8 @@ export async function handleSubscriptionUpdated(
 	const { data: existingByProfile } = await admin
 		.from("subscriptions")
 		.select("id, stripe_subscription_id, status")
-		.eq("profile_id", profile.profile_id)
-		.in("plan_type", ["pro", "premium"])
+		.eq("profile_id", resolved.profile_id)
+		.in("plan_type", planTypesForProfile)
 		.maybeSingle();
 
 	const existing = existingBySubId ?? existingByProfile;
@@ -132,7 +164,7 @@ export async function handleSubscriptionUpdated(
 			.eq("id", existing.id);
 	} else {
 		await admin.from("subscriptions").insert({
-			profile_id: profile.profile_id,
+			profile_id: resolved.profile_id,
 			plan_type: planType,
 			status,
 			stripe_subscription_id: subscription.id,
@@ -142,37 +174,44 @@ export async function handleSubscriptionUpdated(
 		});
 	}
 
-	// Notify only when active
 	if (status === "active") {
 		const isRenewal =
 			event.type === "customer.subscription.updated" &&
 			existing?.stripe_subscription_id === subscription.id &&
 			existing?.status === "active";
 		const notifType = isRenewal ? "subscription_renewed" : "subscription_activated";
-		const planLabel = planType === "pro" ? "Pro" : "Premium";
-		const title = isRenewal
-			? "Subscription renewed"
-			: `You're on ${planLabel}`;
-		const message = isRenewal
-			? `Your ${planLabel} subscription has renewed. Thank you for continuing with BuildMatch.`
-			: `Thank you — your ${planLabel} subscription is now active. You can post jobs and use all plan benefits.`;
+		const link = resolved.role === "builder" ? "/builder/premium" : "/subcontractor/premium";
+		let title: string;
+		let message: string;
+		if (resolved.role === "builder") {
+			const planLabel = planType === "pro" ? "Pro" : "Premium";
+			title = isRenewal ? "Subscription renewed" : `You're on ${planLabel}`;
+			message = isRenewal
+				? `Your ${planLabel} subscription has renewed. Thank you for continuing with BuildMatch.`
+				: `Thank you — your ${planLabel} subscription is now active. You can post jobs and use all plan benefits.`;
+		} else {
+			title = isRenewal ? "Subscription renewed" : "You're on Premium";
+			message = isRenewal
+				? "Your Premium subscription has renewed. Thank you for continuing with BuildMatch."
+				: "Thank you — your Premium subscription is now active. You've got priority placement and premium tools.";
+		}
 
 		await admin.from("notifications").insert({
-			user_id: profile.user_id,
+			user_id: resolved.user_id,
 			type: notifType,
 			title,
 			message,
-			link: "/builder/premium",
+			link,
 			read: false,
 		});
 
 		try {
 			await sendTransactionalEmail(admin, {
-				recipientUserId: profile.user_id,
+				recipientUserId: resolved.user_id,
 				type: notifType,
 				title,
 				message,
-				link: "/builder/premium",
+				link,
 			});
 		} catch (e) {
 			console.error("[subscription webhook] Email failed:", e);
@@ -188,7 +227,7 @@ export async function handleSubscriptionDeleted(
 
 	const { data: row } = await admin
 		.from("subscriptions")
-		.select("profile_id")
+		.select("profile_id, plan_type")
 		.eq("stripe_subscription_id", subscription.id)
 		.maybeSingle();
 
@@ -215,16 +254,19 @@ export async function handleSubscriptionDeleted(
 		.maybeSingle();
 	if (!profile) return;
 
+	const isSubcontractor = row.plan_type === "subcontractor_premium";
+	const link = isSubcontractor ? "/subcontractor/premium" : "/builder/premium";
 	const title = "Subscription ended";
-	const message =
-		"Your builder subscription has ended. You can resubscribe anytime from the Subscription page.";
+	const message = isSubcontractor
+		? "Your Premium subscription has ended. You can resubscribe anytime from the Subscription page."
+		: "Your builder subscription has ended. You can resubscribe anytime from the Subscription page.";
 
 	await admin.from("notifications").insert({
 		user_id: profile.user_id,
 		type: "subscription_canceled",
 		title,
 		message,
-		link: "/builder/premium",
+		link,
 		read: false,
 	});
 
@@ -234,7 +276,7 @@ export async function handleSubscriptionDeleted(
 			type: "subscription_canceled",
 			title,
 			message,
-			link: "/builder/premium",
+			link,
 		});
 	} catch (e) {
 		console.error("[subscription webhook] Email failed:", e);

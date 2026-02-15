@@ -15,6 +15,17 @@ export interface BuilderSubscriptionStatus {
 	subscription_ends: string | null;
 	has_overdue_payments?: boolean;
 	has_pending_reviews?: boolean;
+	trial_active?: boolean;
+	trial_expired?: boolean;
+}
+
+/** PostgREST may return scalar json as object or single-element array. */
+function normalizeRpcStatus(
+	data: unknown,
+): (BuilderSubscriptionStatus & { error?: string }) | null {
+	if (data == null) return null;
+	const raw = Array.isArray(data) && data.length === 1 ? data[0] : data;
+	return raw as BuilderSubscriptionStatus & { error?: string };
 }
 
 export function useBuilderSubscription() {
@@ -40,13 +51,11 @@ export function useBuilderSubscription() {
 
 				if (rpcError) throw rpcError;
 
-				const result = data as unknown as BuilderSubscriptionStatus & {
-					error?: string;
-				};
+				const result = normalizeRpcStatus(data);
 
 				if (result?.error) {
 					setError(result.error);
-				} else {
+				} else if (result) {
 					setStatus(result);
 				}
 			} catch (err) {
@@ -74,13 +83,11 @@ export function useBuilderSubscription() {
 
 			if (rpcError) throw rpcError;
 
-			const result = data as unknown as BuilderSubscriptionStatus & {
-				error?: string;
-			};
+			const result = normalizeRpcStatus(data);
 
 			if (result?.error) {
 				setError(result.error);
-			} else {
+			} else if (result) {
 				setStatus(result);
 			}
 		} catch (err) {

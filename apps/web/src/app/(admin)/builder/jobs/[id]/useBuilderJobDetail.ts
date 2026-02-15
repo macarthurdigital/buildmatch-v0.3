@@ -28,6 +28,42 @@ import type {
 	SiteVisitWithSubcontractor,
 } from "./types";
 
+/** Fire-and-forget: trigger contract PDF generation after bid accept. */
+async function triggerContractGenerationAfterAccept(
+	jobId: string,
+	bidId: string,
+	getSessionToken: () => Promise<string | null>,
+): Promise<void> {
+	const token = await getSessionToken();
+	if (!token) return;
+	let acceptanceIp = "";
+	try {
+		const r = await fetch("https://api.ipify.org?format=json");
+		const d = await r.json();
+		acceptanceIp = (d as { ip?: string }).ip ?? "";
+	} catch {
+		/* best-effort */
+	}
+	const res = await fetch(`/api/jobs/${jobId}/contract`, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify({
+			bid_id: bidId,
+			acceptance_ip_address: acceptanceIp || undefined,
+		}),
+	});
+	if (!res.ok) {
+		const err = await res.json().catch(() => ({}));
+		logger.error(
+			"Contract PDF generation failed",
+			(err as { error?: string })?.error ?? res.statusText,
+		);
+	}
+}
+
 export function useBuilderJobDetail(id: string | undefined) {
 	const { profile } = useAuth();
 	const [job, setJob] = useState<Job | null>(null);
@@ -44,6 +80,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 	>(new Map());
 	const [loading, setLoading] = useState(true);
 	const [milestoneDialogOpen, setMilestoneDialogOpen] = useState(false);
+	const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 	const [selectedBid, setSelectedBid] = useState<BidWithSubcontractor | null>(
 		null,
 	);
@@ -274,6 +311,14 @@ export function useBuilderJobDetail(id: string | undefined) {
 							throw new Error(result.error || "Failed to accept bid");
 						}
 
+						triggerContractGenerationAfterAccept(
+							id,
+							bid.id,
+							async () =>
+								(await supabase.auth.getSession()).data.session?.access_token ??
+								null,
+						).catch(() => {});
+
 						const subUserId = await getUserIdFromProfileId(bid.subcontractor_id);
 						if (subUserId && job) {
 							await createNotification({
@@ -382,6 +427,14 @@ export function useBuilderJobDetail(id: string | undefined) {
 					.insert(finalMilestones);
 
 				if (milestoneError) throw milestoneError;
+
+				triggerContractGenerationAfterAccept(
+					id,
+					selectedBid.id,
+					async () =>
+						(await supabase.auth.getSession()).data.session?.access_token ??
+						null,
+				).catch(() => {});
 
 				// Notify subcontractor their bid was accepted
 				const subUserId = await getUserIdFromProfileId(
@@ -1237,6 +1290,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 		refundableRemainingByStripePiId,
 		pendingRefundRequestsCount,
 		refundRequestsDialogOpen,
+		inviteDialogOpen,
 		// Derived
 		pendingBids,
 		acceptedBid,
@@ -1262,6 +1316,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 		handleApproveHourlyJobCompletion,
 		// Dialog setters
 		setMilestoneDialogOpen,
+		setInviteDialogOpen,
 		setSelectedBid,
 		setVariationDialogOpen,
 		setCompareDialogOpen,

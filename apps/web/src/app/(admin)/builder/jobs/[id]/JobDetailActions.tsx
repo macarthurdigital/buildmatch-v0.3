@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TrustSafetyActions } from "@/components/trust-safety/TrustSafetyActions";
@@ -14,6 +14,7 @@ interface JobDetailActionsProps {
 	jobId: string;
 	onBack: () => void;
 	fetchJobDetails: () => void;
+	onOpenInvite?: () => void;
 }
 
 export function JobDetailActions({
@@ -24,6 +25,7 @@ export function JobDetailActions({
 	jobId,
 	onBack,
 	fetchJobDetails,
+	onOpenInvite,
 }: JobDetailActionsProps) {
 	return (
 		<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -35,6 +37,12 @@ export function JobDetailActions({
 				<ArrowLeft className="h-4 w-4" /> Back to Jobs
 			</Button>
 			<div className="flex flex-wrap gap-2">
+				{job.status === "open" && onOpenInvite && (
+					<Button variant="outline" onClick={onOpenInvite}>
+						<UserPlus className="mr-2 h-4 w-4" />
+						Invite Contacts
+					</Button>
+				)}
 				{profile &&
 					(job.status === "open" || job.status === "in_progress") && (
 						<TrustSafetyActions

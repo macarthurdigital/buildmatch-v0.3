@@ -1,0 +1,1 @@
+ALTER TABLE public.job_milestones ADD COLUMN submission_notes text DEFAULT NULL;

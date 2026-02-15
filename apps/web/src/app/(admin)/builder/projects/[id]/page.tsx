@@ -8,11 +8,13 @@ import {
 	FolderOpen,
 	MapPin,
 	Plus,
+	Receipt,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import ProjectInvoicesSection from "@/components/invoices/ProjectInvoicesSection";
 import ProjectDocumentSection from "@/components/projects/ProjectDocumentSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +32,7 @@ export default function ProjectDetail() {
 	const router = useRouter();
 	const [project, setProject] = useState<BuilderProject | null>(null);
 	const [jobs, setJobs] = useState<Job[]>([]);
+	const [invoiceCount, setInvoiceCount] = useState(0);
 	const [loading, setLoading] = useState(true);
 
 	useEffect(() => {
@@ -75,6 +78,13 @@ export default function ProjectDetail() {
 
 			if (jobsError) throw jobsError;
 			setJobs(jobsData as Job[]);
+
+			// Fetch invoice count for this project (table may not be in generated types yet)
+			const { count } = await (supabase as any)
+				.from("project_invoices")
+				.select("*", { count: "exact", head: true })
+				.eq("project_id", id);
+			setInvoiceCount(count ?? 0);
 		} catch (error) {
 			logger.error("Error fetching project:", error);
 		} finally {
@@ -228,6 +238,12 @@ export default function ProjectDetail() {
 							<p className="text-muted-foreground text-sm">Documents</p>
 						</CardContent>
 					</Card>
+					<Card>
+						<CardContent className="pt-6">
+							<div className="font-bold text-2xl">{invoiceCount}</div>
+							<p className="text-muted-foreground text-sm">Invoices</p>
+						</CardContent>
+					</Card>
 				</div>
 
 				{/* Site Access Details */}
@@ -244,11 +260,15 @@ export default function ProjectDetail() {
 					</Card>
 				)}
 
-				{/* Tabs for Jobs and Documents */}
+				{/* Tabs for Jobs, Documents, and Invoices */}
 				<Tabs defaultValue="jobs">
 					<TabsList>
 						<TabsTrigger value="jobs">Jobs ({jobs.length})</TabsTrigger>
 						<TabsTrigger value="documents">Documents</TabsTrigger>
+						<TabsTrigger value="invoices">
+							<Receipt className="mr-2 h-4 w-4" />
+							Invoices ({invoiceCount})
+						</TabsTrigger>
 					</TabsList>
 
 					<TabsContent value="jobs" className="mt-6">
@@ -302,6 +322,13 @@ export default function ProjectDetail() {
 								))}
 							</div>
 						)}
+					</TabsContent>
+
+					<TabsContent value="invoices" className="mt-6">
+						<ProjectInvoicesSection
+							projectId={project.id}
+							projectName={project.name}
+						/>
 					</TabsContent>
 
 					<TabsContent value="documents" className="mt-6">

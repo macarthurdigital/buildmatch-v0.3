@@ -11,10 +11,9 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { ensureBuilderStripeCustomer } from "@/lib/stripe/ensure-builder-customer";
 import { getBuilderPriceId, type BuilderPlanSlug } from "@/lib/stripe/config";
+import { createSubscriptionCheckoutSession } from "@/lib/stripe/create-subscription-checkout-session";
 import { getSiteUrl } from "@/lib/transactional-email";
-import { stripe } from "@/lib/stripe/server";
 
 const VALID_PLANS: BuilderPlanSlug[] = ["pro", "premium"];
 
@@ -42,42 +41,19 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		await ensureBuilderStripeCustomer({
+		const baseUrl = getSiteUrl().replace(/\/$/, "");
+		const session = await createSubscriptionCheckoutSession({
 			admin,
 			profile: {
 				id: profile.id,
 				stripe_customer_id: profile.stripe_customer_id,
+				email: (profile as { email?: string }).email,
 			},
 			userId,
-			email: (profile as { email?: string }).email,
-		});
-
-		const updated = await admin
-			.from("profiles")
-			.select("stripe_customer_id")
-			.eq("id", profile.id)
-			.single();
-		const customerId = (updated.data as { stripe_customer_id: string | null })
-			?.stripe_customer_id;
-		if (!customerId) {
-			return NextResponse.json(
-				{ error: "Could not create or retrieve payment customer." },
-				{ status: 500 },
-			);
-		}
-
-		const baseUrl = getSiteUrl().replace(/\/$/, "");
-		const session = await stripe.checkout.sessions.create({
-			mode: "subscription",
-			customer: customerId,
-			line_items: [{ price: priceId, quantity: 1 }],
-			success_url: `${baseUrl}/builder/premium?success=true&plan=${plan}`,
-			cancel_url: `${baseUrl}/builder/subscription-checkout?canceled=true`,
-			metadata: {
-				profile_id: profile.id,
-				user_id: userId,
-				plan,
-			},
+			priceId,
+			successUrl: `${baseUrl}/builder/premium?success=true&plan=${plan}`,
+			cancelUrl: `${baseUrl}/builder/subscription-checkout?canceled=true`,
+			metadata: { profile_id: profile.id, user_id: userId, plan },
 		});
 
 		if (!session.url) {
@@ -88,11 +64,11 @@ export async function POST(req: NextRequest) {
 		}
 
 		return NextResponse.json({ url: session.url });
-	} catch (err: any) {
+	} catch (err: unknown) {
 		if (err instanceof NextResponse) throw err;
 		console.error("[checkout-session]", err);
 		return NextResponse.json(
-			{ error: err?.message ?? "Checkout session failed" },
+			{ error: (err as Error)?.message ?? "Checkout session failed" },
 			{ status: 500 },
 		);
 	}

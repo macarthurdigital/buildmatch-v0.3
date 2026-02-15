@@ -28,6 +28,10 @@ import { SiteVisitsSection } from "./SiteVisitsSection";
 import { JobHistoryTabContent } from "./JobHistoryTabContent";
 import { RefundConfirmDialog } from "./RefundConfirmDialog";
 import { AddPaymentMethodRequiredDialog } from "@/components/stripe/AddPaymentMethodRequiredDialog";
+import JobDefectsSection from "@/components/defects/JobDefectsSection";
+import InviteContactsDialog from "@/components/jobs/InviteContactsDialog";
+import JobDepository from "@/components/jobs/JobDepository";
+import JobDocumentsSection from "@/components/jobs/JobDocumentsSection";
 
 export default function BuilderJobDetail() {
 	const { id } = useParams<{ id: string }>();
@@ -76,6 +80,7 @@ export default function BuilderJobDetail() {
 					jobId={id!}
 					onBack={handleBack}
 					fetchJobDetails={data.fetchJobDetails}
+					onOpenInvite={() => data.setInviteDialogOpen(true)}
 				/>
 
 				<Tabs defaultValue="overview" className="space-y-4">
@@ -83,6 +88,9 @@ export default function BuilderJobDetail() {
 						<TabsList className="inline-flex w-full md:w-auto min-w-fit">
 							<TabsTrigger value="overview" className="shrink-0">
 								Overview
+							</TabsTrigger>
+							<TabsTrigger value="documents" className="shrink-0">
+								Documents
 							</TabsTrigger>
 							<TabsTrigger value="job-history" className="shrink-0">
 								Job history
@@ -93,6 +101,11 @@ export default function BuilderJobDetail() {
 						<div className="grid min-w-0 gap-6 lg:grid-cols-3">
 							<div className="min-w-0 space-y-6 lg:col-span-2">
 								<JobOverviewCard job={data.job} />
+
+								{(data.job.status === "in_progress" ||
+									data.job.status === "completed") && (
+									<JobDefectsSection jobId={data.job.id} />
+								)}
 
 								<MilestonesSection
 									job={data.job}
@@ -164,19 +177,6 @@ export default function BuilderJobDetail() {
 									onReject={data.handleRejectSiteVisit}
 									processingSiteVisit={data.processingSiteVisit}
 								/>
-
-								<BidsSection
-									job={data.job}
-									bids={data.bids}
-									pendingBids={data.pendingBids}
-									acceptedBid={data.acceptedBid}
-									subcontractorRatings={data.subcontractorRatings}
-									jobId={id!}
-									onAccept={data.handleAcceptBid}
-									onReject={data.handleRejectBid}
-									compareDialogOpen={data.compareDialogOpen}
-									setCompareDialogOpen={data.setCompareDialogOpen}
-								/>
 							</div>
 
 							<div className="min-w-0 space-y-6">
@@ -192,7 +192,29 @@ export default function BuilderJobDetail() {
 									}
 									hourlyPaymentIntent={data.hourlyPaymentIntent}
 								/>
+								<BidsSection
+									job={data.job}
+									bids={data.bids}
+									pendingBids={data.pendingBids}
+									acceptedBid={data.acceptedBid}
+									subcontractorRatings={data.subcontractorRatings}
+									jobId={id!}
+									onAccept={data.handleAcceptBid}
+									onReject={data.handleRejectBid}
+									compareDialogOpen={data.compareDialogOpen}
+									setCompareDialogOpen={data.setCompareDialogOpen}
+								/>
 							</div>
+						</div>
+					</TabsContent>
+					<TabsContent value="documents" className="mt-4">
+						<div className="min-w-0 space-y-6">
+							<JobDocumentsSection
+								jobId={data.job.id}
+								isBuilder
+								onRefresh={data.fetchJobDetails}
+							/>
+							<JobDepository jobId={data.job.id} ownerType="builder" />
 						</div>
 					</TabsContent>
 					<TabsContent value="job-history" className="mt-4">
@@ -279,6 +301,17 @@ export default function BuilderJobDetail() {
 				onSuccess={data.completePendingAcceptAfterPaymentMethodAdded}
 				onCancel={data.cancelPaymentMethodRequired}
 			/>
+
+			{data.job && profile && (
+				<InviteContactsDialog
+					open={data.inviteDialogOpen}
+					onOpenChange={data.setInviteDialogOpen}
+					jobId={data.job.id}
+					jobTitle={data.job.title}
+					builderId={profile.id}
+					onSuccess={data.fetchJobDetails}
+				/>
+			)}
 		</>
 	);
 }
