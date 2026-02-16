@@ -285,7 +285,7 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
     <>
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-lg flex items-center gap-2">
                 <FolderOpen className="h-5 w-5" />
@@ -295,7 +295,7 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
                 Manage files and folders for this job
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -354,14 +354,14 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
               No files or folders yet. Create a folder or upload files to get started.
             </p>
           ) : (
-            <div className="border rounded-lg overflow-hidden">
+            <div className="min-w-0 overflow-x-auto rounded-lg border">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[40%]">Name</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Size</TableHead>
-                    <TableHead>Created At</TableHead>
+                    <TableHead className="min-w-0 w-[40%] sm:w-[40%]">Name</TableHead>
+                    <TableHead className="hidden sm:table-cell">Type</TableHead>
+                    <TableHead className="hidden sm:table-cell">Size</TableHead>
+                    <TableHead className="hidden sm:table-cell">Created At</TableHead>
                     <TableHead className="w-10"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -372,21 +372,21 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
                       className="cursor-pointer hover:bg-muted/50"
                       onClick={() => navigateToFolder(folder.id, folder.name)}
                     >
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <FolderOpen className="h-4 w-4 text-accent-foreground" />
-                          <span className="font-medium">{folder.name}</span>
+                      <TableCell className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FolderOpen className="h-4 w-4 shrink-0 text-accent-foreground" />
+                          <span className="truncate font-medium">{folder.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">Folder</TableCell>
-                      <TableCell className="text-muted-foreground">-</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
+                      <TableCell className="hidden text-muted-foreground sm:table-cell">Folder</TableCell>
+                      <TableCell className="hidden text-muted-foreground sm:table-cell">-</TableCell>
+                      <TableCell className="hidden text-muted-foreground text-sm sm:table-cell">
                         {format(new Date(folder.created_at), 'dd/MM/yy h:mm a')}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="w-10">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild onClick={e => e.stopPropagation()}>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                            <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0">
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -410,28 +410,28 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
                     const Icon = getFileIcon(file.file_type);
                     return (
                       <TableRow key={file.id}>
-                        <TableCell>
+                        <TableCell className="min-w-0">
                           <a
                             href={file.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-2 hover:underline"
+                            className="flex min-w-0 items-center gap-2 hover:underline"
                           >
-                            <Icon className="h-4 w-4 text-muted-foreground" />
-                            <span className="font-medium">{file.name}</span>
+                            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <span className="truncate font-medium">{file.name}</span>
                           </a>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">File</TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">File</TableCell>
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">
                           {formatFileSize(file.file_size)}
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
+                        <TableCell className="hidden text-muted-foreground text-sm sm:table-cell">
                           {format(new Date(file.created_at), 'dd/MM/yy h:mm a')}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="w-10">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                              <Button variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0">
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>

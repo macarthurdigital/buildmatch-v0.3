@@ -5,6 +5,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { FileText, Image, Calendar, ExternalLink, FolderOpen, X, Loader2, Receipt, FileCheck } from 'lucide-react';
 import { format } from 'date-fns';
 import { logger } from '@/lib/logger';
@@ -121,10 +128,20 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
   const [loading, setLoading] = useState(true);
   const [removing, setRemoving] = useState<string | null>(null);
   const [deleteConfirmDoc, setDeleteConfirmDoc] = useState<JobDocumentAssignment | null>(null);
+  const [activeTab, setActiveTab] = useState('plan');
 
   useEffect(() => {
     fetchDocuments();
   }, [jobId]);
+
+  // Sync active tab to first category with documents when job or data changes
+  useEffect(() => {
+    if (documents.length === 0) return;
+    const firstWithDocs = tabDefinitions.find(t =>
+      documents.some(d => d.document_type === t.key)
+    )?.key ?? 'plan';
+    setActiveTab(firstWithDocs);
+  }, [jobId, documents]);
 
   const fetchDocuments = async () => {
     try {
@@ -200,9 +217,6 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
     grouped[tab.key] = documents.filter(d => d.document_type === tab.key);
   }
 
-  // Find the first tab that has documents to use as default
-  const defaultTab = tabDefinitions.find(t => grouped[t.key].length > 0)?.key || 'plan';
-
   return (
     <>
     <Card>
@@ -216,8 +230,28 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue={defaultTab}>
-          <TabsList className="w-full grid grid-cols-5">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          {/* Mobile: dropdown */}
+          <div className="w-full sm:hidden">
+            <Select value={activeTab} onValueChange={setActiveTab}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                {tabDefinitions.map(tab => {
+                  const count = grouped[tab.key].length;
+                  return (
+                    <SelectItem key={tab.key} value={tab.key}>
+                      {tab.label}
+                      {count > 0 ? ` (${count})` : ''}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+          {/* Desktop: tab list */}
+          <TabsList className="mt-3 hidden w-full grid-cols-5 sm:mt-0 sm:grid">
             {tabDefinitions.map(tab => {
               const count = grouped[tab.key].length;
               const Icon = tab.icon;

@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Upload, FileText, ExternalLink, Trash2, Plus, Loader2, BookOpen, Cloud, Sun, CloudRain, Snowflake, Users, Camera, Sparkles } from 'lucide-react';
 import { format } from 'date-fns';
@@ -327,23 +328,23 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
   }
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6 pb-20 w-full">
       {/* Summary Card */}
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-lg">Subcontractor Invoices</CardTitle>
               <CardDescription>Internal invoices from subcontractors for this project</CardDescription>
             </div>
-            <Button onClick={() => setUploadDialogOpen(true)}>
+            <Button onClick={() => setUploadDialogOpen(true)} className="w-full sm:w-auto">
               <Plus className="h-4 w-4 mr-2" />
               Add Invoice
             </Button>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-6 text-sm">
+          <div className="flex flex-wrap items-center gap-4 text-sm sm:gap-6">
             <div>
               <span className="text-muted-foreground">Total Invoices:</span>{' '}
               <span className="font-semibold">{invoices.length}</span>
@@ -370,63 +371,136 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
         </Card>
       ) : (
         <Card>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Invoice #</TableHead>
-                <TableHead>Subcontractor</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                <TableHead className="w-[130px]">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          {/* Mobile: accordion */}
+          <div className="sm:hidden">
+            <Accordion type="single" collapsible className="w-full">
               {invoices.map((invoice) => (
-                <TableRow key={invoice.id}>
-                  <TableCell>{format(new Date(invoice.invoice_date), 'dd MMM yyyy')}</TableCell>
-                  <TableCell>{invoice.invoice_number || '-'}</TableCell>
-                  <TableCell>
-                    <div>
-                      <p className="font-medium">{invoice.uploader_name}</p>
-                      {invoice.job_title && (
-                        <p className="text-xs text-muted-foreground">{invoice.job_title}</p>
-                      )}
+                <AccordionItem key={invoice.id} value={invoice.id}>
+                  <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+                      <span className="font-medium">
+                        {format(new Date(invoice.invoice_date), 'dd MMM yyyy')} · ${Number(invoice.amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}
+                      </span>
+                      <span className="min-w-0 truncate text-muted-foreground text-xs">
+                        {(() => {
+                          const raw = invoice.description || invoice.invoice_number || '-';
+                          const max = 40;
+                          return raw.length > max ? `${raw.slice(0, max)}...` : raw;
+                        })()}
+                      </span>
                     </div>
-                  </TableCell>
-                  <TableCell className="max-w-[200px] truncate">{invoice.description}</TableCell>
-                  <TableCell className="text-right font-medium">
-                    ${Number(invoice.amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="View site diary for this date"
-                        onClick={() => fetchDiaryForDate(invoice.invoice_date)}
-                      >
-                        <BookOpen className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" asChild>
-                        <a href={invoice.file_url} target="_blank" rel="noopener noreferrer">
-                          <ExternalLink className="h-4 w-4" />
-                        </a>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => handleDelete(invoice.id, invoice.file_url)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-4 pb-4 pt-0">
+                    <div className="space-y-3 text-sm">
+                      <div>
+                        <p className="text-muted-foreground text-xs">Invoice #</p>
+                        <p className="font-medium">{invoice.invoice_number || '-'}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground text-xs">Subcontractor</p>
+                        <p className="font-medium">{invoice.uploader_name}</p>
+                        {invoice.job_title && (
+                          <p className="text-muted-foreground text-xs">{invoice.job_title}</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground text-xs">Description</p>
+                        <p className="wrap-break-word">{invoice.description || '-'}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => fetchDiaryForDate(invoice.invoice_date)}
+                        >
+                          <BookOpen className="h-4 w-4 mr-1" />
+                          Diary
+                        </Button>
+                        <Button variant="outline" size="sm" asChild>
+                          <a href={invoice.file_url} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="h-4 w-4 mr-1" />
+                            Open
+                          </a>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDelete(invoice.id, invoice.file_url)}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Delete
+                        </Button>
+                      </div>
                     </div>
-                  </TableCell>
-                </TableRow>
+                  </AccordionContent>
+                </AccordionItem>
               ))}
-            </TableBody>
-          </Table>
+            </Accordion>
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden min-w-0 overflow-x-auto rounded-lg border sm:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="min-w-0">Date</TableHead>
+                  <TableHead>Invoice #</TableHead>
+                  <TableHead>Subcontractor</TableHead>
+                  <TableHead className="min-w-0">Description</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="w-10">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invoices.map((invoice) => (
+                  <TableRow key={invoice.id}>
+                    <TableCell className="min-w-0 whitespace-nowrap text-sm">
+                      {format(new Date(invoice.invoice_date), 'dd MMM yyyy')}
+                    </TableCell>
+                    <TableCell>{invoice.invoice_number || '-'}</TableCell>
+                    <TableCell>
+                      <div>
+                        <p className="font-medium">{invoice.uploader_name}</p>
+                        {invoice.job_title && (
+                          <p className="text-xs text-muted-foreground">{invoice.job_title}</p>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="min-w-0 max-w-[200px] truncate">{invoice.description}</TableCell>
+                    <TableCell className="text-right font-medium whitespace-nowrap">
+                      ${Number(invoice.amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}
+                    </TableCell>
+                    <TableCell className="w-10">
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="View site diary for this date"
+                          onClick={() => fetchDiaryForDate(invoice.invoice_date)}
+                        >
+                          <BookOpen className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" asChild>
+                          <a href={invoice.file_url} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="h-4 w-4" />
+                          </a>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDelete(invoice.id, invoice.file_url)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </Card>
       )}
 

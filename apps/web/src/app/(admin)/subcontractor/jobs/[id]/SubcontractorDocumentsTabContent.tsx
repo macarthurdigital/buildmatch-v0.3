@@ -14,7 +14,7 @@ export function SubcontractorDocumentsTabContent({
 	onRefresh,
 }: SubcontractorDocumentsTabContentProps) {
 	return (
-		<div className="min-w-0 space-y-6">
+		<div className="  space-y-6">
 			{bidAccepted && job && (
 				<>
 					<JobDocumentsSection

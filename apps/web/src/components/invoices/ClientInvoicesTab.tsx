@@ -733,13 +733,13 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
               </p>
 
               {/* Invoices Table */}
-              <div className="border rounded-lg overflow-hidden">
+              <div className="min-w-0 overflow-x-auto rounded-lg border">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-12"></TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead>From</TableHead>
+                      <TableHead className="min-w-0">Description</TableHead>
+                      <TableHead className="hidden sm:table-cell">From</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead className="text-right w-24">Margin %</TableHead>
                       <TableHead className="text-right">Client Total</TableHead>
@@ -756,16 +756,16 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
                               onCheckedChange={() => toggleSelect(inv.id)}
                             />
                           </TableCell>
-                          <TableCell className="font-medium max-w-[200px]">
+                          <TableCell className="min-w-0 font-medium max-w-[200px]">
                             <div className="truncate">{inv.description}</div>
                             <div className="text-xs text-muted-foreground">
                               {format(new Date(inv.invoice_date), 'dd MMM yyyy')}
                             </div>
                           </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
+                          <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">
                             {inv.uploader_name}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right whitespace-nowrap">
                             ${Number(inv.amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}
                           </TableCell>
                           <TableCell>
@@ -777,7 +777,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
                               className="h-8 w-16 text-right ml-auto"
                             />
                           </TableCell>
-                          <TableCell className="text-right font-medium">
+                          <TableCell className="text-right font-medium whitespace-nowrap">
                             ${total.toLocaleString('en-AU', { minimumFractionDigits: 2 })}
                           </TableCell>
                         </TableRow>
@@ -808,7 +808,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
 
                   {/* Summary */}
                   <div className="bg-muted rounded-lg p-4">
-                    <div className={`grid gap-4 text-sm mb-3 ${includeGst ? 'grid-cols-4' : 'grid-cols-3'}`}>
+                    <div className={`grid gap-4 text-sm mb-3 ${includeGst ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       <div>
                         <p className="text-muted-foreground">Subtotal</p>
                         <p className="font-semibold">${invoiceTotals.subtotal.toLocaleString('en-AU', { minimumFractionDigits: 2 })}</p>
@@ -1030,10 +1030,10 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
               {clientInvoices.map((invoice) => (
                 <div
                   key={invoice.id}
-                  className="flex items-start justify-between gap-4 p-3 border rounded-lg"
+                  className="flex flex-wrap items-start justify-between gap-3 p-3 border rounded-lg"
                 >
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-3 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1 sm:gap-3">
                       <span className="font-semibold">{invoice.invoice_number}</span>
                       <span className="text-sm text-muted-foreground">
                         {format(new Date(invoice.invoice_date), 'dd MMM yyyy')}
@@ -1042,7 +1042,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
                         <span className="text-sm text-muted-foreground">• {invoice.client_name}</span>
                       )}
                     </div>
-                    <div className="flex items-center gap-4 text-sm">
+                    <div className="flex flex-wrap items-center gap-2 text-sm sm:gap-4">
                       <span>Subtotal: ${Number(invoice.subtotal).toLocaleString('en-AU', { minimumFractionDigits: 2 })}</span>
                       <span className="text-green-600">+${Number(invoice.margin_amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}</span>
                       {invoice.gst_included && invoice.gst_amount && invoice.gst_amount > 0 && (
@@ -1053,7 +1053,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1">
                     <Button variant="ghost" size="icon" onClick={() => handleView(invoice)} title="View">
                       <Eye className="h-4 w-4" />
                     </Button>
@@ -1139,27 +1139,27 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
                 )}
 
                 {/* Line Items Table */}
-                <div className="border rounded-lg overflow-hidden">
+                <div className="min-w-0 overflow-x-auto rounded-lg border">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="w-[50%]">Description</TableHead>
+                        <TableHead className="min-w-0 w-[50%]">Description</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
-                        <TableHead className="text-right">Margin</TableHead>
+                        <TableHead className="hidden text-right sm:table-cell">Margin</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {(selectedInvoice.items || []).map((item) => (
                         <TableRow key={item.id}>
-                          <TableCell className="font-medium">{item.description || '-'}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="min-w-0 font-medium">{item.description || '-'}</TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
                             ${Number(item.amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}
                           </TableCell>
-                          <TableCell className="text-right text-muted-foreground">
+                          <TableCell className="hidden text-right text-muted-foreground sm:table-cell">
                             {item.margin_percent}%
                           </TableCell>
-                          <TableCell className="text-right font-medium">
+                          <TableCell className="text-right font-medium whitespace-nowrap">
                             ${Number(item.total).toLocaleString('en-AU', { minimumFractionDigits: 2 })}
                           </TableCell>
                         </TableRow>
