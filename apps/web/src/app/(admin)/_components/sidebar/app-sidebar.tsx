@@ -20,6 +20,7 @@ import {
   CreditCard,
   Calendar,
   FileText,
+  Wrench,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -116,6 +117,12 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       href: "/subcontractor/dashboard",
       label: "Dashboard",
       icon: LayoutDashboard,
+      badge: 0,
+    },
+    {
+      href: "/subcontractor/capacity",
+      label: "Capacity",
+      icon: Wrench,
       badge: 0,
     },
     {

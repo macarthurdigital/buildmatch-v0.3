@@ -483,10 +483,20 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
 
     setSendingEmail(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        toast.error('You must be logged in to send the invoice');
+        return;
+      }
+
       const shareUrl = `${window.location.origin}/invoice/${invoice.share_token}`;
-      
-      const { error } = await supabase.functions.invoke('send-client-invoice', {
-        body: {
+      const res = await fetch('/api/invoices/send-client-invoice', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
           to: emailTo,
           clientName: invoice.client_name || 'Client',
           invoiceNumber: invoice.invoice_number,
@@ -496,10 +506,17 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
           projectName,
           bundledPdfUrl: invoice.bundled_pdf_url,
           bundledPdfName: invoice.bundled_pdf_name,
-        },
+          clientInvoiceId: invoice.id,
+          projectId,
+        }),
       });
 
-      if (error) throw error;
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        const message = typeof errBody?.error === 'string' ? errBody.error : 'Failed to send invoice email';
+        toast.error(message);
+        return;
+      }
       toast.success(`Invoice sent to ${emailTo}`);
       fetchData(); // Refresh to show updated email
     } catch (error) {

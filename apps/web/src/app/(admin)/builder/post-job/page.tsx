@@ -103,6 +103,7 @@ type JobFormData = z.infer<typeof jobSchema>;
 function PostJobContent() {
 	const searchParams = useSearchParams();
 	const preselectedProjectId = searchParams.get("project");
+	const inviteSubcontractorId = searchParams.get("invite");
 
 	const [isLoading, setIsLoading] = useState(false);
 	const [attachments, setAttachments] = useState<File[]>([]);
@@ -145,6 +146,14 @@ function PostJobContent() {
 			insurance_required: false,
 		},
 	});
+
+	// Pre-set private job and selected contact when arriving from "Work With Again" (preferred contacts)
+	useEffect(() => {
+		if (inviteSubcontractorId) {
+			setIsPrivateJob(true);
+			setSelectedContactIds([inviteSubcontractorId]);
+		}
+	}, [inviteSubcontractorId]);
 
 	// Fetch projects on mount
 	useEffect(() => {

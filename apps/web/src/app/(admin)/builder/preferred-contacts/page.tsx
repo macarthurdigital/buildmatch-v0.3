@@ -2,26 +2,64 @@
 import { formatDistanceToNow } from "date-fns";
 import {
 	Briefcase,
+	Filter,
 	Mail,
 	Phone,
 	Plus,
 	Search,
-	Star,
+	Send,
 	Trash2,
 	UserPlus,
+	X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import PageHeader from "@/components/portal/PageHeader";
+import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
+
+const MAX_VISIBLE_TRADES = 2;
+
+function TradeBadges({
+	trades,
+	maxVisible = MAX_VISIBLE_TRADES,
+}: {
+	trades: TradeType[];
+	maxVisible?: number;
+}) {
+	if (!trades.length) return null;
+	const visible = trades.slice(0, maxVisible);
+	const remaining = trades.length - maxVisible;
+	return (
+		<div className="flex flex-wrap gap-1">
+			{visible.map((trade) => (
+				<Badge key={trade} variant="outline" className="text-xs">
+					{TRADE_TYPE_LABELS[trade]}
+				</Badge>
+			))}
+			{remaining > 0 && (
+				<Badge variant="outline" className="text-xs">
+					+{remaining} more
+				</Badge>
+			)}
+		</div>
+	);
+}
 
 interface PreferredContact {
 	id: string;
@@ -36,6 +74,8 @@ interface PreferredContact {
 		phone: string | null;
 		company_name: string | null;
 	};
+	rating?: { avgRating: number; totalReviews: number };
+	trades?: TradeType[];
 }
 
 interface RecommendedSubcontractor {
@@ -59,6 +99,22 @@ export default function PreferredContacts() {
 	const [loadingRecs, setLoadingRecs] = useState(true);
 	const [addingId, setAddingId] = useState<string | null>(null);
 	const [searchTerm, setSearchTerm] = useState("");
+	const [selectedTrades, setSelectedTrades] = useState<TradeType[]>([]);
+
+	const availableTrades = useMemo(() => {
+		const set = new Set<TradeType>();
+		contacts.forEach((c) => c.trades?.forEach((t) => set.add(t)));
+		return Array.from(set).sort((a, b) =>
+			TRADE_TYPE_LABELS[a].localeCompare(TRADE_TYPE_LABELS[b]),
+		);
+	}, [contacts]);
+
+	const toggleTradeFilter = (trade: TradeType) => {
+		setSelectedTrades((prev) =>
+			prev.includes(trade) ? prev.filter((t) => t !== trade) : [...prev, trade],
+		);
+	};
+	const clearTradeFilters = () => setSelectedTrades([]);
 
 	useEffect(() => {
 		if (profile) {
@@ -87,7 +143,57 @@ export default function PreferredContacts() {
 				.order("created_at", { ascending: false });
 
 			if (error) throw error;
-			setContacts(data as PreferredContact[]);
+
+			const rawContacts = (data || []) as PreferredContact[];
+			const subIds = rawContacts.map((c) => c.subcontractor_id);
+			let ratingsMap: Record<string, { avgRating: number; totalReviews: number }> =
+				{};
+			let tradesMap: Record<string, TradeType[]> = {};
+
+			if (subIds.length > 0) {
+				const { data: ratings } = await supabase
+					.from("reviews")
+					.select("reviewee_id, overall_rating")
+					.in("reviewee_id", subIds)
+					.eq("is_visible", true);
+
+				if (ratings?.length) {
+					const grouped: Record<string, number[]> = {};
+					ratings.forEach((r) => {
+						if (r.overall_rating == null) return;
+						if (!grouped[r.reviewee_id]) grouped[r.reviewee_id] = [];
+						grouped[r.reviewee_id].push(Number(r.overall_rating));
+					});
+					for (const [id, values] of Object.entries(grouped)) {
+						const avg =
+							values.reduce((a, b) => a + b, 0) / values.length;
+						ratingsMap[id] = {
+							avgRating: Math.round(avg * 10) / 10,
+							totalReviews: values.length,
+						};
+					}
+				}
+
+				const { data: subProfiles } = await supabase
+					.from("subcontractor_profiles")
+					.select("profile_id, trades")
+					.in("profile_id", subIds);
+				if (subProfiles) {
+					subProfiles.forEach((sp) => {
+						tradesMap[sp.profile_id] = (sp.trades || []) as TradeType[];
+					});
+				}
+			}
+
+			const contactsWithDetails: PreferredContact[] = rawContacts.map((c) => ({
+				...c,
+				rating: ratingsMap[c.subcontractor_id] ?? {
+					avgRating: 0,
+					totalReviews: 0,
+				},
+				trades: tradesMap[c.subcontractor_id] ?? [],
+			}));
+			setContacts(contactsWithDetails);
 		} catch (error) {
 			logger.error("Error fetching preferred contacts:", error);
 			toast.error("Failed to load preferred contacts");
@@ -263,18 +369,30 @@ export default function PreferredContacts() {
 		}
 	};
 
-	const filteredContacts = contacts.filter(
-		(contact) =>
-			contact.subcontractor?.full_name
+	const filteredContacts = useMemo(() => {
+		const searchLower = searchTerm.toLowerCase();
+		return contacts.filter((contact) => {
+			const nameMatch = contact.subcontractor?.full_name
 				?.toLowerCase()
-				.includes(searchTerm.toLowerCase()) ||
-			contact.subcontractor?.company_name
+				.includes(searchLower);
+			const companyMatch = contact.subcontractor?.company_name
 				?.toLowerCase()
-				.includes(searchTerm.toLowerCase()) ||
-			contact.subcontractor?.email
+				.includes(searchLower);
+			const emailMatch = contact.subcontractor?.email
 				?.toLowerCase()
-				.includes(searchTerm.toLowerCase()),
-	);
+				.includes(searchLower);
+			const tradeMatch = contact.trades?.some((trade) =>
+				TRADE_TYPE_LABELS[trade]?.toLowerCase().includes(searchLower),
+			);
+			const searchMatches =
+				nameMatch || companyMatch || emailMatch || tradeMatch;
+			if (selectedTrades.length === 0) return searchMatches;
+			const hasSelectedTrade = contact.trades?.some((t) =>
+				selectedTrades.includes(t),
+			);
+			return searchMatches && hasSelectedTrade;
+		});
+	}, [contacts, searchTerm, selectedTrades]);
 
 	return (
 		<div className="space-y-6">
@@ -305,9 +423,19 @@ export default function PreferredContacts() {
 									<CardHeader className="pb-3">
 										<div className="flex items-start justify-between">
 											<div className="min-w-0 flex-1">
-												<CardTitle className="truncate text-lg">
-													{sub.full_name}
-												</CardTitle>
+												<div className="flex flex-wrap items-center gap-2">
+													<CardTitle className="truncate text-lg">
+														{sub.full_name}
+													</CardTitle>
+													<ProfileRatingBadge
+														avgRating={sub.avg_rating ?? 0}
+														totalReviews={0}
+														size="sm"
+														showCount={false}
+														profileId={sub.id}
+														clickable={false}
+													/>
+												</div>
 												{sub.company_name && (
 													<p className="truncate text-muted-foreground text-sm">
 														{sub.company_name}
@@ -333,33 +461,20 @@ export default function PreferredContacts() {
 												</span>{" "}
 												job{sub.jobs_completed !== 1 ? "s" : ""} together
 											</span>
-											{sub.avg_rating && (
-												<span className="flex items-center gap-1">
-													<Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-													<span className="font-medium">
-														{sub.avg_rating.toFixed(1)}
-													</span>
-												</span>
-											)}
 										</div>
-										{sub.trades.length > 0 && (
-											<div className="flex flex-wrap gap-1">
-												{sub.trades.slice(0, 2).map((trade) => (
-													<Badge
-														key={trade}
-														variant="outline"
-														className="text-xs"
-													>
-														{TRADE_TYPE_LABELS[trade]}
-													</Badge>
-												))}
-												{sub.trades.length > 2 && (
-													<Badge variant="outline" className="text-xs">
-														+{sub.trades.length - 2} more
-													</Badge>
-												)}
-											</div>
-										)}
+										<TradeBadges trades={sub.trades} />
+										<Button
+											size="sm"
+											className="w-full"
+											asChild
+										>
+											<Link
+												href={`/builder/post-job?invite=${sub.id}`}
+											>
+												<Send className="mr-1 h-4 w-4" />
+												Work With Again
+											</Link>
+										</Button>
 									</CardContent>
 								</Card>
 							))}
@@ -373,16 +488,107 @@ export default function PreferredContacts() {
 					</div>
 				)}
 
-				{/* Search */}
-				<div className="relative max-w-md">
-					<Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						placeholder="Search contacts..."
-						value={searchTerm}
-						onChange={(e) => setSearchTerm(e.target.value)}
-						className="pl-10"
-					/>
+				{/* Search and Filter */}
+				<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+					<div className="relative max-w-md flex-1">
+						<Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+						<Input
+							placeholder="Search contacts..."
+							value={searchTerm}
+							onChange={(e) => setSearchTerm(e.target.value)}
+							className="pl-10"
+						/>
+					</div>
+					{availableTrades.length > 0 && (
+						<Popover>
+							<PopoverTrigger asChild>
+								<Button variant="outline" className="gap-2">
+									<Filter className="h-4 w-4" />
+									Filter by Trade
+									{selectedTrades.length > 0 && (
+										<Badge
+											variant="secondary"
+											className="ml-1 h-5 px-1.5"
+										>
+											{selectedTrades.length}
+										</Badge>
+									)}
+								</Button>
+							</PopoverTrigger>
+							<PopoverContent
+								className="w-72 bg-popover p-3"
+								align="start"
+							>
+								<div className="space-y-3">
+									<div className="flex items-center justify-between">
+										<span className="text-sm font-medium">
+											Filter by Trade
+										</span>
+										{selectedTrades.length > 0 && (
+											<Button
+												variant="ghost"
+												size="sm"
+												onClick={clearTradeFilters}
+												className="h-auto px-2 py-1 text-xs"
+											>
+												Clear all
+											</Button>
+										)}
+									</div>
+									<div className="max-h-64 space-y-2 overflow-y-auto">
+										{availableTrades.map((trade) => (
+											<label
+												key={trade}
+												className="flex cursor-pointer items-center gap-2 rounded-md p-1.5 transition-colors hover:bg-muted/50"
+											>
+												<Checkbox
+													checked={selectedTrades.includes(trade)}
+													onCheckedChange={() =>
+														toggleTradeFilter(trade)
+													}
+												/>
+												<span className="text-sm">
+													{TRADE_TYPE_LABELS[trade]}
+												</span>
+											</label>
+										))}
+									</div>
+								</div>
+							</PopoverContent>
+						</Popover>
+					)}
 				</div>
+
+				{/* Active trade filters */}
+				{selectedTrades.length > 0 && (
+					<div className="flex flex-wrap items-center gap-2">
+						{selectedTrades.map((trade) => (
+							<Badge
+								key={trade}
+								variant="secondary"
+								className="gap-1 pr-1"
+							>
+								{TRADE_TYPE_LABELS[trade]}
+								<button
+									type="button"
+									onClick={() => toggleTradeFilter(trade)}
+									className="ml-1 rounded-full p-0.5 hover:bg-muted"
+									aria-label={`Remove ${TRADE_TYPE_LABELS[trade]} filter`}
+								>
+									<X className="h-3 w-3" />
+								</button>
+							</Badge>
+						))}
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={clearTradeFilters}
+							className="h-6 text-xs text-muted-foreground"
+						>
+							Clear all
+						</Button>
+					</div>
+				)}
 
 				{/* Contacts Grid */}
 				{loading ? (
@@ -416,10 +622,25 @@ export default function PreferredContacts() {
 							>
 								<CardHeader className="pb-3">
 									<div className="flex items-start justify-between">
-										<div>
-											<CardTitle className="text-lg">
-												{contact.subcontractor?.full_name}
-											</CardTitle>
+										<div className="min-w-0 flex-1">
+											<div className="flex flex-wrap items-center gap-2">
+												<CardTitle className="text-lg">
+													{contact.subcontractor?.full_name}
+												</CardTitle>
+												<ProfileRatingBadge
+													avgRating={
+														contact.rating?.avgRating ?? 0
+													}
+													totalReviews={
+														contact.rating?.totalReviews ?? 0
+													}
+													size="sm"
+													profileId={contact.subcontractor_id}
+													profileName={
+														contact.subcontractor?.full_name
+													}
+												/>
+											</div>
 											{contact.subcontractor?.company_name && (
 												<p className="text-muted-foreground text-sm">
 													{contact.subcontractor.company_name}
@@ -430,15 +651,16 @@ export default function PreferredContacts() {
 											variant="ghost"
 											size="icon"
 											onClick={() => removeContact(contact.id)}
-											className="text-muted-foreground hover:text-destructive"
+											className="text-muted-foreground hover:text-destructive shrink-0"
 										>
 											<Trash2 className="h-4 w-4" />
 										</Button>
 									</div>
 								</CardHeader>
 								<CardContent className="space-y-3">
+									<TradeBadges trades={contact.trades ?? []} />
 									<div className="flex items-center gap-2 text-muted-foreground text-sm">
-										<Mail className="h-4 w-4" />
+										<Mail className="h-4 w-4 shrink-0" />
 										<a
 											href={`mailto:${contact.subcontractor?.email}`}
 											className="hover:text-primary"
@@ -448,7 +670,7 @@ export default function PreferredContacts() {
 									</div>
 									{contact.subcontractor?.phone && (
 										<div className="flex items-center gap-2 text-muted-foreground text-sm">
-											<Phone className="h-4 w-4" />
+											<Phone className="h-4 w-4 shrink-0" />
 											<a
 												href={`tel:${contact.subcontractor.phone}`}
 												className="hover:text-primary"
@@ -468,6 +690,18 @@ export default function PreferredContacts() {
 											addSuffix: true,
 										})}
 									</p>
+									<Button
+										size="sm"
+										className="mt-2 w-full"
+										asChild
+									>
+										<Link
+											href={`/builder/post-job?invite=${contact.subcontractor_id}`}
+										>
+											<Send className="mr-1 h-4 w-4" />
+											Work With Again
+										</Link>
+									</Button>
 								</CardContent>
 							</Card>
 						))}

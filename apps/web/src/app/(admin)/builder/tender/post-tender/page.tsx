@@ -208,7 +208,7 @@ export default function PostTender() {
       }
 
       toast.success('Tender posted successfully!');
-      router.push(`/builder/tenders/${tender.id}` as Parameters<typeof router.push>[0]);
+      router.push(`/builder/tender/${tender.id}` as Parameters<typeof router.push>[0]);
     } catch (error: any) {
       logger.error('Error posting tender:', error);
       toast.error(error.message || 'Failed to post tender');

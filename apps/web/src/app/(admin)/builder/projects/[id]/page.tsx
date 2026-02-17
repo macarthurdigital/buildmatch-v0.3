@@ -298,7 +298,7 @@ export default function ProjectDetail() {
 								</CardContent>
 							</Card>
 						) : (
-							<div className="space-y-4">
+							<div className="flex flex-col gap-4">
 								{jobs.map((job) => (
 									<Link key={job.id} href={`/builder/jobs/${job.id}`}>
 										<Card className="cursor-pointer transition-shadow hover:shadow-md">

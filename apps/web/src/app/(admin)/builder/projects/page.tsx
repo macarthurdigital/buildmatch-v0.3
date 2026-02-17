@@ -137,7 +137,7 @@ export default function BuilderProjects() {
 
 				{/* Projects List */}
 				{loading ? (
-					<div className="space-y-4">
+					<div className="flex flex-col gap-4">
 						{[1, 2, 3].map((i) => (
 							<Skeleton key={i} className="h-32" />
 						))}
@@ -162,7 +162,7 @@ export default function BuilderProjects() {
 						</CardContent>
 					</Card>
 				) : (
-					<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+					<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 ">
 						{filteredProjects.map((project) => (
 							<Link key={project.id} href={`/builder/projects/${project.id}`}>
 								<Card className="h-full cursor-pointer transition-shadow hover:shadow-md">

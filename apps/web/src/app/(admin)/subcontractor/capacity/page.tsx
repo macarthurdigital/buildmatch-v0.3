@@ -1,9 +1,8 @@
-"use client";
-
+'use client';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import PortalLayout from '@/components/portal/PortalLayout';
+import PageHeader from '@/components/portal/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,7 +56,7 @@ export default function SubcontractorCapacity() {
   const fetchEntries = async () => {
     if (!profile) return;
     try {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('subcontractor_capacity')
         .select('*')
         .eq('profile_id', profile.id)
@@ -119,7 +118,7 @@ export default function SubcontractorCapacity() {
       };
 
       if (editingId) {
-        const { error } = await (supabase as any)
+        const { error } = await supabase
           .from('subcontractor_capacity')
           .update(payload)
           .eq('id', editingId);
@@ -130,7 +129,7 @@ export default function SubcontractorCapacity() {
           toast({ title: 'Limit reached', description: `Maximum ${MAX_ENTRIES} active capacity entries allowed.`, variant: 'destructive' });
           return;
         }
-        const { error } = await (supabase as any)
+        const { error } = await supabase
           .from('subcontractor_capacity')
           .insert(payload);
         if (error) throw error;
@@ -148,7 +147,7 @@ export default function SubcontractorCapacity() {
 
   const handleDelete = async (id: string) => {
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('subcontractor_capacity')
         .delete()
         .eq('id', id);
@@ -166,30 +165,27 @@ export default function SubcontractorCapacity() {
 
   if (loading) {
     return (
-      <PortalLayout type="subcontractor">
-        <div className="space-y-6">
-          <div className="h-8 w-48 bg-muted animate-pulse rounded" />
-          <Card><CardContent className="pt-6"><div className="h-48 bg-muted animate-pulse rounded-lg" /></CardContent></Card>
-        </div>
-      </PortalLayout>
+      <div className="space-y-6">
+        <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+        <Card><CardContent className="pt-6"><div className="h-48 bg-muted animate-pulse rounded-lg" /></CardContent></Card>
+      </div>
     );
   }
 
   return (
-    <PortalLayout type="subcontractor">
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Upcoming Capacity</h1>
-            <p className="text-muted-foreground">Let builders know when and where you're available for work</p>
-          </div>
-          {!showForm && activeEntries.length < MAX_ENTRIES && (
+    <div className="space-y-6">
+      <PageHeader
+        title="Upcoming Capacity"
+        description="Let builders know when and where you're available for work"
+        actions={
+          !showForm && activeEntries.length < MAX_ENTRIES ? (
             <Button onClick={() => setShowForm(true)} className="gap-2">
               <Plus className="h-4 w-4" />
               Add Capacity
             </Button>
-          )}
-        </div>
+          ) : undefined
+        }
+      />
 
         {/* Add / Edit Form */}
         {showForm && (
@@ -370,7 +366,6 @@ export default function SubcontractorCapacity() {
             ))}
           </div>
         )}
-      </div>
-    </PortalLayout>
+    </div>
   );
 }
