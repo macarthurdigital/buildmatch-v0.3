@@ -43,6 +43,7 @@ import {
 	createFetchWithTimeout,
 	isSupabaseConnectionTimeout,
 } from "@/lib/supabase-api";
+import { ensureStripeInvoiceInDepot } from "@/lib/invoices/ensure-stripe-invoice-in-depot";
 import type Stripe from "stripe";
 
 const SUPABASE_URL =
@@ -125,9 +126,17 @@ export async function POST(req: NextRequest) {
 
 		// Route to appropriate handler
 		switch (event.type) {
-			case WEBHOOK_EVENTS.PAYMENT_INTENT_SUCCEEDED:
+			case WEBHOOK_EVENTS.PAYMENT_INTENT_SUCCEEDED: {
 				await handlePaymentIntentSucceeded(admin, event);
+				const paymentIntent = event.data.object as Stripe.PaymentIntent;
+				try {
+					await ensureStripeInvoiceInDepot(admin, paymentIntent.id);
+				} catch (e) {
+					console.error("[Stripe webhook] ensureStripeInvoiceInDepot failed:", e);
+					throw e;
+				}
 				break;
+			}
 			case WEBHOOK_EVENTS.PAYMENT_INTENT_PAYMENT_FAILED:
 				await handlePaymentIntentFailed(admin, event);
 				break;

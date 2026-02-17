@@ -90,6 +90,12 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: effectivePendingCount,
     },
     {
+      href: "/builder/tender",
+      label: "Tenders",
+      icon: Search,
+      badge: 0,
+    },
+    {
       href: "/builder/messages",
       label: "Messages",
       icon: MessageSquare,
@@ -116,6 +122,13 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       href: "/subcontractor/my-jobs",
       label: "My Jobs",
       icon: Briefcase,
+      badge: 0,
+      group: "Jobs",
+    },
+    {
+      href: "/subcontractor/tender",
+      label: "Tenders",
+      icon: Search,
       badge: 0,
       group: "Jobs",
     },

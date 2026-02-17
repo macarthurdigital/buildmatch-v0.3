@@ -1,10 +1,12 @@
 "use client";
 import { format } from "date-fns";
 import {
+	AlertTriangle,
 	ArrowLeft,
 	Briefcase,
 	Building2,
 	ChevronRight,
+	FileText,
 	FolderOpen,
 	MapPin,
 	Plus,
@@ -14,8 +16,11 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import DefectListTab from "@/components/defects/DefectListTab";
 import ProjectInvoicesSection from "@/components/invoices/ProjectInvoicesSection";
+import FeatureGate from "@/components/portal/FeatureGate";
 import ProjectDocumentSection from "@/components/projects/ProjectDocumentSection";
+import ProjectReportTab from "@/components/reports/ProjectReportTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,7 +82,7 @@ export default function ProjectDetail() {
 				.order("created_at", { ascending: false });
 
 			if (jobsError) throw jobsError;
-			setJobs(jobsData as Job[]);
+			setJobs((jobsData ?? []) as unknown as Job[]);
 
 			// Fetch invoice count for this project (table may not be in generated types yet)
 			const { count } = await (supabase as any)
@@ -210,25 +215,25 @@ export default function ProjectDetail() {
 
 				{/* Stats */}
 				<div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-					<Card>
+					<Card className="bg-linear-to-br from-sky-100/80 to-sky-50/40 dark:from-sky-500/10 dark:to-sky-500/5">
 						<CardContent className="pt-6">
 							<div className="font-bold text-2xl">{jobs.length}</div>
 							<p className="text-muted-foreground text-sm">Total Jobs</p>
 						</CardContent>
 					</Card>
-					<Card>
+					<Card className="bg-linear-to-br from-amber-100/80 to-amber-50/40 dark:from-amber-500/10 dark:to-amber-500/5">
 						<CardContent className="pt-6">
 							<div className="font-bold text-2xl">{activeJobs.length}</div>
 							<p className="text-muted-foreground text-sm">Active Jobs</p>
 						</CardContent>
 					</Card>
-					<Card>
+					<Card className="bg-linear-to-br from-emerald-100/80 to-emerald-50/40 dark:from-emerald-500/10 dark:to-emerald-500/5">
 						<CardContent className="pt-6">
 							<div className="font-bold text-2xl">{completedJobs.length}</div>
 							<p className="text-muted-foreground text-sm">Completed</p>
 						</CardContent>
 					</Card>
-					<Card>
+					<Card className="bg-linear-to-br from-slate-100/80 to-slate-50/40 dark:from-slate-500/10 dark:to-slate-500/5">
 						<CardContent className="pt-6">
 							<div className="font-bold text-2xl">
 								{project.plans.length +
@@ -238,7 +243,7 @@ export default function ProjectDetail() {
 							<p className="text-muted-foreground text-sm">Documents</p>
 						</CardContent>
 					</Card>
-					<Card>
+					<Card className="bg-linear-to-br from-violet-100/80 to-violet-50/40 dark:from-violet-500/10 dark:to-violet-500/5">
 						<CardContent className="pt-6">
 							<div className="font-bold text-2xl">{invoiceCount}</div>
 							<p className="text-muted-foreground text-sm">Invoices</p>
@@ -260,14 +265,22 @@ export default function ProjectDetail() {
 					</Card>
 				)}
 
-				{/* Tabs for Jobs, Documents, and Invoices */}
+				{/* Tabs for Jobs, Documents, Invoices, Defects, Reports */}
 				<Tabs defaultValue="jobs">
-					<TabsList>
+					<TabsList className="flex-wrap">
 						<TabsTrigger value="jobs">Jobs ({jobs.length})</TabsTrigger>
 						<TabsTrigger value="documents">Documents</TabsTrigger>
 						<TabsTrigger value="invoices">
 							<Receipt className="mr-2 h-4 w-4" />
 							Invoices ({invoiceCount})
+						</TabsTrigger>
+						<TabsTrigger value="defects">
+							<AlertTriangle className="mr-2 h-4 w-4" />
+							Defects
+						</TabsTrigger>
+						<TabsTrigger value="reports">
+							<FileText className="mr-2 h-4 w-4" />
+							Reports
 						</TabsTrigger>
 					</TabsList>
 
@@ -358,6 +371,25 @@ export default function ProjectDetail() {
 								projectId={project.id}
 							/>
 						</div>
+					</TabsContent>
+
+					<TabsContent value="defects" className="mt-6">
+						<FeatureGate feature="defects">
+							<DefectListTab
+								projectId={project.id}
+								plans={project.plans}
+								jobs={jobs.map((j) => ({ id: j.id, title: j.title }))}
+							/>
+						</FeatureGate>
+					</TabsContent>
+
+					<TabsContent value="reports" className="mt-6">
+						<FeatureGate feature="project_reports">
+							<ProjectReportTab
+								projectId={project.id}
+								projectName={project.name}
+							/>
+						</FeatureGate>
 					</TabsContent>
 				</Tabs>
 			</div>

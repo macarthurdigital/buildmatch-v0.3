@@ -1,25 +1,28 @@
 export interface ProjectDocument {
-	id: string;
-	name: string;
-	url: string;
-	type: "plan" | "schedule" | "photo";
-	uploaded_at: string;
+  id: string;
+  name: string;
+  url: string;
+  type: 'plan' | 'schedule' | 'photo';
+  uploaded_at: string;
+  version?: number;
+  supersedes_id?: string | null;
+  is_current?: boolean;
 }
 
 export interface BuilderProject {
-	id: string;
-	builder_id: string;
-	name: string;
-	address: string;
-	suburb: string;
-	state: string;
-	site_access_details: string | null;
-	plans: ProjectDocument[];
-	schedules: ProjectDocument[];
-	photos: ProjectDocument[];
-	status: "active" | "completed" | "archived";
-	created_at: string;
-	updated_at: string;
+  id: string;
+  builder_id: string;
+  name: string;
+  address: string;
+  suburb: string;
+  state: string;
+  site_access_details: string | null;
+  plans: ProjectDocument[];
+  schedules: ProjectDocument[];
+  photos: ProjectDocument[];
+  status: 'active' | 'completed' | 'archived';
+  created_at: string;
+  updated_at: string;
 }
 
-export type ProjectStatus = "active" | "completed" | "archived";
+export type ProjectStatus = 'active' | 'completed' | 'archived';

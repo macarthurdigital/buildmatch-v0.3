@@ -375,21 +375,27 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
 
       if (itemsError) throw itemsError;
 
-      // Merge subcontractor invoice PDFs into a bundled document
+      // Merge subcontractor invoice PDFs into a bundled document (Next.js API)
       const fileUrls = selectedInvoices.map(si => si.file_url).filter(url => url && url !== 'auto-generated' && url.startsWith('http'));
       if (fileUrls.length > 0) {
         try {
-          const { error: mergeError } = await supabase.functions.invoke('merge-invoices-pdf', {
-            body: {
+          const { data: { session } } = await supabase.auth.getSession();
+          const res = await fetch('/api/invoices/merge-client-pdf', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+            },
+            body: JSON.stringify({
               clientInvoiceId: invoiceData.id,
               projectId,
               invoiceNumber: invoiceNumber || invoiceData.invoice_number,
               fileUrls,
-            },
+            }),
           });
-          
-          if (mergeError) {
-            logger.error('Error merging PDFs:', mergeError);
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            logger.error('Error merging PDFs:', err);
             toast.warning('Invoice created, but PDF bundle failed. You can still access individual invoices.');
           }
         } catch (mergeErr) {
