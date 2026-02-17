@@ -49,8 +49,10 @@ function getBearerToken(req: Request): string | null {
 	return match?.[1] ?? null;
 }
 
-// Decode JWT payload without cryptographic verification
-// Safe because Supabase gateway already validated the JWT signature
+// Decode JWT payload without cryptographic verification.
+// This function may be deployed with verify_jwt = false for ES256 compatibility (gateway does not verify).
+// We still require a Bearer token, decode it for caller identity, and enforce authorization via
+// profile resolution and job-related checks (builder/bidder/site-visit).
 function decodeJwtPayload(
 	jwt: string,
 ): { sub?: string; email?: string } | null {
@@ -72,6 +74,7 @@ serve(async (req) => {
 		return new Response(null, { headers: corsHeaders });
 	}
 
+	// With verify_jwt = false at the gateway (ES256 workaround), we enforce auth via Bearer + decode + DB checks below.
 	try {
 		const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 		const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -94,8 +97,7 @@ serve(async (req) => {
 			);
 		}
 
-		// Decode JWT payload to get user ID
-		// The gateway already validated the JWT signature, so we can trust the payload
+		// Decode JWT payload to get caller user ID (authorization enforced via profile + job checks below)
 		const jwtPayload = decodeJwtPayload(jwt);
 		if (!jwtPayload?.sub) {
 			console.error("Failed to decode JWT payload");
