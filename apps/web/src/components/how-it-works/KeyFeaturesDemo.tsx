@@ -251,19 +251,19 @@ export function KeyFeaturesDemo() {
 
           {/* Tabs */}
           <Tabs defaultValue="builder" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-8 h-auto p-1.5 bg-muted">
+            <TabsList className="grid w-full grid-cols-2 mb-8 h-16! sm:h-16 p-1.5 bg-muted items-stretch">
               <TabsTrigger 
                 value="builder" 
-                className="flex items-center gap-2 py-3 sm:py-4 text-sm sm:text-base font-medium data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-sm"
+                className="h-full min-h-0 flex items-center justify-center gap-2 text-sm sm:text-base font-medium data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-sm"
               >
-                <HardHat className="w-4 h-4 sm:w-5 sm:h-5" />
+                <HardHat className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                 <span>For Builders</span>
               </TabsTrigger>
               <TabsTrigger 
                 value="subcontractor" 
-                className="flex items-center gap-2 py-3 sm:py-4 text-sm sm:text-base font-medium data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-sm"
+                className="h-full min-h-0 flex items-center justify-center gap-2 text-sm sm:text-base font-medium data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-sm"
               >
-                <Wrench className="w-4 h-4 sm:w-5 sm:h-5" />
+                <Wrench className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                 <span>For Subcontractors</span>
               </TabsTrigger>
             </TabsList>

@@ -88,7 +88,7 @@ export default function Contact() {
 											href="tel:1300123456"
 											className="text-muted-foreground transition-colors hover:text-accent"
 										>
-											1300 123 456
+											+61 408 803 079
 										</a>
 									</div>
 								</div>

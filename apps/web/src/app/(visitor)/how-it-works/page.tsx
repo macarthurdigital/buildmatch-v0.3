@@ -188,7 +188,7 @@ export default function HowItWorks() {
 
             {/* CTA */}
             <div className="text-center mt-8 sm:mt-10">
-              <Button variant="accent" size="lg" asChild>
+              <Button variant="hero" size="lg" asChild>
                 <Link href="/signup/subcontractor">
                   Apply for Membership
                   <ArrowRight className="w-5 h-5" />
@@ -228,7 +228,7 @@ export default function HowItWorks() {
             Join Australia's most exclusive network of elite construction professionals. Vetted & referred.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button variant="accent" size="lg" asChild>
+            <Button variant="hero" size="lg" asChild>
               <Link href="/signup/builder">
                 Apply as Builder
                 <ArrowRight className="w-5 h-5" />

@@ -14,6 +14,13 @@ export interface CommissionRuleOutput {
   discountApplied: boolean;
 }
 
+export interface CommissionRateAndFeeResult {
+  commissionRate: number;
+  reason: CommissionRuleOutput['reason'];
+  discountApplied: boolean;
+  applicationFeeInCents: number;
+}
+
 /**
  * Platform commission rules:
  * - Base 10%
@@ -41,4 +48,30 @@ export function getCommissionRate(input: CommissionRuleInput): CommissionRuleOut
   const finalRate = discountApplied ? baseRate * mult : baseRate;
 
   return { baseRate, finalRate, reason, discountApplied };
+}
+
+/**
+ * Returns the commission rate (from existing rules) and the platform application fee in cents
+ * for a given payment amount. Used by the payment-intents API to set Stripe application_fee_amount.
+ */
+export function getCommissionRateAndFee(
+  amountInCents: number,
+  jobAmountExGst: number,
+  completedJobsWithBuilder: number,
+  discountMultiplier?: number | null,
+): CommissionRateAndFeeResult {
+  const result = getCommissionRate({
+    amountExGst: jobAmountExGst,
+    completedJobsWithBuilder,
+    discountMultiplier,
+  });
+  const amount = Number.isFinite(amountInCents) ? amountInCents : 0;
+  const rate = Number.isFinite(result.finalRate) ? result.finalRate : 0;
+  const applicationFeeInCents = Math.max(0, Math.round(amount * rate));
+  return {
+    commissionRate: result.finalRate,
+    reason: result.reason,
+    discountApplied: result.discountApplied,
+    applicationFeeInCents,
+  };
 }
