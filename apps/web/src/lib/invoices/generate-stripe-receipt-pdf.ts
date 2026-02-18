@@ -11,6 +11,8 @@ export interface StripeReceiptPayload {
   paidAt: Date | string;
   description?: string;
   stripePaymentIntentId: string;
+  /** Platform fee in cents; when present and > 0, receipt shows itemised work + fee + total */
+  applicationFeeAmountCents?: number;
 }
 
 /**
@@ -83,7 +85,11 @@ export async function generateStripeReceiptPdf(
   });
   y -= 45;
 
-  // Amount
+  // Amount section (itemised when fee present, else single line)
+  const feeCents = Number(payload.applicationFeeAmountCents ?? 0);
+  const totalCents = Number(payload.amount);
+  const showItemised = feeCents > 0 && totalCents >= feeCents;
+
   page.drawLine({
     start: { x: 50, y: y + 10 },
     end: { x: width - 50, y: y + 10 },
@@ -91,20 +97,90 @@ export async function generateStripeReceiptPdf(
     color: rgb(0.85, 0.85, 0.85),
   });
   y -= 22;
-  page.drawText("Amount paid", {
-    x: 50,
-    y,
-    size: 11,
-    font: helvetica,
-    color: rgb(0.4, 0.4, 0.4),
-  });
-  page.drawText(formatCurrency(payload.amount), {
-    x: width - 150,
-    y,
-    size: 16,
-    font: helveticaBold,
-    color: rgb(0.1, 0.1, 0.1),
-  });
+
+  const amountRightX = width - 150;
+
+  if (showItemised) {
+    const workCents = totalCents - feeCents;
+    const workDollars = workCents / 100;
+    const feeDollars = feeCents / 100;
+    const totalDollars = totalCents / 100;
+
+    // Line 1: work (description)
+    page.drawText(descLines, {
+      x: 50,
+      y,
+      size: 11,
+      font: helvetica,
+      color: rgb(0.2, 0.2, 0.2),
+    });
+    page.drawText(formatCurrency(workDollars), {
+      x: amountRightX,
+      y,
+      size: 11,
+      font: helvetica,
+      color: rgb(0.2, 0.2, 0.2),
+    });
+    y -= 20;
+
+    // Line 2: BuildMatch platform fee
+    page.drawText("BuildMatch platform fee", {
+      x: 50,
+      y,
+      size: 11,
+      font: helvetica,
+      color: rgb(0.2, 0.2, 0.2),
+    });
+    page.drawText(formatCurrency(feeDollars), {
+      x: amountRightX,
+      y,
+      size: 11,
+      font: helvetica,
+      color: rgb(0.2, 0.2, 0.2),
+    });
+    y -= 22;
+
+    // Divider above total
+    page.drawLine({
+      start: { x: 50, y: y + 10 },
+      end: { x: width - 50, y: y + 10 },
+      thickness: 1,
+      color: rgb(0.85, 0.85, 0.85),
+    });
+    y -= 22;
+
+    // Total paid
+    page.drawText("Total paid", {
+      x: 50,
+      y,
+      size: 11,
+      font: helvetica,
+      color: rgb(0.4, 0.4, 0.4),
+    });
+    page.drawText(formatCurrency(totalDollars), {
+      x: amountRightX,
+      y,
+      size: 16,
+      font: helveticaBold,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+  } else {
+    const totalDollars = totalCents / 100;
+    page.drawText("Amount paid", {
+      x: 50,
+      y,
+      size: 11,
+      font: helvetica,
+      color: rgb(0.4, 0.4, 0.4),
+    });
+    page.drawText(formatCurrency(totalDollars), {
+      x: amountRightX,
+      y,
+      size: 16,
+      font: helveticaBold,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+  }
 
   return doc.save();
 }

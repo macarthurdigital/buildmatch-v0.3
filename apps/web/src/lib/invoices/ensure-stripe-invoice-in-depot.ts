@@ -21,7 +21,7 @@ export async function ensureStripeInvoiceInDepot(
 ): Promise<void> {
 	const { data: piRow, error: piError } = await admin
 		.from("payment_intents")
-		.select("id, job_id, milestone_id, amount, created_at")
+		.select("id, job_id, milestone_id, amount, application_fee_amount, created_at")
 		.eq("stripe_payment_intent_id", stripePaymentIntentId)
 		.maybeSingle();
 
@@ -67,6 +67,7 @@ export async function ensureStripeInvoiceInDepot(
 		paidAt: piRow.created_at,
 		description,
 		stripePaymentIntentId,
+		applicationFeeAmountCents: Number(piRow.application_fee_amount ?? 0),
 	});
 
 	const path = `stripe-invoices/${piRow.job_id}/${stripePaymentIntentId}.pdf`;

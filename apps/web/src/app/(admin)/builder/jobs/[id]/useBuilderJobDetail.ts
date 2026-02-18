@@ -116,6 +116,8 @@ export function useBuilderJobDetail(id: string | undefined) {
 		useState(false);
 	const [pendingAcceptBid, setPendingAcceptBid] =
 		useState<BidWithSubcontractor | null>(null);
+	const [pendingReviewsRequiredOpen, setPendingReviewsRequiredOpen] =
+		useState(false);
 
 	const fetchJobDetails = useCallback(async () => {
 		if (!id) return;
@@ -340,11 +342,19 @@ export function useBuilderJobDetail(id: string | undefined) {
 						fetchJobDetails();
 					} catch (error: any) {
 						logger.error("Error accepting hourly bid:", error);
-						toast({
-							title: "Error",
-							description: error.message || "Something went wrong",
-							variant: "destructive",
-						});
+						const msg = error?.message ?? "";
+						if (
+							msg.includes("awaiting review") ||
+							msg.includes("leave a review")
+						) {
+							setPendingReviewsRequiredOpen(true);
+						} else {
+							toast({
+								title: "Error",
+								description: msg || "Something went wrong",
+								variant: "destructive",
+							});
+						}
 					}
 				})();
 			} else {
@@ -462,11 +472,19 @@ export function useBuilderJobDetail(id: string | undefined) {
 				fetchJobDetails();
 			} catch (error: any) {
 				logger.error("Error accepting bid:", error);
-				toast({
-					title: "Error",
-					description: error.message || "Something went wrong",
-					variant: "destructive",
-				});
+				const msg = error?.message ?? "";
+				if (
+					msg.includes("awaiting review") ||
+					msg.includes("leave a review")
+				) {
+					setPendingReviewsRequiredOpen(true);
+				} else {
+					toast({
+						title: "Error",
+						description: msg || "Something went wrong",
+						variant: "destructive",
+					});
+				}
 				throw error;
 			}
 		},
@@ -1328,6 +1346,9 @@ export function useBuilderJobDetail(id: string | undefined) {
 		pendingAcceptBid,
 		completePendingAcceptAfterPaymentMethodAdded,
 		cancelPaymentMethodRequired,
+		// Pending reviews required (block accept until reviews left)
+		pendingReviewsRequiredOpen,
+		setPendingReviewsRequiredOpen,
 		// Refund amount setter
 		setRefundAmount: useCallback((amount: number) => {
 			setRefundConfirm((prev) =>

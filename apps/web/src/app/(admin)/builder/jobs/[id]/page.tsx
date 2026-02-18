@@ -11,6 +11,7 @@ import MilestoneSetupDialog from "@/components/milestones/MilestoneSetupDialog";
 import TenderComparisonDialog from "@/components/bids/TenderComparisonDialog";
 import { RefundRequestsDialog } from "@/components/refunds/RefundRequestsDialog";
 import ReviewPromptCard from "@/components/reviews/ReviewPromptCard";
+import { PendingReviewsRequiredDialog } from "@/components/reviews/PendingReviewsRequiredDialog";
 import { EscalationBanner } from "@/components/trust-safety/EscalationBanner";
 import { StripeDisputesCard } from "@/components/trust-safety/StripeDisputesCard";
 import VariationRequestDialog from "@/components/variations/VariationRequestDialog";
@@ -300,6 +301,11 @@ export default function BuilderJobDetail() {
 				}}
 				onSuccess={data.completePendingAcceptAfterPaymentMethodAdded}
 				onCancel={data.cancelPaymentMethodRequired}
+			/>
+
+			<PendingReviewsRequiredDialog
+				open={data.pendingReviewsRequiredOpen}
+				onOpenChange={data.setPendingReviewsRequiredOpen}
 			/>
 
 			{data.job && profile && (

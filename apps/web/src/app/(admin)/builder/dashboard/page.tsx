@@ -23,6 +23,7 @@ import { useBuilderPaymentStatus } from "@/hooks/useBuilderPaymentStatus";
 import { useBuilderSubscription } from "@/hooks/useBuilderSubscription";
 import { useProfileRating } from "@/hooks/useProfileRating";
 import { TRADE_TYPE_LABELS } from "@/lib/types";
+import UpcomingCapacityPanel from "@/components/builder/UpcomingCapacityPanel";
 
 export default function BuilderDashboard() {
 	const { profile } = useAuth();
@@ -303,6 +304,9 @@ export default function BuilderDashboard() {
 						</CardContent>
 					</Card>
 				</div>
+
+				{/* Upcoming Capacity Panel */}
+				<UpcomingCapacityPanel />
 			</div>
 	);
 }
