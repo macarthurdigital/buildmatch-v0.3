@@ -40,13 +40,13 @@ export default function SubcontractorTenders() {
     if (!profile) return;
     try {
       // Get tenders I'm invited to
-      const { data: invites, error: invErr } = await supabase
+      const { data: invites, error: invErr } = await (supabase as any)
         .from('tender_invites')
         .select('tender_id')
         .eq('subcontractor_id', profile.id);
 
       if (invErr) throw invErr;
-      const tenderIds = (invites || []).map(i => i.tender_id);
+      const tenderIds = (invites || []).map((i: any) => i.tender_id);
 
       if (tenderIds.length === 0) {
         setTenders([]);
@@ -55,7 +55,7 @@ export default function SubcontractorTenders() {
       }
 
       // Fetch tender details with builder info
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('tenders')
         .select('*, builder:profiles!tenders_builder_id_fkey(full_name, company_name)')
         .in('id', tenderIds)
@@ -64,15 +64,15 @@ export default function SubcontractorTenders() {
       if (error) throw error;
 
       // Check which tenders I've already responded to
-      const { data: responses } = await supabase
+      const { data: responses } = await (supabase as any)
         .from('tender_responses')
         .select('tender_id')
         .eq('subcontractor_id', profile.id)
         .in('tender_id', tenderIds);
 
-      const respondedSet = new Set((responses || []).map(r => r.tender_id));
+      const respondedSet = new Set((responses || []).map((r: any) => r.tender_id));
 
-      setTenders((data || []).map(t => ({
+      setTenders((data || []).map((t: any) => ({
         id: t.id,
         title: t.title,
         description: t.description,
@@ -127,7 +127,7 @@ export default function SubcontractorTenders() {
         ) : (
           <div className="space-y-4">
             {tenders.map(tender => (
-              <Link key={tender.id} to={`/subcontractor/tenders/${tender.id}`}>
+              <Link key={tender.id} href={`/subcontractor/tender/${tender.id}`}>
                 <Card className="hover:shadow-md transition-shadow cursor-pointer">
                   <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">

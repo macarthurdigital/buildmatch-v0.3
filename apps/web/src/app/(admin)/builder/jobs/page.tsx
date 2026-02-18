@@ -44,7 +44,7 @@ export default function BuilderJobs() {
 				.order("created_at", { ascending: false });
 
 			if (error) throw error;
-			setJobs(data as Job[]);
+			setJobs(data as unknown as Job[]);
 		} catch (error) {
 			logger.error("Error fetching jobs:", error);
 		} finally {

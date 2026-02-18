@@ -64,21 +64,21 @@ export default function SubcontractorTenderDetail() {
     if (!id || !profile) return;
     try {
       const [tenderRes, responseRes, scopeRes] = await Promise.all([
-        supabase.from('tenders').select('*').eq('id', id).single(),
-        supabase.from('tender_responses').select('*').eq('tender_id', id).eq('subcontractor_id', profile.id).maybeSingle(),
-        supabase.from('tender_scope_items').select('*').eq('tender_id', id).order('order_index'),
+        (supabase as any).from('tenders').select('*').eq('id', id).single(),
+        (supabase as any).from('tender_responses').select('*').eq('tender_id', id).eq('subcontractor_id', profile.id).maybeSingle(),
+        (supabase as any).from('tender_scope_items').select('*').eq('tender_id', id).order('order_index'),
       ]);
 
       if (tenderRes.error) throw tenderRes.error;
-      setTender({ ...tenderRes.data, trade_types: tenderRes.data.trade_types as TradeType[] });
-      setScopeItems((scopeRes.data || []) as ScopeItem[]);
+      setTender({ ...tenderRes.data, trade_types: (tenderRes.data as any).trade_types as TradeType[] });
+      setScopeItems((scopeRes.data || []) as unknown as ScopeItem[]);
 
       if (responseRes.data) {
         setExistingResponse(responseRes.data);
-        setNotes(responseRes.data.notes || '');
+        setNotes((responseRes.data as any).notes || '');
 
         // Load existing line items
-        const { data: existingLineItems } = await supabase
+        const { data: existingLineItems } = await (supabase as any)
           .from('tender_response_line_items')
           .select('*')
           .eq('response_id', responseRes.data.id)
@@ -94,10 +94,10 @@ export default function SubcontractorTenderDetail() {
             is_additional: li.is_additional,
           })));
         } else {
-          initLineItemsFromScope(scopeRes.data || []);
+          initLineItemsFromScope((scopeRes.data || []) as unknown as ScopeItem[]);
         }
       } else {
-        initLineItemsFromScope(scopeRes.data || []);
+        initLineItemsFromScope((scopeRes.data || []) as unknown as ScopeItem[]);
       }
     } catch (error) {
       logger.error('Error fetching tender:', error);
@@ -166,14 +166,14 @@ export default function SubcontractorTenderDetail() {
       let responseId: string;
 
       if (existingResponse) {
-        const { error } = await supabase.from('tender_responses').update(payload).eq('id', existingResponse.id);
+        const { error } = await (supabase as any).from('tender_responses').update(payload).eq('id', existingResponse.id);
         if (error) throw error;
         responseId = existingResponse.id;
 
         // Delete old line items
-        await supabase.from('tender_response_line_items').delete().eq('response_id', responseId);
+        await (supabase as any).from('tender_response_line_items').delete().eq('response_id', responseId);
       } else {
-        const { data, error } = await supabase.from('tender_responses').insert(payload).select('id').single();
+        const { data, error } = await (supabase as any).from('tender_responses').insert(payload).select('id').single();
         if (error) throw error;
         responseId = data.id;
       }
@@ -195,7 +195,7 @@ export default function SubcontractorTenderDetail() {
           }));
 
         if (validItems.length > 0) {
-          const { error: liErr } = await supabase.from('tender_response_line_items').insert(validItems as any);
+          const { error: liErr } = await (supabase as any).from('tender_response_line_items').insert(validItems as any);
           if (liErr) throw liErr;
         }
       }

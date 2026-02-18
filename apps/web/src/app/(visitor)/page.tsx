@@ -39,7 +39,7 @@ const Index = () => {
 
 						<div className="mt-6 text-center sm:mt-8">
 							<Button
-								variant="accent"
+								variant="hero"
 								size="lg"
 								className="w-full sm:w-auto"
 								asChild

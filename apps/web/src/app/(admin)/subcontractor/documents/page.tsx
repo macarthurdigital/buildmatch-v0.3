@@ -56,7 +56,6 @@ export default function SubcontractorDocuments() {
   };
 
   return (
-    <PortalLayout type="subcontractor">
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold">Document Depository</h1>
@@ -111,6 +110,5 @@ export default function SubcontractorDocuments() {
           </div>
         )}
       </div>
-    </PortalLayout>
   );
 }

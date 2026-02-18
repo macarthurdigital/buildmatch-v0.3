@@ -129,13 +129,13 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('is_gst_registered, abn, payment_bsb, payment_account_number, payment_account_name, payment_instructions, company_logo_url, company_name')
+        .select('abn, payment_bsb, payment_account_number, payment_account_name, payment_instructions, company_logo_url, company_name')
         .eq('id', profile.id)
         .single();
       
       if (!error && data) {
-        setIsGstRegistered(data.is_gst_registered || false);
-        setIncludeGst(data.is_gst_registered || false);
+        setIsGstRegistered(false); // Default to false since column doesn't exist
+        setIncludeGst(false);
         setBuilderAbn((data as any).abn || '');
         setPaymentBsb((data as any).payment_bsb || '');
         setPaymentAccountNumber((data as any).payment_account_number || '');
@@ -156,7 +156,9 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
   const fetchData = async () => {
     try {
       // Fetch client invoices
-      const { data: clientData, error: clientError } = await supabase
+      const { data: clientData, error: clientError } = await (
+        supabase as unknown as { from: (t: string) => { select: (s: string) => { eq: (c: string, v: string) => { order: (c: string, o: any) => Promise<{ data: any; error: any }> } } } }
+      )
         .from('client_invoices')
         .select('*')
         .eq('project_id', projectId)
@@ -165,7 +167,9 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
       if (clientError) throw clientError;
 
       // Fetch sub invoices with job info and file URLs
-      const { data: subData, error: subError } = await supabase
+      const { data: subData, error: subError } = await (
+        supabase as unknown as { from: (t: string) => { select: (s: string) => { eq: (c: string, v: string) => { order: (c: string, o: any) => Promise<{ data: any; error: any }> } } } }
+      )
         .from('project_invoices')
         .select(`
           id, description, amount, invoice_date, job_id, file_url, file_name,
@@ -178,12 +182,14 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
       if (subError) throw subError;
 
       // Get all client invoice items to identify linked invoices
-      const { data: allItems } = await supabase
+      const { data: allItems } = await (
+        supabase as unknown as { from: (t: string) => { select: (s: string) => { in: (c: string, v: any[]) => Promise<{ data: any; error: any }> } } }
+      )
         .from('client_invoice_items')
         .select('*')
-        .in('client_invoice_id', (clientData || []).map(c => c.id));
+        .in('client_invoice_id', (clientData || []).map((c: any) => c.id));
 
-      const linkedIds = new Set((allItems || []).map(item => item.project_invoice_id));
+      const linkedIds = new Set((allItems || []).map((item: any) => item.project_invoice_id));
 
       // Format sub invoices and identify pending ones
       const formattedSubInvoices = (subData || []).map((inv: any) => ({
@@ -204,7 +210,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
 
       // Enhance client invoices with their items
       const enhancedClientInvoices = (clientData || []).map((ci: any) => {
-        const items = (allItems || []).filter(item => item.client_invoice_id === ci.id);
+        const items = (allItems || []).filter((item: any) => item.client_invoice_id === ci.id);
         return { ...ci, items };
       });
 
@@ -319,7 +325,9 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
       const shareToken = generateShareToken();
 
       // Create client invoice
-      const { data: invoiceData, error: invoiceError } = await supabase
+      const { data: invoiceData, error: invoiceError } = await (
+        supabase as unknown as { from: (t: string) => { insert: (v: any) => { select: () => { single: () => Promise<{ data: any; error: any }> } } } }
+      )
         .from('client_invoices')
         .insert({
           project_id: projectId,
@@ -345,7 +353,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
           payment_instructions: paymentInstructions || null,
           builder_abn: builderAbn || null,
           company_logo_url: builderLogoUrl || null,
-        } as any)
+        })
         .select()
         .single();
 
@@ -369,7 +377,10 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
         };
       });
 
-      const { error: itemsError } = await supabase
+      // client_invoice_items not in generated Supabase types; table exists in DB
+      const { error: itemsError } = await (
+        supabase as unknown as { from: (t: string) => { insert: (v: unknown) => Promise<{ error: unknown }> } }
+      )
         .from('client_invoice_items')
         .insert(itemsToInsert);
 
@@ -427,7 +438,9 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
     if (!confirm('Are you sure you want to delete this client invoice?')) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await (
+        supabase as unknown as { from: (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<{ error: any }> } } }
+      )
         .from('client_invoices')
         .delete()
         .eq('id', invoiceId);
@@ -471,7 +484,9 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
       
       // Optionally save the email to the invoice for future use
       try {
-        await supabase
+        await (
+          supabase as unknown as { from: (t: string) => { update: (v: any) => { eq: (c: string, v: string) => Promise<{ error: any }> } } }
+        )
           .from('client_invoices')
           .update({ client_email: emailTo })
           .eq('id', invoice.id);

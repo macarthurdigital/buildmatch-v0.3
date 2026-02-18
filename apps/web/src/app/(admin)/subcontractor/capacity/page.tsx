@@ -56,7 +56,9 @@ export default function SubcontractorCapacity() {
   const fetchEntries = async () => {
     if (!profile) return;
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (
+        supabase as unknown as { from: (t: string) => { select: (s: string) => { eq: (c: string, v: string) => { order: (c: string, o: any) => Promise<{ data: any; error: any }> } } } }
+      )
         .from('subcontractor_capacity')
         .select('*')
         .eq('profile_id', profile.id)
@@ -118,7 +120,9 @@ export default function SubcontractorCapacity() {
       };
 
       if (editingId) {
-        const { error } = await supabase
+        const { error } = await (
+          supabase as unknown as { from: (t: string) => { update: (v: any) => { eq: (c: string, v: string) => Promise<{ error: any }> } } }
+        )
           .from('subcontractor_capacity')
           .update(payload)
           .eq('id', editingId);
@@ -129,7 +133,9 @@ export default function SubcontractorCapacity() {
           toast({ title: 'Limit reached', description: `Maximum ${MAX_ENTRIES} active capacity entries allowed.`, variant: 'destructive' });
           return;
         }
-        const { error } = await supabase
+        const { error } = await (
+          supabase as unknown as { from: (t: string) => { insert: (v: any) => Promise<{ error: any }> } }
+        )
           .from('subcontractor_capacity')
           .insert(payload);
         if (error) throw error;
@@ -147,7 +153,9 @@ export default function SubcontractorCapacity() {
 
   const handleDelete = async (id: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await (
+        supabase as unknown as { from: (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<{ error: any }> } } }
+      )
         .from('subcontractor_capacity')
         .delete()
         .eq('id', id);

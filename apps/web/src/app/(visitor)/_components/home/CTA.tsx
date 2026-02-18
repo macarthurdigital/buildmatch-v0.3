@@ -20,7 +20,7 @@ export function CTA() {
 
 					<div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
 						<Button
-							variant="success"
+							variant="outline"
 							size="lg"
 							className="w-full sm:w-auto"
 							asChild
@@ -31,7 +31,7 @@ export function CTA() {
 							</Link>
 						</Button>
 						<Button
-							variant="outline"
+							variant="hero"
 							size="lg"
 							className="w-full border-foreground/20 hover:bg-foreground/5 sm:w-auto"
 							asChild
