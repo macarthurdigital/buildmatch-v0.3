@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar, Clock, CheckCircle2, XCircle, MapPin, Building } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
+import { toast } from '@/hooks/use-toast';
 import { TRADE_TYPE_LABELS } from '@/lib/types';
 import { logger } from '@/lib/logger';
 
@@ -87,7 +88,16 @@ export default function SubcontractorSiteVisitsTab() {
       .update({ status: 'rejected' })
       .eq('id', visitId)
       .eq('subcontractor_id', profile!.id);
-    if (!error) fetchVisits();
+    if (error) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+      return;
+    }
+    toast({ title: 'Cancelled', description: 'Site visit request cancelled' });
+    fetchVisits();
   };
 
   if (loading) {
@@ -140,7 +150,7 @@ export default function SubcontractorSiteVisitsTab() {
                 </Badge>
                 {visit.job?.trade_type && (
                   <Badge variant="secondary">
-                    {TRADE_TYPE_LABELS[visit.job.trade_type as keyof typeof TRADE_TYPE_LABELS]}
+                    {TRADE_TYPE_LABELS[visit.job.trade_type as keyof typeof TRADE_TYPE_LABELS] ?? visit.job.trade_type}
                   </Badge>
                 )}
               </div>
@@ -204,7 +214,12 @@ export default function SubcontractorSiteVisitsTab() {
                 <Link href={`/subcontractor/jobs/${visit.job_id}`}>View Job</Link>
               </Button>
               {visit.status === 'pending' && (
-                <Button size="sm" variant="ghost" onClick={() => handleCancel(visit.id)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => handleCancel(visit.id)}
+                >
                   Cancel
                 </Button>
               )}

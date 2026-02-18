@@ -158,12 +158,12 @@ export default function Pricing() {
 							Lower rates the more you work with each builder
 						</p>
 					</div>
-					<div className="mx-auto grid max-w-3xl gap-8 md:grid-cols-2">
+					<div className="mx-auto grid max-w-3xl gap-8 md:grid-cols-2 ">
 						{subcontractorPlans.map((plan) => (
 							<div
 								key={plan.name}
 								className={cn(
-									"relative rounded-2xl border p-8 transition-all",
+									"relative rounded-2xl border p-8 transition-all flex flex-col justify-between",
 									plan.popular
 										? "border-accent bg-card shadow-accent"
 										: "border-border bg-card shadow-soft",
@@ -175,31 +175,32 @@ export default function Pricing() {
 									</span>
 								)}
 
-								<h3 className="mb-2 font-bold text-foreground text-xl">
-									{plan.name}
-								</h3>
-								<p className="mb-4 text-muted-foreground text-sm">
-									{plan.description}
-								</p>
-
-								<div className="mb-2">
-									<span className="font-extrabold text-3xl text-foreground">
-										{plan.price}
-									</span>
-									{plan.period && (
-										<span className="text-muted-foreground">
-											{" "}
-											{plan.period}
+								<div>
+									<h3 className="mb-2 font-bold text-foreground text-xl">
+										{plan.name}
+									</h3>
+									<p className="mb-4 text-muted-foreground text-sm">
+										{plan.description}
+									</p>
+									<div className="mb-2">
+										<span className="font-extrabold text-3xl text-foreground">
+											{plan.price}
 										</span>
+										{plan.period && (
+											<span className="text-muted-foreground">
+												{" "}
+												{plan.period}
+											</span>
+										)}
+									</div>
+									{plan.highlight && (
+										<p className="mb-6 font-medium text-accent text-sm">
+											{plan.highlight}
+										</p>
 									)}
 								</div>
-								{plan.highlight && (
-									<p className="mb-6 font-medium text-accent text-sm">
-										{plan.highlight}
-									</p>
-								)}
 
-								<ul className="mb-8 space-y-3">
+								<ul className="mb-8 space-y-3 flex-1">
 									{plan.features.map((feature) => (
 										<li key={feature} className="flex items-start gap-3">
 											<Check className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
@@ -210,7 +211,7 @@ export default function Pricing() {
 
 								<Button
 									asChild
-									variant={plan.popular ? "accent" : "outline"}
+									variant={plan.popular ? "hero" : "outline"}
 									className="w-full"
 									size="lg"
 								>
@@ -255,7 +256,7 @@ export default function Pricing() {
 							<div
 								key={plan.name}
 								className={cn(
-									"relative rounded-2xl border p-8 transition-all",
+									"relative rounded-2xl border p-8 transition-all flex flex-col justify-between",
 									plan.popular
 										? "border-accent bg-card shadow-accent"
 										: "border-border bg-card shadow-soft",
@@ -267,31 +268,32 @@ export default function Pricing() {
 									</span>
 								)}
 
-								<h3 className="mb-2 font-bold text-foreground text-xl">
-									{plan.name}
-								</h3>
-								<p className="mb-4 text-muted-foreground text-sm">
-									{plan.description}
-								</p>
-
-								<div className="mb-2">
-									<span className="font-extrabold text-4xl text-foreground">
-										{plan.price}
-									</span>
-									{plan.period && (
-										<span className="text-muted-foreground">
-											{" "}
-											{plan.period}
+								<div>
+									<h3 className="mb-2 font-bold text-foreground text-xl">
+										{plan.name}
+									</h3>
+									<p className="mb-4 text-muted-foreground text-sm">
+										{plan.description}
+									</p>
+									<div className="mb-2">
+										<span className="font-extrabold text-4xl text-foreground">
+											{plan.price}
 										</span>
+										{plan.period && (
+											<span className="text-muted-foreground">
+												{" "}
+												{plan.period}
+											</span>
+										)}
+									</div>
+									{plan.highlight && (
+										<p className="mb-6 font-medium text-accent text-sm">
+											{plan.highlight}
+										</p>
 									)}
 								</div>
-								{plan.highlight && (
-									<p className="mb-6 font-medium text-accent text-sm">
-										{plan.highlight}
-									</p>
-								)}
 
-								<ul className="mb-8 space-y-3">
+								<ul className="mb-8 space-y-3 flex-1">
 									{plan.features.map((feature) => (
 										<li key={feature} className="flex items-start gap-3">
 											<Check className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
@@ -302,7 +304,7 @@ export default function Pricing() {
 
 								<Button
 									asChild
-									variant={plan.popular ? "accent" : "outline"}
+									variant={plan.popular ? "hero" : "outline"}
 									className="w-full"
 									size="lg"
 								>

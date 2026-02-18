@@ -1,14 +1,17 @@
-import { Copy, Link as LinkIcon } from "lucide-react";
+import { Copy, Link as LinkIcon, UserPlus } from "lucide-react";
 import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { InviteRow } from "./types";
+import type { CompanyRole, InviteRow } from "./types";
+import { COMPANY_ROLE_LABELS } from "./types";
 
 interface InviteListItemProps {
 	invite: InviteRow;
 	inviteLink: string;
 	onCopyCode: (code: string) => void;
 	onCopyLink: (link: string) => void;
+	onCopyClaimLink?: (link: string) => void;
+	onCancel?: () => void;
 }
 
 export const InviteListItem = memo(function InviteListItem({
@@ -16,7 +19,14 @@ export const InviteListItem = memo(function InviteListItem({
 	inviteLink,
 	onCopyCode,
 	onCopyLink,
+	onCopyClaimLink,
+	onCancel,
 }: InviteListItemProps) {
+	const claimLink =
+		typeof window !== "undefined" && invite.claim_token
+			? `${window.location.origin}/join-company?token=${invite.claim_token}`
+			: "";
+
 	return (
 		<div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
 			<div className="min-w-0 flex-1 space-y-1">
@@ -24,10 +34,10 @@ export const InviteListItem = memo(function InviteListItem({
 					<span className="min-w-0 truncate font-medium text-foreground text-sm">
 						{invite.invited_email}
 					</span>
-					<Badge
-						variant="secondary"
-						className="shrink-0 capitalize"
-					>
+					<Badge variant="secondary" className="shrink-0 capitalize">
+						{COMPANY_ROLE_LABELS[invite.role as CompanyRole] ?? invite.role}
+					</Badge>
+					<Badge variant="outline" className="shrink-0 capitalize">
 						{invite.status}
 					</Badge>
 				</div>
@@ -54,6 +64,27 @@ export const InviteListItem = memo(function InviteListItem({
 					<LinkIcon className="h-4 w-4 shrink-0" />
 					<span className="hidden sm:inline">Link</span>
 				</Button>
+				{invite.claim_token && onCopyClaimLink && claimLink && (
+					<Button
+						variant="default"
+						size="sm"
+						className="min-h-[44px] gap-2 sm:min-h-0"
+						onClick={() => onCopyClaimLink(claimLink)}
+					>
+						<UserPlus className="h-4 w-4 shrink-0" />
+						<span className="hidden sm:inline">Signup Link</span>
+					</Button>
+				)}
+				{onCancel && (
+					<Button
+						variant="destructive"
+						size="sm"
+						className="min-h-[44px] sm:min-h-0"
+						onClick={onCancel}
+					>
+						Cancel
+					</Button>
+				)}
 			</div>
 		</div>
 	);

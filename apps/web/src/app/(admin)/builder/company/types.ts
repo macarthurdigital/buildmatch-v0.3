@@ -1,5 +1,11 @@
 export type MembershipStatus = "pending" | "active" | "revoked";
-export type CompanyRole = "admin" | "site_manager";
+export type CompanyRole = "admin" | "site_manager" | "other";
+
+export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
+	admin: "Company Admin",
+	site_manager: "Site Manager",
+	other: "Other",
+};
 
 export interface Company {
 	id: string;
@@ -26,4 +32,5 @@ export interface InviteRow {
 	status: "pending" | "accepted" | "revoked" | "expired";
 	expires_at: string;
 	created_at: string;
+	claim_token?: string;
 }

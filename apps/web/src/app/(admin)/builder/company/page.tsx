@@ -1,6 +1,17 @@
 "use client";
 import PageHeader from "@/components/portal/PageHeader";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent } from "@/components/ui/card";
+import { SiteManagerPermissionsDialog } from "@/components/company/SiteManagerPermissionsDialog";
 import { useCompanyData } from "./useCompanyData";
 import { CreateCompanyCard } from "./CreateCompanyCard";
 import { PendingApprovalCard } from "./PendingApprovalCard";
@@ -40,15 +51,65 @@ export default function BuilderCompanyPage() {
 						invites={data.invites}
 						invitedEmail={data.invitedEmail}
 						setInvitedEmail={data.setInvitedEmail}
+						inviteRole={data.inviteRole}
+						setInviteRole={data.setInviteRole}
 						onCreateInvite={data.handleCreateInvite}
+						onCancelInvite={data.handleCancelInvite}
 						copyText={data.copyText}
 					/>
 					<MembersTableCard
 						memberships={data.memberships}
 						isAdmin={data.isAdmin}
 						onApprove={data.approveMember}
-						onRevoke={data.revokeMember}
+						onRevoke={(id) =>
+							data.setRevokeTarget({
+								id,
+								name:
+									data.memberships.find((m) => m.id === id)?.profile?.full_name ??
+									"this member",
+							})
+						}
+						onOpenAccess={(m) => {
+							data.setSelectedMembership(m);
+							data.setPermissionsDialogOpen(true);
+						}}
 					/>
+
+					<SiteManagerPermissionsDialog
+						open={data.permissionsDialogOpen}
+						onOpenChange={data.setPermissionsDialogOpen}
+						membership={data.selectedMembership}
+						companyId={data.company?.id ?? ""}
+						onSaved={data.loadCompany}
+					/>
+
+					<AlertDialog
+						open={!!data.revokeTarget}
+						onOpenChange={(open) => !open && data.setRevokeTarget(null)}
+					>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Revoke access?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Are you sure you want to revoke access for{" "}
+									<span className="font-medium text-foreground">
+										{data.revokeTarget?.name}
+									</span>
+									? They will no longer be able to access your company&apos;s
+									projects.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>Cancel</AlertDialogCancel>
+								<AlertDialogAction
+									onClick={data.confirmRevoke}
+									className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+								>
+									Revoke Access
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
 				</>
 			)}
 		</div>

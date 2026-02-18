@@ -31,14 +31,14 @@ export default function About() {
       
       <main>
         {/* Hero Section */}
-        <section className="py-20 lg:py-32 bg-primary text-primary-foreground">
+        <section className="py-20 lg:py-32 bg-gradient-hero  text-primary-foreground dark:text-primary">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto text-center">
               <h1 className="text-4xl lg:text-5xl font-bold mb-6">
                 Australia's Most Exclusive
                 <span className="text-accent"> Trade Network</span>
               </h1>
-              <p className="text-lg text-primary-foreground/80 leading-relaxed">
+              <p className="text-lg text-primary-foreground/80 leading-relaxed dark:text-primary">
                 BuildMatch is more than a directory—it's a curated network of the best builders and subcontractors 
                 in the country, backed by a platform that handles project management, payments, scheduling, and everything 
                 in between. Vetted members, secure payments, and one standard: quality.

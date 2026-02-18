@@ -66,7 +66,7 @@ export default function Sidebar({ children, type }: SidebarProps) {
   return (
     <SidebarProvider>
       <AppSidebar type={type} />
-      <SidebarInset className="bg-">
+      <SidebarInset className="">
         <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <div className="flex min-w-0 flex-1 items-center gap-1 px-3 sm:gap-2 sm:px-4">
             <SidebarTrigger className="-ml-1 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" />
@@ -108,7 +108,7 @@ export default function Sidebar({ children, type }: SidebarProps) {
           </div>
         </header>
         <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pt-6 sm:pt-8 h-[calc(100vh-8rem)] ">
-          <div className="mx-auto w-full min-w-0 max-w-6xl">
+          <div className="mx-auto w-full min-w-0 max-w-6xl overflow-y-auto">
             {children}
           </div>
         </div>

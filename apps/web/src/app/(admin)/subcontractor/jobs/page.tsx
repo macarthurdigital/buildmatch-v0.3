@@ -29,6 +29,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import SubcontractorSiteVisitsTab from "@/components/site-visits/SubcontractorSiteVisitsTab";
 import { useAuth } from "@/hooks/useAuth";
 import { fetchProfileRatings } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,15 +95,29 @@ export default function SubcontractorJobs() {
 		const { data } = await supabase
 			.from("site_visit_requests")
 			.select("job_id, status")
-			.eq("subcontractor_id", profile.id);
+			.eq("subcontractor_id", profile.id)
+			.order("created_at", { ascending: false });
 
 		if (data) {
 			const visitsMap = new Map<string, SiteVisitInfo>();
-			data.forEach((visit: any) => {
-				visitsMap.set(visit.job_id, {
-					job_id: visit.job_id,
-					status: visit.status,
-				});
+			const priority: Record<string, number> = {
+				pending: 3,
+				accepted: 2,
+				rejected: 1,
+				completed: 2,
+			};
+			const byPriority = [...data].sort(
+				(a, b) => (priority[b.status] ?? 0) - (priority[a.status] ?? 0),
+			);
+			byPriority.forEach((visit: { job_id: string; status: string }) => {
+				const existing = visitsMap.get(visit.job_id);
+				const p = priority[visit.status] ?? 0;
+				if (!existing || p > (priority[existing.status] ?? 0)) {
+					visitsMap.set(visit.job_id, {
+						job_id: visit.job_id,
+						status: visit.status,
+					});
+				}
 			});
 			setSiteVisits(visitsMap);
 		}
@@ -210,11 +226,18 @@ export default function SubcontractorJobs() {
 
 	return (
 		<div className="space-y-6">
-				<PageHeader
-					title="Browse Jobs"
-					description="Find work that matches your trade"
-				/>
+			<PageHeader
+				title="Browse Jobs"
+				description="Find work that matches your trade"
+			/>
 
+			<Tabs defaultValue="available" className="space-y-6">
+				<TabsList>
+					<TabsTrigger value="available">Available Jobs</TabsTrigger>
+					<TabsTrigger value="site-visits">Site Visits</TabsTrigger>
+				</TabsList>
+
+				<TabsContent value="available" className="space-y-6">
 				<Card>
 					<CardContent className="pt-6">
 						<div className="flex flex-col gap-4 md:flex-row">
@@ -424,6 +447,12 @@ export default function SubcontractorJobs() {
 						})}
 					</div>
 				)}
-			</div>
+				</TabsContent>
+
+				<TabsContent value="site-visits">
+					<SubcontractorSiteVisitsTab />
+				</TabsContent>
+			</Tabs>
+		</div>
 	);
 }

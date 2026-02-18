@@ -1,3 +1,4 @@
+import { Settings } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,12 +17,14 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import type { MembershipRow } from "./types";
+import { COMPANY_ROLE_LABELS } from "./types";
 
 interface MembersTableCardProps {
 	memberships: MembershipRow[];
 	isAdmin: boolean;
 	onApprove: (membershipId: string) => void;
 	onRevoke: (membershipId: string) => void;
+	onOpenAccess: (membership: MembershipRow) => void;
 }
 
 export function MembersTableCard({
@@ -29,6 +32,7 @@ export function MembersTableCard({
 	isAdmin,
 	onApprove,
 	onRevoke,
+	onOpenAccess,
 }: MembersTableCardProps) {
 	return (
 		<Card className="min-w-0">
@@ -68,11 +72,24 @@ export function MembersTableCard({
 									{m.status}
 								</Badge>
 							</div>
-							<p className="text-muted-foreground text-xs capitalize">
-								{m.role.replace("_", " ")}
+							<p className="text-muted-foreground text-xs">
+								{COMPANY_ROLE_LABELS[m.role]}
 							</p>
 							{isAdmin && m.status !== "revoked" && (
 								<div className="flex flex-wrap gap-2 pt-1">
+									{isAdmin &&
+										(m.role === "site_manager" || m.role === "other") &&
+										m.status === "active" && (
+											<Button
+												size="sm"
+												variant="outline"
+												className="gap-1 flex-1 sm:flex-none"
+												onClick={() => onOpenAccess(m)}
+											>
+												<Settings className="h-3.5 w-3.5" />
+												Access
+											</Button>
+										)}
 									{m.status === "pending" && (
 										<Button
 											size="sm"
@@ -119,8 +136,8 @@ export function MembersTableCard({
 									<TableCell className="text-muted-foreground">
 										<div className="truncate">{m.profile?.email ?? "—"}</div>
 									</TableCell>
-									<TableCell className="capitalize whitespace-nowrap">
-										{m.role.replace("_", " ")}
+									<TableCell className="whitespace-nowrap">
+										{COMPANY_ROLE_LABELS[m.role]}
 									</TableCell>
 									<TableCell className="whitespace-nowrap">
 										<Badge
@@ -138,6 +155,19 @@ export function MembersTableCard({
 									</TableCell>
 									<TableCell className="text-right whitespace-nowrap">
 										<div className="flex flex-wrap justify-end gap-2">
+											{isAdmin &&
+												(m.role === "site_manager" || m.role === "other") &&
+												m.status === "active" && (
+													<Button
+														size="sm"
+														variant="outline"
+														className="gap-1"
+														onClick={() => onOpenAccess(m)}
+													>
+														<Settings className="h-3.5 w-3.5" />
+														Access
+													</Button>
+												)}
 											{isAdmin && m.status === "pending" && (
 												<Button
 													size="sm"

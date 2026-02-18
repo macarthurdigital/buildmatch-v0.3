@@ -2,11 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import type {
 	Company,
+	CompanyRole,
 	InviteRow,
 	MembershipRow,
 } from "./types";
+
+type BuilderCompanyRole = Database["public"]["Enums"]["builder_company_role"];
 
 export function useCompanyData() {
 	const { profile } = useAuth();
@@ -18,6 +22,14 @@ export function useCompanyData() {
 
 	const [companyName, setCompanyName] = useState("");
 	const [invitedEmail, setInvitedEmail] = useState("");
+	const [inviteRole, setInviteRole] = useState<CompanyRole>("site_manager");
+	const [revokeTarget, setRevokeTarget] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
+	const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
+	const [selectedMembership, setSelectedMembership] =
+		useState<MembershipRow | null>(null);
 
 	const isAdmin = useMemo(
 		() => myMembership?.role === "admin" && myMembership?.status === "active",
@@ -140,7 +152,7 @@ export function useCompanyData() {
 				{
 					p_company_id: company.id,
 					p_invited_email: invitedEmail.trim(),
-					p_role: "site_manager",
+					p_role: inviteRole as BuilderCompanyRole,
 				},
 			);
 
@@ -159,7 +171,37 @@ export function useCompanyData() {
 				variant: "destructive",
 			});
 		}
-	}, [company?.id, invitedEmail, loadCompany]);
+	}, [company?.id, invitedEmail, inviteRole, loadCompany]);
+
+	const handleCancelInvite = useCallback(
+		async (inviteId: string) => {
+			if (!profile?.id) return;
+			try {
+				const { error } = await supabase
+					.from("builder_company_invites")
+					.update({
+						status: "revoked",
+						revoked_at: new Date().toISOString(),
+						revoked_by_profile_id: profile.id,
+					})
+					.eq("id", inviteId);
+				if (error) throw error;
+				toast({
+					title: "Invite cancelled",
+					description: "The invite has been cancelled.",
+				});
+				await loadCompany();
+			} catch (e: unknown) {
+				toast({
+					title: "Error",
+					description:
+						e instanceof Error ? e.message : "Failed to cancel invite",
+					variant: "destructive",
+				});
+			}
+		},
+		[profile?.id, loadCompany],
+	);
 
 	const copyText = useCallback(async (text: string, successMsg: string) => {
 		try {
@@ -194,25 +236,30 @@ export function useCompanyData() {
 		}
 	}, [loadCompany]);
 
-	const revokeMember = useCallback(async (membershipId: string) => {
+	const confirmRevoke = useCallback(async () => {
+		if (!revokeTarget) return;
 		try {
 			const { data, error } = await supabase.rpc(
 				"revoke_builder_company_membership",
-				{ p_membership_id: membershipId },
+				{ p_membership_id: revokeTarget.id },
 			);
 			if (error) throw error;
 			if (data && (data as any).success === false)
 				throw new Error((data as any).error);
 			toast({ title: "Revoked", description: "Access revoked." });
+			setRevokeTarget(null);
 			await loadCompany();
-		} catch (e: any) {
+		} catch (e: unknown) {
 			toast({
 				title: "Error",
-				description: e.message ?? "Failed to revoke member",
+				description:
+					e instanceof Error ? e.message : "Failed to revoke member",
 				variant: "destructive",
 			});
+		} finally {
+			setRevokeTarget(null);
 		}
-	}, [loadCompany]);
+	}, [revokeTarget, loadCompany]);
 
 	return {
 		loading,
@@ -225,11 +272,20 @@ export function useCompanyData() {
 		setCompanyName,
 		invitedEmail,
 		setInvitedEmail,
+		inviteRole,
+		setInviteRole,
 		loadCompany,
 		handleCreateCompany,
 		handleCreateInvite,
+		handleCancelInvite,
 		copyText,
 		approveMember,
-		revokeMember,
+		revokeTarget,
+		setRevokeTarget,
+		confirmRevoke,
+		permissionsDialogOpen,
+		setPermissionsDialogOpen,
+		selectedMembership,
+		setSelectedMembership,
 	};
 }
