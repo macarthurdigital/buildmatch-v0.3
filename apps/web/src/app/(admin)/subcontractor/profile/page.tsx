@@ -30,6 +30,7 @@ import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileRating } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { logger } from "@/lib/logger";
 import {
 	AUSTRALIAN_STATES,
@@ -39,7 +40,7 @@ import {
 } from "@/lib/types";
 
 export default function SubcontractorProfilePage() {
-	const { profile, refreshProfile } = useAuth();
+	const { profile, user, refreshProfile } = useAuth();
 	const profileRating = useProfileRating(profile?.id);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
@@ -135,7 +136,7 @@ export default function SubcontractorProfilePage() {
 
 			if (profileError) throw profileError;
 
-			// Update subcontractor profile
+			// Update subcontractor profile (trades cast to DB enum; app TradeType may extend it)
 			const subData = {
 				profile_id: profile.id,
 				bio: bio || null,
@@ -152,7 +153,7 @@ export default function SubcontractorProfilePage() {
 				insurance_expiry: insuranceExpiry || null,
 				is_gst_registered: isGstRegistered,
 				portfolio_images: portfolioImages,
-			};
+			} as Database["public"]["Tables"]["subcontractor_profiles"]["Update"];
 
 			if (subProfile) {
 				const { error } = await supabase
@@ -163,7 +164,7 @@ export default function SubcontractorProfilePage() {
 			} else {
 				const { error } = await supabase
 					.from("subcontractor_profiles")
-					.insert(subData);
+					.insert(subData as Database["public"]["Tables"]["subcontractor_profiles"]["Insert"]);
 				if (error) throw error;
 			}
 
@@ -483,11 +484,12 @@ export default function SubcontractorProfilePage() {
 					</Card>
 				</section>
 
-				{/* 5. Portfolio */}
-				{profile && (
+				{/* 5. Portfolio – userId required for storage RLS (auth.uid() = path segment) */}
+				{profile && user && (
 					<section>
 						<PortfolioUploader
 							profileId={profile.id}
+							userId={user.id}
 							images={portfolioImages}
 							onImagesChange={setPortfolioImages}
 							maxImages={9}
