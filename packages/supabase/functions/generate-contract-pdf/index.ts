@@ -936,9 +936,9 @@ Deno.serve(async (req) => {
     const pdfBytes = await pdfDoc.save();
 
     // Only upload and store the contract once both parties have signed (accepted)
-    const isAccepted = job.status === "in_progress" || job.status === "completed" || bid.status === "accepted";
+    const isContractAccepted = job.status === "in_progress" || job.status === "completed" || bid.status === "accepted";
 
-    if (isAccepted && !isDraft) {
+    if (isContractAccepted && !isDraft) {
       const bucketName = "contract-documents";
 
       // Ensure bucket exists before upload

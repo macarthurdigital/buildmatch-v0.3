@@ -2,7 +2,7 @@
 
 import { format } from "date-fns";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useJobDisputes } from "@/hooks/useJobDisputes";
@@ -74,8 +74,35 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	const [estimatedWorkers, setEstimatedWorkers] = useState("1");
 	const [durationType, setDurationType] = useState<"hours" | "days" | "weeks">("hours");
 	const [isGstInclusive, setIsGstInclusive] = useState(true);
+	const [quoteValidityDays, setQuoteValidityDays] = useState("30");
 	const [isGstRegistered, setIsGstRegistered] = useState(false);
 	const [completedJobsWithBuilder, setCompletedJobsWithBuilder] = useState(0);
+	const [bidInsurancePL, setBidInsurancePL] = useState(false);
+	const [bidInsuranceWC, setBidInsuranceWC] = useState(false);
+	const [insuranceWarrantyAccepted, setInsuranceWarrantyAccepted] = useState(false);
+	const [insuranceDetails, setInsuranceDetails] = useState<{
+		plPolicyNumber: string | null;
+		plExpiry: string | null;
+		plUrl: string | null;
+		wcPolicyNumber: string | null;
+		wcExpiry: string | null;
+		wcUrl: string | null;
+		piHeld: boolean;
+		piPolicyNumber: string | null;
+		piExpiry: string | null;
+		piUrl: string | null;
+	}>({
+		plPolicyNumber: null,
+		plExpiry: null,
+		plUrl: null,
+		wcPolicyNumber: null,
+		wcExpiry: null,
+		wcUrl: null,
+		piHeld: false,
+		piPolicyNumber: null,
+		piExpiry: null,
+		piUrl: null,
+	});
 
 	const [proposedMilestones, setProposedMilestones] = useState<ProposedMilestone[]>([]);
 	const [siteVisitDialogOpen, setSiteVisitDialogOpen] = useState(false);
@@ -92,6 +119,12 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	const [refundRequestDialogOpen, setRefundRequestDialogOpen] = useState(false);
 	const [disputeResponseDialogOpen, setDisputeResponseDialogOpen] = useState(false);
 	const [selectedDispute, setSelectedDispute] = useState<DisputeDetails | null>(null);
+	const [previewingContract, setPreviewingContract] = useState(false);
+	const [hasPreviewedContract, setHasPreviewedContract] = useState(false);
+	const [termsAccepted, setTermsAccepted] = useState(false);
+
+	/** Once initial load has applied server data to insurance toggles, don't overwrite on refetch (e.g. when returning from contract preview tab). */
+	const hasInitializedInsuranceFromServer = useRef(false);
 
 	const fetchJobDetails = useCallback(async () => {
 		if (!id) return;
@@ -105,7 +138,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				.maybeSingle();
 
 			if (jobData) {
-				setJob(jobData as Job);
+				setJob(jobData as unknown as Job);
 				if (jobData.images && jobData.images.length > 0) {
 					setSignedImageUrls(jobData.images);
 				}
@@ -114,11 +147,30 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			if (profile && jobData) {
 				const { data: subProfile } = await supabase
 					.from("subcontractor_profiles")
-					.select("is_gst_registered")
+					.select(
+						"is_gst_registered, insurance_public_liability, insurance_workers_comp, insurance_policy_number, insurance_expiry, insurance_public_liability_url, insurance_workers_comp_url, insurance_workers_comp_expiry, insurance_workers_comp_policy_number, pi_insurance_held, pi_insurance_policy_number, pi_insurance_expiry, pi_insurance_url",
+					)
 					.eq("profile_id", profile.id)
 					.maybeSingle();
 				if (subProfile) {
-					setIsGstRegistered((subProfile as { is_gst_registered?: boolean }).is_gst_registered ?? false);
+					const sp = subProfile as unknown as Record<string, unknown>;
+					setIsGstRegistered((sp.is_gst_registered as boolean) ?? false);
+					if (!hasInitializedInsuranceFromServer.current) {
+						setBidInsurancePL((sp.insurance_public_liability as boolean) ?? false);
+						setBidInsuranceWC((sp.insurance_workers_comp as boolean) ?? false);
+					}
+					setInsuranceDetails({
+						plPolicyNumber: (sp.insurance_policy_number as string) ?? null,
+						plExpiry: sp.insurance_expiry != null ? String(sp.insurance_expiry).slice(0, 10) : null,
+						plUrl: (sp.insurance_public_liability_url as string) ?? null,
+						wcPolicyNumber: (sp.insurance_workers_comp_policy_number as string) ?? null,
+						wcExpiry: sp.insurance_workers_comp_expiry != null ? String(sp.insurance_workers_comp_expiry).slice(0, 10) : null,
+						wcUrl: (sp.insurance_workers_comp_url as string) ?? null,
+						piHeld: (sp.pi_insurance_held as boolean) ?? false,
+						piPolicyNumber: (sp.pi_insurance_policy_number as string) ?? null,
+						piExpiry: (sp.pi_insurance_expiry as string) ?? null,
+						piUrl: (sp.pi_insurance_url as string) ?? null,
+					});
 				}
 
 				const { data: previousJobs } = await supabase
@@ -152,7 +204,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 
 				if (bidData && bidData.status !== "withdrawn") {
 					const bid = bidData as Record<string, unknown>;
-					setExistingBid(bid as ExistingBid);
+					setExistingBid(bid as unknown as ExistingBid);
 					setBidAmount(String(bid.amount));
 					setBidMessage((bid.message as string) || "");
 					setInclusions((bid.inclusions as string) ?? "");
@@ -163,11 +215,21 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					setHourlyRate(bid.hourly_rate != null ? String(bid.hourly_rate) : "");
 					setEstimatedHours(bid.estimated_hours != null ? String(bid.estimated_hours) : "");
 					setIsGstInclusive((bid.is_gst_inclusive as boolean) ?? true);
+					setQuoteValidityDays(
+						bid.quote_validity_days != null
+							? String(bid.quote_validity_days)
+							: "30",
+					);
+					if (!hasInitializedInsuranceFromServer.current) {
+						setBidInsurancePL((bid.bid_insurance_public_liability as boolean) ?? false);
+						setBidInsuranceWC((bid.bid_insurance_workers_comp as boolean) ?? false);
+					}
+					setHasPreviewedContract(true);
 
 					const { data: bidMilestonesData } = await supabase
 						.from("bid_milestones")
 						.select("*")
-						.eq("bid_id", bid.id)
+						.eq("bid_id", bid.id as string)
 						.order("order_index", { ascending: true });
 					if (bidMilestonesData && bidMilestonesData.length > 0) {
 						setProposedMilestones(
@@ -193,7 +255,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 							const { data: timeLogsData } = await supabase
 								.from("time_logs")
 								.select("*")
-								.eq("bid_id", bid.id)
+								.eq("bid_id", bid.id as string)
 								.order("work_date", { ascending: false });
 							if (timeLogsData) setTimeLogs(timeLogsData as TimeLog[]);
 
@@ -229,6 +291,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					.order("created_at", { ascending: false });
 				if (variationsData) setVariations(variationsData as JobVariation[]);
 			}
+			hasInitializedInsuranceFromServer.current = true;
 		} catch (error) {
 			logger.error("Error fetching job:", error);
 			toast({
@@ -283,7 +346,6 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					message: `The subcontractor marked "${job.title}" as complete. Please approve the final timesheets and close out the job.`,
 					link: `/builder/jobs/${id}`,
 					jobId: id,
-					callerProfileId: profile.id,
 				});
 			}
 			toast({
@@ -396,6 +458,127 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		}
 	}, [swmsFile, profile, swmsUrl]);
 
+	const handlePreviewContract = useCallback(async () => {
+		if (!profile || !id) return;
+		setPreviewingContract(true);
+		try {
+			const { data: { session } } = await supabase.auth.getSession();
+			if (!session?.access_token) {
+				toast({
+					title: "Sign in required",
+					description: "Please sign in to preview the contract.",
+					variant: "destructive",
+				});
+				setPreviewingContract(false);
+				return;
+			}
+			let body: { bid_id?: string; draft: boolean; preview_data?: Record<string, unknown> };
+			if (existingBid) {
+				body = { bid_id: existingBid.id, draft: true };
+			} else {
+				const amount =
+					pricingType === "hourly" ? totalEstimatedAmount : Number.parseFloat(bidAmount) || 0;
+				if (amount <= 0) {
+					toast({
+						title: "Enter a price",
+						description:
+							"Please enter your bid amount before previewing the contract.",
+						variant: "destructive",
+					});
+					setPreviewingContract(false);
+					return;
+				}
+				body = {
+					draft: true,
+					preview_data: {
+						subcontractor_id: profile.id,
+						amount,
+						pricing_type: pricingType,
+						hourly_rate: pricingType === "hourly" ? hourlyRateNum : null,
+						estimated_hours: pricingType === "hourly" ? totalEstimatedHours : null,
+						estimated_workers: pricingType === "hourly" ? estimatedWorkersNum : null,
+						duration_type: pricingType === "hourly" ? durationType : null,
+						is_gst_inclusive: isGstInclusive,
+						quote_validity_days: Number.parseInt(quoteValidityDays, 10) || 30,
+						inclusions: inclusions.trim() || null,
+						exclusions: exclusions.trim() || null,
+						message: bidMessage.trim() || null,
+						bid_insurance_public_liability: bidInsurancePL,
+						bid_insurance_workers_comp: bidInsuranceWC,
+						milestones:
+							pricingType === "fixed"
+								? proposedMilestones.map((m) => ({
+										title: m.title,
+										description: m.description,
+										amount: m.amount,
+									}))
+								: [],
+					},
+				};
+			}
+			const res = await fetch(`/api/jobs/${id}/contract`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${session.access_token}`,
+				},
+				body: JSON.stringify(body),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				throw new Error((data as { error?: string }).error || res.statusText || "Failed to preview contract");
+			}
+			let pdfUrl: string;
+			if (data?.document_url) {
+				pdfUrl = data.document_url;
+			} else if (data?.pdf_base64) {
+				const byteChars = atob(data.pdf_base64);
+				const byteArray = new Uint8Array(byteChars.length);
+				for (let i = 0; i < byteChars.length; i++)
+					byteArray[i] = byteChars.charCodeAt(i);
+				const blob = new Blob([byteArray], { type: "application/pdf" });
+				pdfUrl = URL.createObjectURL(blob);
+			} else {
+				throw new Error("No document returned");
+			}
+			const link = document.createElement("a");
+			link.href = pdfUrl;
+			link.target = "_blank";
+			link.rel = "noopener noreferrer";
+			document.body.appendChild(link);
+			link.click();
+			document.body.removeChild(link);
+			setHasPreviewedContract(true);
+		} catch (err: unknown) {
+			toast({
+				title: "Error",
+				description: (err as Error).message || "Failed to preview contract",
+				variant: "destructive",
+			});
+		} finally {
+			setPreviewingContract(false);
+		}
+	}, [
+		profile,
+		id,
+		existingBid,
+		pricingType,
+		bidAmount,
+		totalEstimatedAmount,
+		hourlyRateNum,
+		totalEstimatedHours,
+		estimatedWorkersNum,
+		durationType,
+		isGstInclusive,
+		quoteValidityDays,
+		inclusions,
+		exclusions,
+		bidMessage,
+		bidInsurancePL,
+		bidInsuranceWC,
+		proposedMilestones,
+	]);
+
 	const handleBidFormSubmit = useCallback(
 		async (e: React.FormEvent) => {
 			e.preventDefault();
@@ -485,6 +668,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				estimated_workers: pricingType === "hourly" ? estimatedWorkersNum : null,
 				duration_type: pricingType === "hourly" ? durationType : null,
 				is_gst_inclusive: isGstInclusive,
+				quote_validity_days: Number.parseInt(quoteValidityDays, 10) || 30,
+				bid_insurance_public_liability: bidInsurancePL,
+				bid_insurance_workers_comp: bidInsuranceWC,
 			};
 
 			let bidId = existingBid?.id;
@@ -528,7 +714,6 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 							message: `You received a new bid of $${(bidData as { amount: number }).amount.toLocaleString()} for "${job.title}"`,
 							link: `/builder/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile.id,
 						});
 					}
 				}
@@ -582,6 +767,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		estimatedWorkersNum,
 		durationType,
 		isGstInclusive,
+		quoteValidityDays,
+		bidInsurancePL,
+		bidInsuranceWC,
 		uploadSwmsFile,
 		fetchJobDetails,
 	]);
@@ -651,7 +839,6 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 							message: `Work on "${milestone.title}" for "${job.title}" is complete and ready for review`,
 							link: `/builder/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile.id,
 						});
 					}
 				}
@@ -716,7 +903,6 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 								message: `A subcontractor wants to visit the site for "${job.title}"`,
 								link: `/builder/jobs/${id}`,
 								jobId: id,
-								callerProfileId: profile.id,
 							});
 						}
 					}
@@ -868,7 +1054,6 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 							message: `${profile.full_name} logged ${logMessage} for "${job.title}" - requires your approval`,
 							link: `/builder/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile.id,
 						});
 					}
 				}
@@ -908,6 +1093,15 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	}, [refetchDisputes, fetchJobDetails]);
 
 	const bidAccepted = existingBid?.status === "accepted";
+
+	const hasExpiredInsurance = useMemo((): boolean => {
+		const today = new Date().toISOString().split("T")[0];
+		const plExpired =
+			!!insuranceDetails.plExpiry && insuranceDetails.plExpiry < today;
+		const wcExpired =
+			!!insuranceDetails.wcExpiry && insuranceDetails.wcExpiry < today;
+		return Boolean((bidInsurancePL && plExpired) || (bidInsuranceWC && wcExpired));
+	}, [bidInsurancePL, bidInsuranceWC, insuranceDetails.plExpiry, insuranceDetails.wcExpiry]);
 
 	return {
 		// Data
@@ -955,7 +1149,17 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		setDurationType,
 		isGstInclusive,
 		setIsGstInclusive,
+		quoteValidityDays,
+		setQuoteValidityDays,
 		isGstRegistered,
+		bidInsurancePL,
+		setBidInsurancePL,
+		bidInsuranceWC,
+		setBidInsuranceWC,
+		insuranceDetails,
+		insuranceWarrantyAccepted,
+		setInsuranceWarrantyAccepted,
+		hasExpiredInsurance,
 		proposedMilestones,
 		setProposedMilestones,
 		// Computed
@@ -1004,6 +1208,11 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		// Handlers
 		handleRequestHourlyJobCompletion,
 		uploadSwmsFile,
+		previewingContract,
+		hasPreviewedContract,
+		termsAccepted,
+		setTermsAccepted,
+		handlePreviewContract,
 		handleBidFormSubmit,
 		handleSubmitBid,
 		handleWithdrawBid,

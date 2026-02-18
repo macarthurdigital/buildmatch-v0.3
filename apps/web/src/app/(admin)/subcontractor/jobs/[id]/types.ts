@@ -113,7 +113,28 @@ export interface SubcontractorBidCardProps {
 	setDurationType: (v: "hours" | "days" | "weeks") => void;
 	isGstInclusive: boolean;
 	setIsGstInclusive: (v: boolean) => void;
+	quoteValidityDays: string;
+	setQuoteValidityDays: (v: string) => void;
 	isGstRegistered: boolean;
+	bidInsurancePL: boolean;
+	setBidInsurancePL: (v: boolean) => void;
+	bidInsuranceWC: boolean;
+	setBidInsuranceWC: (v: boolean) => void;
+	insuranceDetails: {
+		plPolicyNumber: string | null;
+		plExpiry: string | null;
+		plUrl: string | null;
+		wcPolicyNumber: string | null;
+		wcExpiry: string | null;
+		wcUrl: string | null;
+		piHeld: boolean;
+		piPolicyNumber: string | null;
+		piExpiry: string | null;
+		piUrl: string | null;
+	};
+	insuranceWarrantyAccepted: boolean;
+	setInsuranceWarrantyAccepted: (v: boolean) => void;
+	hasExpiredInsurance: boolean;
 	proposedMilestones: ProposedMilestone[];
 	setProposedMilestones: (v: ProposedMilestone[]) => void;
 	swmsFile: File | null;
@@ -138,6 +159,12 @@ export interface SubcontractorBidCardProps {
 	setShowBidConfirmDialog: (v: boolean) => void;
 	showScopeSkipDialog: boolean;
 	setShowScopeSkipDialog: (v: boolean) => void;
+	// Contract preview & terms
+	previewingContract: boolean;
+	hasPreviewedContract: boolean;
+	termsAccepted: boolean;
+	setTermsAccepted: (v: boolean) => void;
+	handlePreviewContract: () => void;
 	// Handlers
 	formatCurrency: (amount: number) => string;
 	handleBidFormSubmit: (e: React.FormEvent) => void;

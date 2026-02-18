@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MilestoneSetupDialog from "@/components/milestones/MilestoneSetupDialog";
@@ -30,9 +33,11 @@ import { JobHistoryTabContent } from "./JobHistoryTabContent";
 import { RefundConfirmDialog } from "./RefundConfirmDialog";
 import { AddPaymentMethodRequiredDialog } from "@/components/stripe/AddPaymentMethodRequiredDialog";
 import JobDefectsSection from "@/components/defects/JobDefectsSection";
+import ShareableLinkGenerator from "@/components/invites/ShareableLinkGenerator";
 import InviteContactsDialog from "@/components/jobs/InviteContactsDialog";
 import JobDepository from "@/components/jobs/JobDepository";
 import JobDocumentsSection from "@/components/jobs/JobDocumentsSection";
+import { Link2 } from "lucide-react";
 
 export default function BuilderJobDetail() {
 	const { id } = useParams<{ id: string }>();
@@ -205,6 +210,25 @@ export default function BuilderJobDetail() {
 									compareDialogOpen={data.compareDialogOpen}
 									setCompareDialogOpen={data.setCompareDialogOpen}
 								/>
+								{data.job.status === "open" && (
+									<Card>
+										<CardHeader>
+											<CardTitle className="flex items-center gap-2 text-lg">
+												<Link2 className="h-5 w-5" />
+												Invite Off-Platform Subcontractors
+											</CardTitle>
+											<CardDescription>
+												Share a link with subcontractors who are not yet on BuildMatch.
+											</CardDescription>
+										</CardHeader>
+										<CardContent>
+											<ShareableLinkGenerator
+												inviteType="job"
+												jobId={data.job.id}
+											/>
+										</CardContent>
+									</Card>
+								)}
 							</div>
 						</div>
 					</TabsContent>

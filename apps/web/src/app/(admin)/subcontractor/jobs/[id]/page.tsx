@@ -86,7 +86,17 @@ export default function SubcontractorJobDetail() {
 		setDurationType,
 		isGstInclusive,
 		setIsGstInclusive,
+		quoteValidityDays,
+		setQuoteValidityDays,
 		isGstRegistered,
+		bidInsurancePL,
+		setBidInsurancePL,
+		bidInsuranceWC,
+		setBidInsuranceWC,
+		insuranceDetails,
+		insuranceWarrantyAccepted,
+		setInsuranceWarrantyAccepted,
+		hasExpiredInsurance,
 		proposedMilestones,
 		setProposedMilestones,
 		bidAmountNum,
@@ -129,6 +139,11 @@ export default function SubcontractorJobDetail() {
 		setDisputeResponseDialogOpen,
 		setSelectedDispute,
 		handleRequestHourlyJobCompletion,
+		previewingContract,
+		hasPreviewedContract,
+		termsAccepted,
+		setTermsAccepted,
+		handlePreviewContract,
 		handleBidFormSubmit,
 		handleSubmitBid,
 		handleWithdrawBid,
@@ -339,7 +354,17 @@ export default function SubcontractorJobDetail() {
 							setDurationType={setDurationType}
 							isGstInclusive={isGstInclusive}
 							setIsGstInclusive={setIsGstInclusive}
+							quoteValidityDays={quoteValidityDays}
+							setQuoteValidityDays={setQuoteValidityDays}
 							isGstRegistered={isGstRegistered}
+							bidInsurancePL={bidInsurancePL}
+							setBidInsurancePL={setBidInsurancePL}
+							bidInsuranceWC={bidInsuranceWC}
+							setBidInsuranceWC={setBidInsuranceWC}
+							insuranceDetails={insuranceDetails}
+							insuranceWarrantyAccepted={insuranceWarrantyAccepted}
+							setInsuranceWarrantyAccepted={setInsuranceWarrantyAccepted}
+							hasExpiredInsurance={hasExpiredInsurance}
 							proposedMilestones={proposedMilestones}
 							setProposedMilestones={setProposedMilestones}
 							swmsFile={swmsFile}
@@ -362,6 +387,11 @@ export default function SubcontractorJobDetail() {
 							setShowBidConfirmDialog={setShowBidConfirmDialog}
 							showScopeSkipDialog={showScopeSkipDialog}
 							setShowScopeSkipDialog={setShowScopeSkipDialog}
+							previewingContract={previewingContract}
+							hasPreviewedContract={hasPreviewedContract}
+							termsAccepted={termsAccepted}
+							setTermsAccepted={setTermsAccepted}
+							handlePreviewContract={handlePreviewContract}
 							formatCurrency={formatCurrency}
 							handleBidFormSubmit={handleBidFormSubmit}
 							handleSubmitBid={handleSubmitBid}

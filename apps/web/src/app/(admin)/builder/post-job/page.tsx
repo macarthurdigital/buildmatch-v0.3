@@ -5,6 +5,7 @@ import {
 	AlertTriangle,
 	ArrowRight,
 	CheckCircle,
+	Clock,
 	FileText,
 	FolderOpen,
 	Loader2,
@@ -22,6 +23,7 @@ import { z } from "zod";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import PreferredContactSelector from "@/components/jobs/PreferredContactSelector";
 import PremiumRecommendations from "@/components/jobs/PremiumRecommendations";
+import ProjectDocumentPicker from "@/components/projects/ProjectDocumentPicker";
 import { OverduePaymentBanner } from "@/components/trust-safety/OverduePaymentBanner";
 import {
 	AlertDialog,
@@ -66,6 +68,7 @@ import { useBuilderPaymentStatus } from "@/hooks/useBuilderPaymentStatus";
 import { useBuilderSubscription } from "@/hooks/useBuilderSubscription";
 import { useNotifyMatchingSubs } from "@/hooks/useJobNotifications";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import {
 	getFileTypeDescription,
 	validateFile,
@@ -123,6 +126,9 @@ function PostJobContent() {
 		preselectedProjectId || "",
 	);
 	const [loadingProjects, setLoadingProjects] = useState(true);
+	const [hasNonStandardTerms, setHasNonStandardTerms] = useState(false);
+	const [paymentTermsDays, setPaymentTermsDays] = useState<string>("45");
+	const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
 	const router = useRouter();
 	const { profile } = useAuth();
 	const { toast } = useToast();
@@ -217,6 +223,7 @@ function PostJobContent() {
 	// Handle project selection change
 	const handleProjectChange = (projectId: string) => {
 		setSelectedProjectId(projectId);
+		setSelectedDocIds(new Set());
 		const project = projects.find((p) => p.id === projectId);
 		if (project) {
 			applyProjectToForm(project);
@@ -309,6 +316,7 @@ function PostJobContent() {
 			// Upload attachments first
 			const imageUrls = await uploadAttachments();
 
+			type JobInsert = Database["public"]["Tables"]["jobs"]["Insert"];
 			const { data: insertedJob, error } = await supabase
 				.from("jobs")
 				.insert({
@@ -316,7 +324,7 @@ function PostJobContent() {
 					project_id: selectedProjectId,
 					title: data.title,
 					description: data.description,
-					trade_type: data.trade_type as TradeType,
+					trade_type: data.trade_type as JobInsert["trade_type"],
 					location: data.location,
 					street_name: data.street_name || null,
 					suburb: data.suburb || null,
@@ -324,13 +332,43 @@ function PostJobContent() {
 					start_date: data.start_date || null,
 					site_access_details: data.site_access_details || null,
 					insurance_required: data.insurance_required,
+					payment_terms_days: hasNonStandardTerms ? parseInt(paymentTermsDays, 10) : null,
 					images: imageUrls,
 					is_private: isPrivateJob,
-				})
+				} as JobInsert)
 				.select("id")
 				.single();
 
 			if (error) throw error;
+
+			// Assign selected project documents to the new job
+			if (selectedDocIds.size > 0 && profile) {
+				const selectedProject = projects.find((p) => p.id === selectedProjectId);
+				if (selectedProject) {
+					const allDocs: { id: string; name: string; url: string; type: "plan" | "schedule" | "photo" }[] = [
+						...selectedProject.plans.map((d) => ({ ...d, type: "plan" as const })),
+						...selectedProject.schedules.map((d) => ({ ...d, type: "schedule" as const })),
+						...selectedProject.photos.map((d) => ({ ...d, type: "photo" as const })),
+					];
+					const docsToAssign = allDocs.filter((d) => selectedDocIds.has(d.id));
+					if (docsToAssign.length > 0) {
+						const assignments = docsToAssign.map((doc) => ({
+							job_id: insertedJob.id,
+							document_id: doc.id,
+							document_name: doc.name,
+							document_url: doc.url,
+							document_type: doc.type,
+							assigned_by: profile.id,
+						}));
+						const { error: docError } = await supabase
+							.from("job_document_assignments")
+							.insert(assignments);
+						if (docError) {
+							logger.error("Error assigning documents to job:", docError);
+						}
+					}
+				}
+			}
 
 			// If private job, create invites for selected contacts
 			if (isPrivateJob && selectedContactIds.length > 0) {
@@ -614,6 +652,35 @@ function PostJobContent() {
 									</p>
 								</div>
 
+								{selectedProjectId && (() => {
+									const selectedProject = projects.find(
+										(p) => p.id === selectedProjectId,
+									);
+									if (!selectedProject) return null;
+									const hasDocs =
+										selectedProject.plans.length +
+											selectedProject.schedules.length +
+											selectedProject.photos.length >
+										0;
+									if (!hasDocs) return null;
+									return (
+										<ProjectDocumentPicker
+											plans={selectedProject.plans}
+											schedules={selectedProject.schedules}
+											photos={selectedProject.photos}
+											selectedDocIds={selectedDocIds}
+											onToggle={(docId) => {
+												setSelectedDocIds((prev) => {
+													const next = new Set(prev);
+													if (next.has(docId)) next.delete(docId);
+													else next.add(docId);
+													return next;
+												});
+											}}
+										/>
+									);
+								})()}
+
 								{projects.length > 0 && (
 									<>
 										<FormField
@@ -822,6 +889,55 @@ function PostJobContent() {
 												</FormItem>
 											)}
 										/>
+
+										{/* Non-Standard Payment Terms */}
+										<div className="space-y-4 rounded-lg border p-4">
+											<div
+												className="flex cursor-pointer flex-row items-center justify-between"
+												onClick={() => setHasNonStandardTerms(!hasNonStandardTerms)}
+											>
+												<div className="space-y-0.5">
+													<div className="flex items-center gap-2">
+														<Clock className="h-4 w-4 text-muted-foreground" />
+														<span className="font-medium text-base">
+															Non-Standard Payment Terms
+														</span>
+													</div>
+													<p className="text-muted-foreground text-sm">
+														This project has payment terms longer than 30 days
+													</p>
+												</div>
+												<Switch
+													checked={hasNonStandardTerms}
+													onCheckedChange={setHasNonStandardTerms}
+													onClick={(e) => e.stopPropagation()}
+												/>
+											</div>
+											{hasNonStandardTerms && (
+												<div className="pt-2">
+													<label className="mb-2 block font-medium text-sm">
+														Payment Terms (days)
+													</label>
+													<Select
+														value={paymentTermsDays}
+														onValueChange={setPaymentTermsDays}
+													>
+														<SelectTrigger className="w-48">
+															<SelectValue />
+														</SelectTrigger>
+														<SelectContent>
+															<SelectItem value="45">45 Days</SelectItem>
+															<SelectItem value="60">60 Days</SelectItem>
+															<SelectItem value="90">90 Days</SelectItem>
+															<SelectItem value="120">120 Days</SelectItem>
+														</SelectContent>
+													</Select>
+													<p className="mt-1 text-muted-foreground text-xs">
+														Subcontractors will see this as a badge on the job listing
+													</p>
+												</div>
+											)}
+										</div>
 
 										{/* Private Job Toggle */}
 										<div className="space-y-4 rounded-lg border p-4">

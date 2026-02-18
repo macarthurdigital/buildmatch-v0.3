@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useJobRealtimeUpdates } from "@/hooks/useJobRealtimeUpdates";
 import { fetchProfileRatings } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
@@ -128,7 +129,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 				.eq("id", id)
 				.maybeSingle();
 
-			if (jobData) setJob(jobData as Job);
+			if (jobData) setJob(jobData as unknown as Job);
 
 			// SECURITY: Only select public-safe fields from subcontractor profiles
 			// Do NOT select: email, phone, abn, referred_by (sensitive fields)
@@ -290,6 +291,8 @@ export function useBuilderJobDetail(id: string | undefined) {
 		if (id && profile) fetchJobDetails();
 	}, [id, profile?.id, fetchJobDetails]);
 
+	useJobRealtimeUpdates(id, fetchJobDetails, !loading && !!job);
+
 	useEffect(() => {
 		if (id && profile) fetchPendingRefundRequests();
 	}, [id, profile?.id, fetchPendingRefundRequests]);
@@ -330,7 +333,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 								message: `Your hourly bid for "${job.title}" has been accepted. You can now log your timesheets.`,
 								link: `/subcontractor/jobs/${id}`,
 								jobId: id,
-								callerProfileId: profile?.id,
 							});
 						}
 
@@ -458,7 +460,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
-						callerProfileId: profile?.id,
 					});
 				}
 
@@ -517,7 +518,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 							message: `Your bid for "${job.title}" was not selected. Keep bidding on other jobs!`,
 							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -568,7 +568,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 							message: `"${milestone.title}" for "${job.title}" has been approved. Payment will be released soon.`,
 							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -657,7 +656,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 							message: `The builder has raised a dispute for "${milestone.title}" on "${job.title}". Please contact them to resolve.`,
 							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -873,7 +871,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 							message: `$${milestone.amount.toLocaleString()} has been released for "${milestone.title}" on "${job.title}".${allPaid ? " Job completed!" : ""}`,
 							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -1038,7 +1035,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 							message: `Your site visit for "${job.title}" is confirmed for ${format(new Date(acceptedDate), "MMMM d, yyyy")}.`,
 							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -1093,7 +1089,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 							message: `Your site visit request for "${job.title}" was declined.${notes ? ` Reason: ${notes}` : ""}`,
 							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
-							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -1137,7 +1132,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 						message: `Your timesheet for ${totalHours} worker-hours on "${job.title}" has been approved`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
-						callerProfileId: profile?.id,
 					});
 				}
 
@@ -1180,7 +1174,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 						message: `Your timesheet for "${job.title}" was not approved. Please contact the builder for details.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
-						callerProfileId: profile?.id,
 					});
 				}
 
@@ -1248,7 +1241,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 						message: `The builder has completed "${job.title}". Thanks for your work.`,
 						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
-						callerProfileId: profile?.id,
 					});
 				}
 			}
