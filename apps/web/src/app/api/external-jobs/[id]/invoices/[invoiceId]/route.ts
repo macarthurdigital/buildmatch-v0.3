@@ -4,7 +4,7 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getExternalJobAndAssertOwnership } from "../../lib/get-job";
+import { getExternalJobAndAssertOwnership } from "../../../lib/get-job";
 
 export async function PATCH(
 	req: NextRequest,

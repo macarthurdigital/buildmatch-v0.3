@@ -22,6 +22,7 @@ import {
   FileText,
   Wrench,
   FolderKanban,
+  Users,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -77,6 +78,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: 0,
     },
     { href: "/builder/company", label: "Company", icon: Building2, badge: 0 },
+    { href: "/builder/capacity", label: "Capacity", icon: Users, badge: 0 },
     { href: "/builder/calendar", label: "Calendar", icon: Calendar, badge: 0 },
     { href: "/builder/documents", label: "Documents", icon: FileText, badge: 0 },
     {

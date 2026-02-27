@@ -39,7 +39,10 @@ export default function Privacy() {
               We notify you of collection at or before the time we collect your personal information (e.g., via signup forms or in-app notices).
             </p>
             <p className="text-muted-foreground mb-4">
-              We may also collect information automatically through cookies and similar technologies as described in our Cookie Policy.
+              We may also collect information automatically through cookies and similar technologies as described in our{" "}
+            <a href="/cookies" className="text-accent underline-offset-4 hover:underline">
+              Cookie Policy
+            </a>.
             </p>
 
             <h2 className="text-2xl font-semibold text-foreground mt-8 mb-4">
