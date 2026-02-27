@@ -65,17 +65,17 @@ export default function Sidebar({ children, type }: SidebarProps) {
 
   return (
     <SidebarProvider>
-      <AppSidebar type={type} />
+      <AppSidebar variant="sidebar" type={type} />
       <SidebarInset className="">
-        <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-          <div className="flex min-w-0 flex-1 items-center gap-1 px-3 sm:gap-2 sm:px-4">
+        <header className="bg-emerald-600 flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 text-white">
+          <div className="flex min-w-0 flex-1 items-center gap-1 px-3 sm:gap-2 sm:px-4 " >
             <SidebarTrigger className="-ml-1 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" />
             <Separator
               orientation="vertical"
               className="mr-2 hidden sm:block data-[orientation=vertical]:h-4"
             />
             {breadcrumbItems.length > 0 && (
-              <Breadcrumb className="min-w-0 flex-1 md:visible hidden">
+              <Breadcrumb className="min-w-0 flex-1 md:visible hidden text-white">
                 <BreadcrumbList className="min-w-0">
                   {breadcrumbItems.map((item, index) => (
                     <div key={index} className="flex min-w-0 items-center gap-2">

@@ -1,0 +1,474 @@
+/**
+ * Hooks for external jobs: list, detail, and mutations.
+ * All calls go through Next.js API routes with Bearer token auth.
+ */
+
+import {
+	useMutation,
+	useQuery,
+	useQueryClient,
+	type UseMutationOptions,
+	type UseQueryOptions,
+} from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type {
+	ExternalJob,
+	ExternalJobDocument,
+	ExternalInvoice,
+	ExternalTimeLog,
+} from "@/lib/types";
+
+async function getAuthHeaders(): Promise<HeadersInit> {
+	const {
+		data: { session },
+	} = await supabase.auth.getSession();
+	if (!session?.access_token) {
+		throw new Error("Not authenticated");
+	}
+	return {
+		Authorization: `Bearer ${session.access_token}`,
+		"Content-Type": "application/json",
+	};
+}
+
+async function fetchApi<T>(
+	url: string,
+	options?: { method?: string; body?: unknown },
+): Promise<T> {
+	const headers = await getAuthHeaders();
+	const res = await fetch(url, {
+		method: options?.method ?? "GET",
+		headers:
+			options?.body != null
+				? headers
+				: { Authorization: (headers as Record<string, string>).Authorization },
+		body: options?.body != null ? JSON.stringify(options.body) : undefined,
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		throw new Error(data?.error ?? `Request failed: ${res.status}`);
+	}
+	return data as T;
+}
+
+// ---------------------------------------------------------------------------
+// Response types
+// ---------------------------------------------------------------------------
+
+interface ExternalJobsResponse {
+	jobs: ExternalJob[];
+}
+
+interface ExternalJobDetailResponse {
+	job: ExternalJob;
+	time_logs: ExternalTimeLog[];
+	documents: ExternalJobDocument[];
+	invoices: ExternalInvoice[];
+}
+
+interface ExternalJobResponse {
+	job: ExternalJob;
+}
+
+interface ExternalTimeLogResponse {
+	time_log: ExternalTimeLog;
+}
+
+interface ExternalTimeLogsResponse {
+	time_logs: ExternalTimeLog[];
+}
+
+interface ExternalDocumentsResponse {
+	documents: ExternalJobDocument[];
+}
+
+interface ExternalDocumentResponse {
+	document: ExternalJobDocument;
+}
+
+interface ExternalInvoicesResponse {
+	invoices: ExternalInvoice[];
+}
+
+interface ExternalInvoiceResponse {
+	invoice: ExternalInvoice;
+}
+
+// ---------------------------------------------------------------------------
+// Query keys
+// ---------------------------------------------------------------------------
+
+export const externalJobsKeys = {
+	all: ["external-jobs"] as const,
+	list: () => [...externalJobsKeys.all, "list"] as const,
+	detail: (id: string) => [...externalJobsKeys.all, "detail", id] as const,
+	timeLogs: (jobId: string) =>
+		[...externalJobsKeys.detail(jobId), "time-logs"] as const,
+	documents: (jobId: string) =>
+		[...externalJobsKeys.detail(jobId), "documents"] as const,
+	invoices: (jobId: string) =>
+		[...externalJobsKeys.detail(jobId), "invoices"] as const,
+};
+
+// ---------------------------------------------------------------------------
+// useExternalJobs – list all external jobs
+// ---------------------------------------------------------------------------
+
+export function useExternalJobs(
+	options?: { enabled?: boolean } & Omit<
+		UseQueryOptions<ExternalJob[], Error>,
+		"queryKey" | "queryFn"
+	>,
+) {
+	return useQuery({
+		queryKey: externalJobsKeys.list(),
+		queryFn: async () => {
+			const data = await fetchApi<ExternalJobsResponse>("/api/external-jobs");
+			return data.jobs;
+		},
+		enabled: options?.enabled !== false,
+		...options,
+	});
+}
+
+// ---------------------------------------------------------------------------
+// useExternalJob – single job with nested time_logs, documents, invoices
+// ---------------------------------------------------------------------------
+
+export function useExternalJob(
+	id: string | undefined | null,
+	options?: { enabled?: boolean } & Omit<
+		UseQueryOptions<ExternalJobDetailResponse, Error>,
+		"queryKey" | "queryFn"
+	>,
+) {
+	return useQuery({
+		queryKey: externalJobsKeys.detail(id ?? ""),
+		queryFn: async () => {
+			const data = await fetchApi<ExternalJobDetailResponse>(
+				`/api/external-jobs/${id}`,
+			);
+			return data;
+		},
+		enabled: !!id && (options?.enabled !== false),
+		...options,
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Mutations: external job CRUD
+// ---------------------------------------------------------------------------
+
+type CreateJobBody = Partial<{
+	title: string;
+	client_name: string;
+	client_company: string;
+	client_email: string;
+	client_phone: string;
+	client_address: string;
+	trade_type: string;
+	location: string;
+	hourly_rate: number;
+	contract_value: number;
+	pricing_type: string;
+	start_date: string;
+	status: string;
+	notes: string;
+}> & { title: string };
+
+export function useCreateExternalJob(
+	options?: UseMutationOptions<ExternalJob, Error, CreateJobBody>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (body: CreateJobBody) => {
+			const data = await fetchApi<ExternalJobResponse>("/api/external-jobs", {
+				method: "POST",
+				body,
+			});
+			return data.job;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: externalJobsKeys.list() });
+		},
+		...options,
+	});
+}
+
+export function useUpdateExternalJob(
+	jobId: string,
+	options?: UseMutationOptions<
+		ExternalJob,
+		Error,
+		Partial<CreateJobBody> & { title?: string }
+	>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (
+			body: Partial<CreateJobBody> & { title?: string },
+		) => {
+			const data = await fetchApi<ExternalJobResponse>(
+				`/api/external-jobs/${jobId}`,
+				{ method: "PATCH", body },
+			);
+			return data.job;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: externalJobsKeys.list() });
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useDeleteExternalJob(
+	options?: UseMutationOptions<void, Error, string>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (id: string) => {
+			await fetchApi<{ success: boolean }>(`/api/external-jobs/${id}`, {
+				method: "DELETE",
+			});
+		},
+		onSuccess: (_, id) => {
+			queryClient.invalidateQueries({ queryKey: externalJobsKeys.list() });
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(id),
+			});
+		},
+		...options,
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Time logs mutations
+// ---------------------------------------------------------------------------
+
+type CreateTimeLogBody = {
+	work_date: string;
+	hours_worked?: number;
+	workers_count?: number;
+	total_amount?: number;
+	description?: string;
+	worker_details?: unknown[];
+	material_items?: unknown[];
+	materials_margin_applied?: number;
+	timesheet_url?: string;
+	attachment_urls?: string[];
+};
+
+export function useCreateExternalTimeLog(
+	jobId: string,
+	options?: UseMutationOptions<ExternalTimeLog, Error, CreateTimeLogBody>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (body: CreateTimeLogBody) => {
+			const data = await fetchApi<ExternalTimeLogResponse>(
+				`/api/external-jobs/${jobId}/time-logs`,
+				{ method: "POST", body },
+			);
+			return data.time_log;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.timeLogs(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useUpdateExternalTimeLog(
+	jobId: string,
+	logId: string,
+	options?: UseMutationOptions<
+		ExternalTimeLog,
+		Error,
+		Partial<CreateTimeLogBody>
+	>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (body: Partial<CreateTimeLogBody>) => {
+			const data = await fetchApi<ExternalTimeLogResponse>(
+				`/api/external-jobs/${jobId}/time-logs/${logId}`,
+				{ method: "PATCH", body },
+			);
+			return data.time_log;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.timeLogs(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useDeleteExternalTimeLog(
+	jobId: string,
+	options?: UseMutationOptions<void, Error, string>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (logId: string) => {
+			await fetchApi<{ success: boolean }>(
+				`/api/external-jobs/${jobId}/time-logs/${logId}`,
+				{ method: "DELETE" },
+			);
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.timeLogs(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Documents mutations
+// ---------------------------------------------------------------------------
+
+type CreateDocumentBody = {
+	name: string;
+	url: string;
+	file_size?: number;
+	file_type?: string;
+	category?: string;
+};
+
+export function useCreateExternalDocument(
+	jobId: string,
+	options?: UseMutationOptions<ExternalJobDocument, Error, CreateDocumentBody>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (body: CreateDocumentBody) => {
+			const data = await fetchApi<ExternalDocumentResponse>(
+				`/api/external-jobs/${jobId}/documents`,
+				{ method: "POST", body },
+			);
+			return data.document;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.documents(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useDeleteExternalDocument(
+	jobId: string,
+	options?: UseMutationOptions<void, Error, string>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (docId: string) => {
+			await fetchApi<{ success: boolean }>(
+				`/api/external-jobs/${jobId}/documents/${docId}`,
+				{ method: "DELETE" },
+			);
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.documents(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Invoices mutations
+// ---------------------------------------------------------------------------
+
+type CreateInvoiceBody = {
+	invoice_number: string;
+	description?: string;
+	amount?: number;
+	gst_amount?: number;
+	total_inc_gst?: number;
+	invoice_date?: string;
+	due_date?: string;
+	status?: string;
+	line_items?: unknown[];
+	pdf_url?: string;
+};
+
+type UpdateInvoiceBody = Partial<CreateInvoiceBody> & {
+	share_token?: string;
+};
+
+export function useCreateExternalInvoice(
+	jobId: string,
+	options?: UseMutationOptions<ExternalInvoice, Error, CreateInvoiceBody>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (body: CreateInvoiceBody) => {
+			const data = await fetchApi<ExternalInvoiceResponse>(
+				`/api/external-jobs/${jobId}/invoices`,
+				{ method: "POST", body },
+			);
+			return data.invoice;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.invoices(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useUpdateExternalInvoice(
+	jobId: string,
+	invoiceId: string,
+	options?: UseMutationOptions<ExternalInvoice, Error, UpdateInvoiceBody>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (body: UpdateInvoiceBody) => {
+			const data = await fetchApi<ExternalInvoiceResponse>(
+				`/api/external-jobs/${jobId}/invoices/${invoiceId}`,
+				{ method: "PATCH", body },
+			);
+			return data.invoice;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.invoices(jobId),
+			});
+		},
+		...options,
+	});
+}

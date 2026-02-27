@@ -88,6 +88,8 @@ export function useBuilderJobDetail(id: string | undefined) {
 	const [processingMilestone, setProcessingMilestone] = useState(false);
 	const [processingSiteVisit, setProcessingSiteVisit] = useState(false);
 	const [processingTimeLog, setProcessingTimeLog] = useState(false);
+	const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+	const [rejectingLog, setRejectingLog] = useState<TimeLog | null>(null);
 	const [myReview, setMyReview] = useState<Review | null>(null);
 	const [otherReview, setOtherReview] = useState<Review | null>(null);
 	const [variations, setVariations] = useState<JobVariation[]>([]);
@@ -1153,20 +1155,46 @@ export function useBuilderJobDetail(id: string | undefined) {
 		[job, id, profile?.id, fetchJobDetails],
 	);
 
-	const handleRejectTimeLog = useCallback(
-		async (log: TimeLog) => {
+	const handleRejectTimeLog = useCallback((log: TimeLog) => {
+		setRejectingLog(log);
+		setRejectDialogOpen(true);
+	}, []);
+
+	const handleRejectTimeLogConfirm = useCallback(
+		async (rejection_reason: string, rejection_notes: string) => {
+			if (!rejectingLog || !id || !job) return;
 			setProcessingTimeLog(true);
 			try {
-				const { error } = await supabase
-					.from("time_logs")
-					.update({ status: "rejected" })
-					.eq("id", log.id);
+				const token = (
+					await supabase.auth.getSession()
+				).data.session?.access_token;
+				if (!token) {
+					toast({ title: "Session expired", variant: "destructive" });
+					return;
+				}
+				const res = await fetch(
+					`/api/time-logs/${rejectingLog.id}/reject`,
+					{
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${token}`,
+						},
+						body: JSON.stringify({
+							rejection_reason: rejection_reason || null,
+							rejection_notes: rejection_notes || null,
+						}),
+					},
+				);
+				const data = await res.json().catch(() => ({}));
+				if (!res.ok) {
+					throw new Error(data.error ?? "Failed to reject");
+				}
 
-				if (error) throw error;
-
-				// Notify subcontractor about rejection
-				const subUserId = await getUserIdFromProfileId(log.subcontractor_id);
-				if (subUserId && job) {
+				const subUserId = await getUserIdFromProfileId(
+					rejectingLog.subcontractor_id,
+				);
+				if (subUserId) {
 					await createNotification({
 						userId: subUserId,
 						type: "time_log_rejected",
@@ -1178,6 +1206,8 @@ export function useBuilderJobDetail(id: string | undefined) {
 				}
 
 				toast({ title: "Time Rejected" });
+				setRejectDialogOpen(false);
+				setRejectingLog(null);
 				fetchJobDetails();
 			} catch (error: any) {
 				toast({
@@ -1189,7 +1219,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 				setProcessingTimeLog(false);
 			}
 		},
-		[job, id, profile?.id, fetchJobDetails],
+		[rejectingLog, job, id, fetchJobDetails],
 	);
 
 	const handleApproveHourlyJobCompletion = useCallback(async () => {
@@ -1323,6 +1353,10 @@ export function useBuilderJobDetail(id: string | undefined) {
 		handleRejectSiteVisit,
 		handleApproveTimeLog,
 		handleRejectTimeLog,
+		handleRejectTimeLogConfirm,
+		rejectDialogOpen,
+		setRejectDialogOpen,
+		rejectingLog,
 		handleApproveHourlyJobCompletion,
 		// Dialog setters
 		setMilestoneDialogOpen,

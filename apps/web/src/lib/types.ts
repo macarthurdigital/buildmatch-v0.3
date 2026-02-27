@@ -238,3 +238,75 @@ export interface UserBadge {
   awarded_at: string;
   expires_at?: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// External jobs (subcontractor-side jobs outside BuildMatch)
+// ---------------------------------------------------------------------------
+
+export interface ExternalJob {
+  id: string;
+  subcontractor_id: string;
+  title: string;
+  client_name: string | null;
+  client_company: string | null;
+  client_email: string | null;
+  client_phone: string | null;
+  client_address: string | null;
+  trade_type: TradeType | null;
+  location: string | null;
+  hourly_rate: number | null;
+  contract_value: number | null;
+  pricing_type: string;
+  start_date: string | null;
+  status: string;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExternalTimeLog {
+  id: string;
+  external_job_id: string;
+  subcontractor_id: string;
+  work_date: string;
+  hours_worked: number;
+  workers_count: number | null;
+  total_amount: number | null;
+  description: string | null;
+  worker_details: unknown;
+  material_items: unknown;
+  materials_margin_applied: number | null;
+  timesheet_url: string | null;
+  attachment_urls: string[];
+  created_at: string;
+}
+
+export interface ExternalJobDocument {
+  id: string;
+  external_job_id: string;
+  subcontractor_id: string;
+  name: string;
+  url: string;
+  file_size: number | null;
+  file_type: string | null;
+  category: string | null;
+  created_at: string;
+}
+
+export interface ExternalInvoice {
+  id: string;
+  external_job_id: string;
+  subcontractor_id: string;
+  invoice_number: string;
+  description: string | null;
+  amount: number;
+  gst_amount: number;
+  total_inc_gst: number;
+  invoice_date: string;
+  due_date: string | null;
+  status: string;
+  line_items: unknown;
+  share_token: string;
+  pdf_url: string | null;
+  created_at: string;
+}

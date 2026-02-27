@@ -32,6 +32,7 @@ import { SiteVisitsSection } from "./SiteVisitsSection";
 import { JobHistoryTabContent } from "./JobHistoryTabContent";
 import { RefundConfirmDialog } from "./RefundConfirmDialog";
 import { AddPaymentMethodRequiredDialog } from "@/components/stripe/AddPaymentMethodRequiredDialog";
+import { TimeLogRejectDialog } from "@/components/time-tracking/TimeLogRejectDialog";
 import JobDefectsSection from "@/components/defects/JobDefectsSection";
 import ShareableLinkGenerator from "@/components/invites/ShareableLinkGenerator";
 import InviteContactsDialog from "@/components/jobs/InviteContactsDialog";
@@ -330,6 +331,14 @@ export default function BuilderJobDetail() {
 			<PendingReviewsRequiredDialog
 				open={data.pendingReviewsRequiredOpen}
 				onOpenChange={data.setPendingReviewsRequiredOpen}
+			/>
+
+			<TimeLogRejectDialog
+				open={data.rejectDialogOpen}
+				onOpenChange={data.setRejectDialogOpen}
+				log={data.rejectingLog}
+				onConfirm={data.handleRejectTimeLogConfirm}
+				loading={data.processingTimeLog}
 			/>
 
 			{data.job && profile && (

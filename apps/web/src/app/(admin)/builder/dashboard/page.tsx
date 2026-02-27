@@ -43,6 +43,7 @@ export default function BuilderDashboard() {
 				<OverduePaymentBanner
 					overdueTimeLogsCount={paymentStatus.overdueTimeLogsCount}
 					overdueMilestonesCount={paymentStatus.overdueMilestonesCount}
+					overdueJobs={paymentStatus.overdueJobs}
 				/>
 
 				{/* Pending Reviews Warning */}

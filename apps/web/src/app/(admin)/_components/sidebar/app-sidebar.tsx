@@ -21,6 +21,7 @@ import {
   Calendar,
   FileText,
   Wrench,
+  FolderKanban,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -169,6 +170,13 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       group: "Jobs",
     },
     {
+      href: "/subcontractor/external-jobs",
+      label: "External Jobs",
+      icon: FolderKanban,
+      badge: 0,
+      group: "Jobs",
+    },
+    {
       href: "/subcontractor/messages",
       label: "Messages",
       icon: MessageSquare,
@@ -206,7 +214,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       }
 
   return (
-    <Sidebar variant="inset" collapsible="icon" {...props}>
+    <Sidebar  collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu className="">
           <SidebarMenuItem >

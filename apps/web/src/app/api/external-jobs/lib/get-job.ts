@@ -1,0 +1,56 @@
+/**
+ * Helper for external-jobs API routes: load job and enforce ownership.
+ * Returns the job or throws NextResponse (404/403).
+ */
+
+import NextResponse from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthenticatedUser } from "@/lib/stripe/auth";
+
+export interface ExternalJobRow {
+	id: string;
+	subcontractor_id: string;
+	title: string;
+	client_name: string | null;
+	client_company: string | null;
+	client_email: string | null;
+	client_phone: string | null;
+	client_address: string | null;
+	trade_type: string | null;
+	location: string | null;
+	hourly_rate: number | null;
+	contract_value: number | null;
+	pricing_type: string;
+	start_date: string | null;
+	status: string;
+	notes: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export async function getExternalJobAndAssertOwnership(
+	admin: SupabaseClient,
+	jobId: string,
+	profileId: string,
+): Promise<ExternalJobRow> {
+	const { data: job, error } = await admin
+		.from("external_jobs")
+		.select("*")
+		.eq("id", jobId)
+		.maybeSingle();
+
+	if (error) {
+		console.error("Error fetching external job:", error);
+		throw NextResponse.json(
+			{ error: "Failed to load job" },
+			{ status: 500 },
+		);
+	}
+	if (!job) {
+		throw NextResponse.json({ error: "Job not found" }, { status: 404 });
+	}
+	if ((job as ExternalJobRow).subcontractor_id !== profileId) {
+		throw NextResponse.json({ error: "You do not have access to this job" }, { status: 403 });
+	}
+	return job as ExternalJobRow;
+}
