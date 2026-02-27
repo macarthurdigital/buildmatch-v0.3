@@ -1,38 +1,25 @@
-import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
-import { createElement } from "react";
-import AdminApplicationSubmitted from "@/emails/AdminApplicationSubmitted";
-import ApplicationApproved from "@/emails/ApplicationApproved";
-import { fetchWithRetry } from "@/lib/fetch-with-retry";
-import ApplicationRejected from "@/emails/ApplicationRejected";
-import PasswordReset from "@/emails/PasswordReset";
-import { renderEmail } from "@/emails/render";
-import Welcome from "@/emails/Welcome";
+import type { EmailType } from "@/lib/email-types";
+import { sendTransactionalEmail } from "@/lib/email-server";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-/** Verified-domain "from" address (e.g. "BuildMatch <noreply@macarthurdigital.com.au>"). Required to send to any recipient; Resend only allows testing to your account email when using onboarding@resend.dev. */
-const RESEND_FROM_EMAIL =
-	process.env.RESEND_FROM_EMAIL || "BuildMatch <hello@macarthurdigital.com.au>";
 /** Admin notification recipient. Optional; defaults to joshua.dicello@macarthurdigital.com.au */
 const ADMIN_EMAIL =
 	process.env.ADMIN_EMAIL || "joshua.dicello@macarthurdigital.com.au";
-const SUPABASE_URL =
-	process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-export type EmailType =
-	| "welcome"
-	| "application_approved"
-	| "application_rejected"
-	| "password_reset"
-	| "admin_application_submitted";
+export type { EmailType } from "@/lib/email-types";
 
 interface EmailRequest {
 	type: EmailType;
-	email: string;
-	name: string;
+	email?: string;
+	name?: string;
 	resetLink?: string;
 	role?: "builder" | "subcontractor";
+	/** For site_diary_report: recipient email */
+	to?: string;
+	/** For site_diary_report: email subject */
+	subject?: string;
+	/** For site_diary_report: raw HTML body */
+	html?: string;
 }
 
 // Simple in-memory rate limiting (per server instance)
@@ -86,102 +73,6 @@ function checkAdminNotifyRateLimit(userId: string): boolean {
 	return true;
 }
 
-/**
- * Gets the site URL from environment variables
- * Priority: Custom domain > VERCEL_URL > localhost fallback
- * Note: VERCEL_URL does NOT automatically use custom domains - it always points to .vercel.app
- * For custom domains, set NEXT_PUBLIC_SITE_URL or SITE_URL environment variable in Vercel
- */
-function getSiteUrl(): string {
-	// Check for custom domain first (set this in Vercel environment variables)
-	if (process.env.NEXT_PUBLIC_SITE_URL) {
-		return process.env.NEXT_PUBLIC_SITE_URL;
-	}
-	if (process.env.SITE_URL) {
-		return process.env.SITE_URL;
-	}
-	// Fall back to VERCEL_URL (always .vercel.app domain, not custom domain)
-	if (process.env.VERCEL_URL) {
-		return `https://${process.env.VERCEL_URL}`;
-	}
-	// Development fallback
-	return "http://localhost:3000";
-}
-
-const SUBJECTS: Record<EmailType, string> = {
-	welcome: "Welcome to BuildMatch",
-	application_approved: "Congratulations! Your application is approved",
-	application_rejected: "Application update - BuildMatch",
-	password_reset: "Reset your password - BuildMatch",
-	admin_application_submitted: "New BuildMatch application",
-};
-
-function getAdminApplicationSubject(role: "builder" | "subcontractor"): string {
-	const label = role === "builder" ? "Builder" : "Subcontractor";
-	return `New BuildMatch application – ${label}`;
-}
-
-/**
- * Generates email content (subject and HTML) using React Email templates.
- */
-async function getEmailContent(
-	type: EmailType,
-	name: string,
-	resetLink?: string,
-	applicantEmail?: string,
-	role?: "builder" | "subcontractor",
-): Promise<{ subject: string; html: string }> {
-	const siteUrl = getSiteUrl().replace(/\/$/, "");
-	const subject =
-		type === "admin_application_submitted" && role
-			? getAdminApplicationSubject(role)
-			: SUBJECTS[type];
-	switch (type) {
-		case "welcome":
-			return {
-				subject,
-				html: await renderEmail(createElement(Welcome, { name, siteUrl })),
-			};
-		case "application_approved":
-			return {
-				subject,
-				html: await renderEmail(createElement(ApplicationApproved, { name, siteUrl })),
-			};
-		case "application_rejected":
-			return {
-				subject,
-				html: await renderEmail(createElement(ApplicationRejected, { name })),
-			};
-		case "password_reset":
-			return {
-				subject,
-				html: await renderEmail(
-					createElement(PasswordReset, { name, resetLink: resetLink ?? "#" }),
-				),
-			};
-		case "admin_application_submitted":
-			if (!role || !applicantEmail) {
-				throw new Error("admin_application_submitted requires role and applicant email");
-			}
-			return {
-				subject,
-				html: await renderEmail(
-					createElement(AdminApplicationSubmitted, {
-						applicantName: name,
-						applicantEmail,
-						role,
-						siteUrl,
-					}),
-				),
-			};
-		default:
-			return {
-				subject: "BuildMatch notification",
-				html: await renderEmail(createElement(Welcome, { name, siteUrl })),
-			};
-	}
-}
-
 function getBearerToken(req: NextRequest): string | null {
 	const auth = req.headers.get("Authorization") || "";
 	const match = auth.match(/^Bearer\s+(.+)$/i);
@@ -206,15 +97,7 @@ function decodeJwtPayload(
 
 export async function POST(req: NextRequest) {
 	try {
-		if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-			console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-			return NextResponse.json(
-				{ success: false, error: "Server misconfigured" },
-				{ status: 500 },
-			);
-		}
-
-		if (!RESEND_API_KEY) {
+		if (!process.env.RESEND_API_KEY) {
 			console.error("RESEND_API_KEY is not set");
 			return NextResponse.json(
 				{ success: false, error: "Email service not configured" },
@@ -227,24 +110,10 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
+		const admin = getSupabaseAdmin();
+
 		const jwt = getBearerToken(req);
 		let callerUserId: string | null = null;
-
-		// Create admin client with service role key for database operations
-		const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-			auth: {
-				persistSession: false,
-				autoRefreshToken: false,
-			},
-			db: {
-				schema: "public",
-			},
-			global: {
-				headers: {
-					apikey: SUPABASE_SERVICE_ROLE_KEY,
-				},
-			},
-		});
 
 		// Decode JWT payload to get user ID (works with ES256 tokens), or accept internal secret for server-to-server
 		const isInternalCall =
@@ -257,14 +126,40 @@ export async function POST(req: NextRequest) {
 			}
 		}
 
-		const { type, email, name, resetLink, role }: EmailRequest = await req.json();
+		const body: EmailRequest = await req.json();
+		const {
+			type,
+			email,
+			name,
+			resetLink,
+			role,
+			to,
+			subject,
+			html,
+		} = body;
 
 		// Validate required fields
-		if (!type || !email || !name) {
-			return NextResponse.json(
-				{ success: false, error: "Missing required fields" },
-				{ status: 400 },
-			);
+		if (type === "site_diary_report") {
+			if (!to || !subject || !html) {
+				return NextResponse.json(
+					{ success: false, error: "site_diary_report requires to, subject, html" },
+					{ status: 400 },
+				);
+			}
+			// Basic email format check
+			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+				return NextResponse.json(
+					{ success: false, error: "Invalid recipient email" },
+					{ status: 400 },
+				);
+			}
+		} else {
+			if (!type || !email || !name) {
+				return NextResponse.json(
+					{ success: false, error: "Missing required fields" },
+					{ status: 400 },
+				);
+			}
 		}
 
 		if (type === "admin_application_submitted" && !role) {
@@ -282,6 +177,7 @@ export async function POST(req: NextRequest) {
 				"application_rejected",
 				"password_reset",
 				"admin_application_submitted",
+				"site_diary_report",
 			].includes(type)
 		) {
 			return NextResponse.json(
@@ -310,7 +206,24 @@ export async function POST(req: NextRequest) {
 					);
 				}
 			}
-		} else if (!checkRateLimit(email)) {
+		} else if (type === "site_diary_report") {
+			if (!callerUserId) {
+				return NextResponse.json(
+					{ success: false, error: "Unauthorized" },
+					{ status: 401 },
+				);
+			}
+			if (!checkRateLimit(to!)) {
+				console.warn(`Rate limit exceeded for email: ${to}`);
+				return NextResponse.json(
+					{
+						success: false,
+						error: "Too many requests. Please try again later.",
+					},
+					{ status: 429 },
+				);
+			}
+		} else if (!checkRateLimit(email!)) {
 			console.warn(`Rate limit exceeded for email: ${email}`);
 			return NextResponse.json(
 				{
@@ -423,8 +336,12 @@ export async function POST(req: NextRequest) {
 				}
 			}
 
-			// For non-welcome, non-admin-notify emails, validate that the target email exists in the system
-			if (type !== "welcome" && type !== "admin_application_submitted") {
+			// For non-welcome, non-admin-notify, non-site-diary emails, validate that the target email exists in the system
+			if (
+				type !== "welcome" &&
+				type !== "admin_application_submitted" &&
+				type !== "site_diary_report"
+			) {
 				const { data: targetProfile, error: profileError } = await admin
 					.from("profiles")
 					.select("id, email")
@@ -442,46 +359,35 @@ export async function POST(req: NextRequest) {
 		}
 
 		const recipient =
-			type === "admin_application_submitted" ? ADMIN_EMAIL : email;
+			type === "admin_application_submitted"
+				? ADMIN_EMAIL
+				: type === "site_diary_report"
+					? to!
+					: email!;
 		console.log(
-			`Sending ${type} email to ${recipient} for ${name} (requested by user ${callerUserId || "unauthenticated"})`,
+			`Sending ${type} email to ${recipient} (requested by user ${callerUserId || "unauthenticated"})`,
 		);
 
-		const emailContent = await getEmailContent(
+		const result = await sendTransactionalEmail({
 			type,
-			name,
+			to: recipient,
+			name: name!,
+			email: type === "admin_application_submitted" ? email : undefined,
 			resetLink,
-			type === "admin_application_submitted" ? email : undefined,
 			role,
-		);
-
-		const res = await fetchWithRetry("https://api.resend.com/emails", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${RESEND_API_KEY}`,
-			},
-			body: JSON.stringify({
-				from: RESEND_FROM_EMAIL,
-				to: [recipient],
-				subject: emailContent.subject,
-				html: emailContent.html,
-			}),
+			subject: type === "site_diary_report" ? subject : undefined,
+			html: type === "site_diary_report" ? html : undefined,
 		});
 
-		if (!res.ok) {
-			const error = await res.text();
-			console.error("Resend API error:", error);
+		if (!result.success) {
 			return NextResponse.json(
-				{ success: false, error: `Failed to send email: ${error}` },
+				{ success: false, error: result.error ?? "Failed to send email" },
 				{ status: 500 },
 			);
 		}
 
-		const data = await res.json();
-		console.log("Email sent successfully:", data);
-
-		return NextResponse.json({ success: true, data });
+		console.log("Email sent successfully:", result.data);
+		return NextResponse.json({ success: true, data: result.data });
 	} catch (error: any) {
 		console.error("Error in send-email API:", error);
 		return NextResponse.json(

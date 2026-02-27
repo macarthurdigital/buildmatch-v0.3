@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
 const forgotPasswordSchema = z.object({
@@ -41,14 +40,16 @@ export default function ForgotPassword() {
 		setIsLoading(true);
 
 		try {
-			const redirectUrl = `${window.location.origin}/reset-password`;
-
-			const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-				redirectTo: redirectUrl,
+			const res = await fetch("/api/auth/forgot-password", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ email: data.email }),
 			});
 
-			if (error) {
-				throw error;
+			const json = await res.json().catch(() => ({}));
+
+			if (!res.ok) {
+				throw new Error(json?.error ?? "Failed to send reset email.");
 			}
 
 			setEmailSent(true);

@@ -1,8 +1,8 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Building2, CheckCircle, Clock } from "lucide-react";
+import { ArrowLeft, Building2, CheckCircle } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
 const signupSchema = z
@@ -45,7 +44,6 @@ type SignupFormData = z.infer<typeof signupSchema>;
 function BuilderSignupContent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [applicationSubmitted, setApplicationSubmitted] = useState(false);
-	const router = useRouter();
 	const { toast } = useToast();
 	const searchParams = useSearchParams();
 	const referralCode = searchParams.get("ref");
@@ -65,87 +63,29 @@ function BuilderSignupContent() {
 
 	const onSubmit = async (data: SignupFormData) => {
 		setIsLoading(true);
-
 		try {
-			// Use environment variable for production, fallback to window.location.origin for dev
-			// Priority: NEXT_PUBLIC_SITE_URL > NEXT_PUBLIC_VERCEL_URL > window.location.origin
-			const siteUrl =
-				process.env.NEXT_PUBLIC_SITE_URL ||
-				(process.env.NEXT_PUBLIC_VERCEL_URL
-					? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
-					: window.location.origin);
-			const redirectUrl = `${siteUrl}/`;
-
-			const { data: authData, error: authError } = await supabase.auth.signUp({
-				email: data.email,
-				password: data.password,
-				options: {
-					emailRedirectTo: redirectUrl,
-				},
+			const res = await fetch("/api/auth/signup", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					role: "builder",
+					email: data.email,
+					password: data.password,
+					fullName: data.fullName,
+					companyName: data.companyName || undefined,
+					abn: data.abn || undefined,
+					builderLicenseNumber: data.builderLicenseNumber || undefined,
+					referredBy: referralCode || undefined,
+				}),
 			});
 
-			if (authError) {
-				if (authError.message.includes("already registered")) {
-					toast({
-						title: "Account exists",
-						description:
-							"This email is already registered. Please log in instead.",
-						variant: "destructive",
-					});
-				} else {
-					throw authError;
-				}
-				return;
+			const json = await res.json().catch(() => ({}));
+
+			if (!res.ok) {
+				throw new Error(json?.error ?? "Signup failed. Please try again.");
 			}
 
-		if (authData.user) {
-			// Use the Next.js API to create profile (bypasses RLS via service role)
-			// This works even if session is null (email confirmation required)
-			const { createProfile } = await import("@/lib/profile");
-			await createProfile({
-				userId: authData.user.id,
-				role: "builder",
-				fullName: data.fullName,
-				email: data.email,
-				companyName: data.companyName,
-				abn: data.abn || undefined,
-				builderLicenseNumber: data.builderLicenseNumber,
-				referredBy: referralCode || undefined,
-				applicationStatus: "pending",
-				accessToken: authData.session?.access_token ?? undefined, // Pass token if available
-			});
-
-			try {
-				const notifyRes = await fetch("/api/notify-admin-application", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						email: data.email,
-						name: data.fullName,
-						role: "builder",
-					}),
-				});
-				if (!notifyRes.ok) {
-					const err = await notifyRes.json().catch(() => ({}));
-					logger.error("Failed to send admin notification:", err);
-				}
-			} catch (emailError) {
-				logger.error("Failed to send admin notification:", emailError);
-			}
-
-			// Sign out immediately - they need admin approval first
-			await supabase.auth.signOut();
-
-			toast({
-				title: "Application Submitted!",
-				description:
-					"Your builder application is under review. We'll notify you once approved.",
-			});
-
-			// Set success state and redirect to success view
 			setApplicationSubmitted(true);
-			router.push("/signup/builder?success=1");
-		}
 		} catch (error: any) {
 			logger.error("Signup error:", error);
 			toast({
@@ -158,8 +98,7 @@ function BuilderSignupContent() {
 		}
 	};
 
-	// Check for success in both state and URL (for refresh support)
-	const isSuccess = applicationSubmitted || searchParams.get("success") === "1";
+	const isSuccess = applicationSubmitted;
 
 	if (isSuccess) {
 		return (
@@ -173,18 +112,19 @@ function BuilderSignupContent() {
 								</div>
 							</div>
 							<h1 className="mb-3 font-bold text-2xl text-foreground">
-								Application Submitted!
+								Check Your Email
 							</h1>
 							<p className="mb-6 text-muted-foreground">
-								Thank you for applying to join BuildMatch as a builder. Our team
-								will review your application and get back to you within 1-2
-								business days.
+								We've sent a confirmation link to your email address. Click it
+								to verify your account, then our team will review your application.
 							</p>
-							<div className="mb-6 rounded-lg bg-muted/50 p-4">
-								<div className="flex items-center justify-center gap-2 text-muted-foreground text-sm">
-									<Clock className="h-4 w-4" />
-									<span>Typical review time: 1-2 business days</span>
-								</div>
+							<div className="mb-6 rounded-lg bg-muted/50 p-4 text-muted-foreground text-sm">
+								<p className="mb-1 font-medium text-foreground">What happens next?</p>
+								<ul className="space-y-1 text-left">
+									<li>• Click the link in your confirmation email</li>
+									<li>• Our team will review your application</li>
+									<li>• You'll receive an email once approved</li>
+								</ul>
 							</div>
 							<Link href="/">
 								<Button className="w-full">Return to Home</Button>

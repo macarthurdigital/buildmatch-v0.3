@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
+import { sendEmail } from '@/lib/email';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 
@@ -194,11 +195,11 @@ export default function ShareSiteDiaryDialog({
       const projectName = projects.find(p => p.id === selectedProjectId)?.name || 'Project';
       const dateRange = `${format(startDate!, 'MMM d')} - ${format(endDate!, 'MMM d, yyyy')}`;
 
-      const { error } = await supabase.functions.invoke('send-email', {
-        body: {
-          to: clientEmail,
-          subject: `Site Diary Report: ${projectName} (${dateRange})`,
-          html: `
+      await sendEmail({
+        type: 'site_diary_report',
+        to: clientEmail,
+        subject: `Site Diary Report: ${projectName} (${dateRange})`,
+        html: `
             <h1>Site Diary Report</h1>
             <p>Hi${clientName ? ` ${clientName}` : ''},</p>
             <p>Please find the site diary report for <strong>${projectName}</strong> for the period ${dateRange}.</p>
@@ -206,10 +207,8 @@ export default function ShareSiteDiaryDialog({
             <p>Or copy this link: ${shareLink}</p>
             <p>Best regards,<br/>${profile?.full_name || 'Builder'}</p>
           `,
-        },
+        name: clientName || undefined,
       });
-
-      if (error) throw error;
 
       toast({ title: 'Email sent successfully!' });
     } catch (error: any) {

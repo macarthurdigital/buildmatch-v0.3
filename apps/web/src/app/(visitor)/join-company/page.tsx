@@ -3,10 +3,10 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { Building2, CheckCircle2, Loader2 } from 'lucide-react';
 
@@ -53,11 +53,19 @@ function ClaimCompanyInviteContent() {
 
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.functions.invoke('claim-company-invite', {
-        body: { claimToken: token, fullName, password, phone: phone || undefined }
+      const res = await fetch('/api/auth/claim-company-invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          claimToken: token,
+          fullName,
+          password,
+          phone: phone || undefined,
+        }),
       });
 
-      if (error) throw error;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to create account');
       if (!data?.success) throw new Error(data?.error || 'Failed to create account');
 
       setCreatedEmail(data.email);

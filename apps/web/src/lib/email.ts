@@ -1,20 +1,20 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { EmailType } from "@/lib/email-types";
 import { logger } from "@/lib/logger";
 
-export type EmailType =
-	| "welcome"
-	| "application_approved"
-	| "application_rejected"
-	| "password_reset"
-	| "admin_application_submitted";
+export type { EmailType };
 
 export interface SendEmailParams {
 	type: EmailType;
-	email: string;
-	name: string;
+	email?: string;
+	name?: string;
 	resetLink?: string;
 	/** Required when type is admin_application_submitted */
 	role?: "builder" | "subcontractor";
+	/** For site_diary_report: recipient, subject, html */
+	to?: string;
+	subject?: string;
+	html?: string;
 }
 
 export interface SendEmailResponse {
@@ -52,10 +52,13 @@ export async function sendEmail(
 			},
 			body: JSON.stringify({
 				type: params.type,
-				email: params.email,
-				name: params.name,
+				email: params.email ?? null,
+				name: params.name ?? null,
 				resetLink: params.resetLink || null,
 				role: params.role || null,
+				to: params.to ?? null,
+				subject: params.subject ?? null,
+				html: params.html ?? null,
 			}),
 		});
 

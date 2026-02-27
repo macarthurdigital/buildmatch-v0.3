@@ -1,43 +1,18 @@
-import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
-import { createElement } from "react";
-import AdminApplicationSubmitted from "@/emails/AdminApplicationSubmitted";
-import { fetchWithRetry } from "@/lib/fetch-with-retry";
-import { renderEmail } from "@/emails/render";
+import { sendTransactionalEmail } from "@/lib/email-server";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-const SUPABASE_URL =
-	process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const RESEND_FROM_EMAIL =
-	process.env.RESEND_FROM_EMAIL || "BuildMatch <hello@macarthurdigital.com.au>";
 const ADMIN_EMAIL =
 	process.env.ADMIN_EMAIL || "joshua.dicello@macarthurdigital.com.au";
-
 const RECENT_PROFILE_WINDOW_MINUTES = 5;
 
-function getSiteUrl(): string {
-	if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
-	if (process.env.SITE_URL) return process.env.SITE_URL;
-	if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-	return "http://localhost:3000";
-}
-
-function getAdminApplicationSubject(role: "builder" | "subcontractor"): string {
-	const label = role === "builder" ? "Builder" : "Subcontractor";
-	return `New BuildMatch application – ${label}`;
-}
-
 export async function POST(req: NextRequest) {
+	console.log("[API:NOTIFY] POST /api/notify-admin-application called");
 	try {
-		if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-			return NextResponse.json(
-				{ success: false, error: "Server misconfigured (Supabase)" },
-				{ status: 500 },
-			);
-		}
+		const admin = getSupabaseAdmin();
 
-		if (!RESEND_API_KEY) {
+		if (!process.env.RESEND_API_KEY) {
+			console.error("[API:NOTIFY] RESEND_API_KEY is not set");
 			return NextResponse.json(
 				{ success: false, error: "Server misconfigured (RESEND_API_KEY)" },
 				{ status: 500 },
@@ -50,8 +25,10 @@ export async function POST(req: NextRequest) {
 			name?: string;
 			role?: string;
 		};
+		console.log("[API:NOTIFY] Request body:", { email, name, role });
 
 		if (!email || !name || !role) {
+			console.error("[API:NOTIFY] Missing required fields:", { email: !!email, name: !!name, role: !!role });
 			return NextResponse.json(
 				{ success: false, error: "Missing email, name, or role" },
 				{ status: 400 },
@@ -59,20 +36,17 @@ export async function POST(req: NextRequest) {
 		}
 
 		if (role !== "builder" && role !== "subcontractor") {
+			console.error("[API:NOTIFY] Invalid role:", role);
 			return NextResponse.json(
 				{ success: false, error: "Invalid role" },
 				{ status: 400 },
 			);
 		}
 
-		const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-			auth: { persistSession: false, autoRefreshToken: false },
-			global: { headers: { apikey: SUPABASE_SERVICE_ROLE_KEY } },
-		});
-
 		const since = new Date(
 			Date.now() - RECENT_PROFILE_WINDOW_MINUTES * 60 * 1000,
 		).toISOString();
+		console.log("[API:NOTIFY] Looking up profile for email:", email, "created since:", since);
 
 		const { data: profile, error: profileError } = await admin
 			.from("profiles")
@@ -81,54 +55,58 @@ export async function POST(req: NextRequest) {
 			.gte("created_at", since)
 			.maybeSingle();
 
-		if (profileError || !profile) {
+		if (profileError) {
+			console.error("[API:NOTIFY] Supabase profile lookup error:", profileError.message, profileError);
 			return NextResponse.json(
-				{
-					success: false,
-					error: "No recent application found for this email",
-				},
+				{ success: false, error: "No recent application found for this email" },
 				{ status: 400 },
 			);
 		}
 
-		const siteUrl = getSiteUrl().replace(/\/$/, "");
-		const subject = getAdminApplicationSubject(role as "builder" | "subcontractor");
-		const html = await renderEmail(
-			createElement(AdminApplicationSubmitted, {
-				applicantName: name,
-				applicantEmail: email,
-				role: role as "builder" | "subcontractor",
-				siteUrl,
-			}),
-		);
+		if (!profile) {
+			console.error("[API:NOTIFY] No profile found for email:", email, "within window. Profile may not have been created yet or RPC failed.");
+			return NextResponse.json(
+				{ success: false, error: "No recent application found for this email" },
+				{ status: 400 },
+			);
+		}
+		console.log("[API:NOTIFY] Found profile:", { id: profile.id, email: profile.email, created_at: profile.created_at });
 
-		const res = await fetchWithRetry("https://api.resend.com/emails", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${RESEND_API_KEY}`,
-			},
-			body: JSON.stringify({
-				from: RESEND_FROM_EMAIL,
-				to: [ADMIN_EMAIL],
-				subject,
-				html,
-			}),
+		console.log("[API:NOTIFY] Sending admin notification email to:", ADMIN_EMAIL);
+		const result = await sendTransactionalEmail({
+			type: "admin_application_submitted",
+			to: ADMIN_EMAIL,
+			name,
+			email,
+			role: role as "builder" | "subcontractor",
 		});
 
-		if (!res.ok) {
-			const errText = await res.text();
-			console.error("notify-admin-application Resend error:", res.status, errText);
+		if (!result.success) {
+			console.error("[API:NOTIFY] Admin email send FAILED:", result.error);
 			return NextResponse.json(
-				{ success: false, error: "Failed to send admin email" },
+				{ success: false, error: result.error ?? "Failed to send admin email" },
 				{ status: 500 },
 			);
 		}
+		console.log("[API:NOTIFY] Admin email sent OK:", result.data);
 
-		const data = await res.json();
-		return NextResponse.json({ success: true, data });
+		if (role === "subcontractor") {
+			console.log("[API:NOTIFY] Sending welcome email to subcontractor:", email);
+			const welcomeResult = await sendTransactionalEmail({
+				type: "welcome",
+				to: email,
+				name,
+			});
+			if (!welcomeResult.success) {
+				console.error("[API:NOTIFY] Subcontractor welcome email FAILED:", welcomeResult.error);
+			} else {
+				console.log("[API:NOTIFY] Subcontractor welcome email sent OK:", welcomeResult.data);
+			}
+		}
+
+		return NextResponse.json({ success: true, data: result.data });
 	} catch (err: unknown) {
-		console.error("notify-admin-application error:", err);
+		console.error("[API:NOTIFY] Unexpected error:", err);
 		return NextResponse.json(
 			{ success: false, error: "Unexpected error" },
 			{ status: 500 },

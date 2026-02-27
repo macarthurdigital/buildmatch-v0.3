@@ -2,7 +2,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, HardHat } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -18,8 +18,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { useSendEmail } from "@/hooks/useEmail";
-import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
 
@@ -48,8 +46,6 @@ type SignupFormData = z.infer<typeof signupSchema>;
 function SubcontractorSignupContent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [applicationSubmitted, setApplicationSubmitted] = useState(false);
-	const router = useRouter();
-	const sendEmailMutation = useSendEmail();
 	const { toast } = useToast();
 	const searchParams = useSearchParams();
 	const referralCode = searchParams.get("ref");
@@ -71,101 +67,31 @@ function SubcontractorSignupContent() {
 
 	const onSubmit = async (data: SignupFormData) => {
 		setIsLoading(true);
-
 		try {
-			// Use environment variable for production, fallback to window.location.origin for dev
-			// Priority: NEXT_PUBLIC_SITE_URL > NEXT_PUBLIC_VERCEL_URL > window.location.origin
-			const siteUrl =
-				process.env.NEXT_PUBLIC_SITE_URL ||
-				(process.env.NEXT_PUBLIC_VERCEL_URL
-					? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
-					: window.location.origin);
-			const redirectUrl = `${siteUrl}/`;
-
-			const { data: authData, error: authError } = await supabase.auth.signUp({
-				email: data.email,
-				password: data.password,
-				options: {
-					emailRedirectTo: redirectUrl,
-				},
+			const res = await fetch("/api/auth/signup", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					role: "subcontractor",
+					email: data.email,
+					password: data.password,
+					fullName: data.fullName,
+					companyName: data.companyName || undefined,
+					phone: data.phone || undefined,
+					abn: data.abn || undefined,
+					referredBy: referralCode || undefined,
+					trades: data.trades as TradeType[],
+					yearsExperience: Number.parseInt(data.yearsExperience),
+				}),
 			});
 
-			if (authError) {
-				if (authError.message.includes("already registered")) {
-					toast({
-						title: "Account exists",
-						description:
-							"This email is already registered. Please log in instead.",
-						variant: "destructive",
-					});
-				} else {
-					throw authError;
-				}
-				return;
+			const json = await res.json().catch(() => ({}));
+
+			if (!res.ok) {
+				throw new Error(json?.error ?? "Signup failed. Please try again.");
 			}
 
-		if (authData.user) {
-			// Use the Next.js API to create profile (bypasses RLS via service role)
-			// This works even if session is null (email confirmation required)
-			const { createProfile } = await import("@/lib/profile");
-			await createProfile({
-				userId: authData.user.id,
-				role: "subcontractor",
-				fullName: data.fullName,
-				email: data.email,
-				phone: data.phone || undefined,
-				companyName: data.companyName || undefined,
-				abn: data.abn || undefined,
-				referredBy: referralCode || undefined,
-				applicationStatus: "pending",
-				accessToken: authData.session?.access_token ?? undefined, // Pass token if available
-				trades: data.trades as TradeType[], // Pass trades for subcontractor_profiles
-				yearsExperience: Number.parseInt(data.yearsExperience), // Pass years_experience
-			});
-
-			try {
-				const notifyRes = await fetch("/api/notify-admin-application", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						email: data.email,
-						name: data.fullName,
-						role: "subcontractor",
-					}),
-				});
-				if (!notifyRes.ok) {
-					const err = await notifyRes.json().catch(() => ({}));
-					logger.error("Failed to send admin notification:", err);
-				}
-			} catch (emailError) {
-				logger.error("Failed to send admin notification:", emailError);
-			}
-
-			// Send welcome email (only if we have a session - email confirmation might not provide one)
-			if (authData.session?.access_token) {
-				try {
-					await sendEmailMutation.mutateAsync({
-						type: "welcome",
-						email: data.email,
-						name: data.fullName,
-					});
-				} catch (emailError) {
-					logger.error("Failed to send welcome email:", emailError);
-					// Don't fail signup if email fails
-				}
-			} else {
-				logger.warn(
-					"Skipping welcome email - no session available (email confirmation required)",
-				);
-			}
-
-			// Sign out immediately - they can't access the platform until approved
-			await supabase.auth.signOut();
-
-			// Set success state and redirect to success view
 			setApplicationSubmitted(true);
-			router.push("/signup/subcontractor?success=1");
-		}
 		} catch (error: any) {
 			logger.error("Signup error:", error);
 			toast({
@@ -183,8 +109,7 @@ function SubcontractorSignupContent() {
 		string,
 	][];
 
-	// Check for success in both state and URL (for refresh support)
-	const isSuccess = applicationSubmitted || searchParams.get("success") === "1";
+	const isSuccess = applicationSubmitted;
 
 	if (isSuccess) {
 		return (
@@ -196,20 +121,20 @@ function SubcontractorSignupContent() {
 								<HardHat className="h-8 w-8 text-accent" />
 							</div>
 							<h1 className="mb-3 font-bold text-2xl text-foreground">
-								Application Submitted!
+								Check Your Email
 							</h1>
 							<p className="mb-6 text-muted-foreground">
-								Thanks for applying to join BuildMatch. Our team will review
-								your application and get back to you within 2-3 business days.
+								We've sent a confirmation link to your email address. Click it
+								to verify your account, then our team will review your application.
 							</p>
 							<div className="mb-6 rounded-lg bg-muted/50 p-4 text-muted-foreground text-sm">
 								<p className="mb-1 font-medium text-foreground">
 									What happens next?
 								</p>
 								<ul className="space-y-1 text-left">
-									<li>• We'll verify your credentials and experience</li>
+									<li>• Click the link in your confirmation email</li>
+									<li>• Our team will verify your credentials</li>
 									<li>• You'll receive an email once approved</li>
-									<li>• Then you can log in and start bidding on jobs</li>
 								</ul>
 							</div>
 							<Link href="/">
