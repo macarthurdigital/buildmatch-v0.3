@@ -88,6 +88,7 @@ export default function DefectDetailSheet({
   const [publishing, setPublishing] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [planFullscreen, setPlanFullscreen] = useState(false);
+  const [planThumbAspectRatio, setPlanThumbAspectRatio] = useState<number | null>(null);
   const [selectedJobId, setSelectedJobId] = useState(defect?.job_id || '');
   const [fixEvidenceFiles, setFixEvidenceFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -100,7 +101,27 @@ export default function DefectDetailSheet({
       setSelectedJobId(defect.job_id || '');
     }
     setFixEvidenceFiles([]);
-  }, [defect?.id, defect?.status, defect?.resolution_notes, defect?.builder_notes, defect?.job_id]);
+    setPlanFullscreen(false);
+    setPlanThumbAspectRatio(null);
+  }, [defect?.id, defect?.status, defect?.resolution_notes, defect?.builder_notes, defect?.job_id, defect?.plan_image_url]);
+
+  // Reset fullscreen when sheet closes so it never persists when reopening
+  useEffect(() => {
+    if (!open) setPlanFullscreen(false);
+  }, [open]);
+
+  // Close fullscreen on Escape
+  useEffect(() => {
+    if (!planFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPlanFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [planFullscreen]);
 
   const handleEvidenceFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -372,14 +393,15 @@ export default function DefectDetailSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:max-w-md overflow-y-auto">
-        <SheetHeader>
+      <SheetContent className="flex h-full flex-col border-l sm:max-w-lg sm:px-0">
+        <SheetHeader className="shrink-0 border-b border-border px-5 pr-12 pt-5 pb-4 sm:px-6 sm:pr-12">
           <SheetTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-destructive" />
             {defect.title}
           </SheetTitle>
         </SheetHeader>
-        <div className="mt-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="space-y-4">
           {/* Prominent Mark Fixed CTA for builders */}
           {isBuilder && defect.status !== 'resolved' && (
             <div className="rounded-lg border-2 border-green-500/30 bg-green-50 dark:bg-green-900/10 p-3 flex items-center justify-between gap-3">
@@ -463,20 +485,35 @@ export default function DefectDetailSheet({
             <div>
               <Label className="text-xs text-muted-foreground">Defect Location on Plan</Label>
               <div
-                className="relative mt-1 rounded border overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary transition-all"
+                className="relative mt-1 flex items-center justify-center rounded-lg border overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary transition-all max-h-56 bg-muted/30"
                 onClick={() => setPlanFullscreen(true)}
                 title="Click to view full size"
               >
-                <img
-                  src={defect.plan_image_url}
-                  alt="Plan"
-                  className="w-full object-contain"
-                />
                 <div
-                  className="absolute w-6 h-6 -ml-3 -mt-3 flex items-center justify-center"
-                  style={{ left: `${defect.pin_x}%`, top: `${defect.pin_y}%` }}
+                  className="relative w-full max-h-56 flex items-center justify-center"
+                  style={{ aspectRatio: planThumbAspectRatio ?? 1 }}
                 >
-                  <MapPin className="h-6 w-6 text-destructive drop-shadow-md" />
+                  <img
+                    src={defect.plan_image_url}
+                    alt="Plan"
+                    className="w-full h-full max-h-56 object-cover"
+                    onLoad={(e) => {
+                      const { naturalWidth, naturalHeight } = e.currentTarget;
+                      if (naturalWidth && naturalHeight) {
+                        setPlanThumbAspectRatio(naturalWidth / naturalHeight);
+                      }
+                    }}
+                  />
+                  {planThumbAspectRatio != null && (
+                    <div
+                      className="absolute w-6 h-6 -ml-3 -mt-3 flex items-center justify-center cursor-default"
+                      style={{ left: `${defect.pin_x}%`, top: `${defect.pin_y}%` }}
+                      onClick={(e) => e.stopPropagation()}
+                      role="presentation"
+                    >
+                      <MapPin className="h-6 w-6 text-destructive drop-shadow-md" />
+                    </div>
+                  )}
                 </div>
                 <div className="absolute bottom-2 right-2 bg-background/80 backdrop-blur-sm text-xs px-2 py-1 rounded-md border">
                   Click to enlarge
@@ -485,41 +522,57 @@ export default function DefectDetailSheet({
             </div>
           )}
 
-          {/* Fullscreen plan overlay - full document view */}
+          {/* Fullscreen plan overlay - rendered inside sheet so backdrop click doesn't close sheet */}
           {planFullscreen && defect.plan_image_url && (
-            <div
-              className="fixed inset-0 z-[100] bg-background flex flex-col"
-              onClick={() => setPlanFullscreen(false)}
-            >
-              <div className="flex items-center justify-between p-3 border-b border-border bg-background shrink-0">
-                <h3 className="text-sm font-medium truncate">{defect.title} — Plan View</h3>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPlanFullscreen(false)}
-                >
-                  Close
-                </Button>
-              </div>
+            <>
+              {/* Backdrop: close on pointer down so it's reliable and doesn't bubble to Radix */}
               <div
-                className="flex-1 overflow-auto p-4"
-                onClick={(e) => e.stopPropagation()}
+                className="fixed inset-0 z-[9999] bg-black/60"
+                aria-hidden
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setPlanFullscreen(false);
+                }}
+              />
+              <div
+                className="fixed inset-0 z-[10000] bg-background flex flex-col pointer-events-none"
+                aria-modal
+                aria-label="Plan full size view"
               >
-                <div className="relative inline-block min-w-full">
-                  <img
-                    src={defect.plan_image_url}
-                    alt="Full Plan Document"
-                    className="w-full h-auto"
-                  />
-                  <div
-                    className="absolute w-10 h-10 -ml-5 -mt-5 flex items-center justify-center"
-                    style={{ left: `${defect.pin_x}%`, top: `${defect.pin_y}%` }}
+                <div className="flex items-center justify-between p-3 border-b border-border bg-background shrink-0 pointer-events-auto">
+                  <h3 className="text-sm font-medium truncate">{defect.title} — Plan View</h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPlanFullscreen(false);
+                    }}
                   >
-                    <MapPin className="h-10 w-10 text-destructive drop-shadow-lg" />
+                    Close
+                  </Button>
+                </div>
+                <div
+                  className="flex-1 min-h-0 overflow-auto p-4 pointer-events-auto"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <div className="relative inline-block min-w-full">
+                    <img
+                      src={defect.plan_image_url}
+                      alt="Full Plan Document"
+                      className="w-full h-auto"
+                    />
+                    <div
+                      className="absolute w-10 h-10 -ml-5 -mt-5 flex items-center justify-center pointer-events-none"
+                      style={{ left: `${defect.pin_x}%`, top: `${defect.pin_y}%` }}
+                    >
+                      <MapPin className="h-10 w-10 text-destructive drop-shadow-lg" />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
 
           {defect.photos && defect.photos.length > 0 && (
@@ -574,7 +627,7 @@ export default function DefectDetailSheet({
             </div>
           )}
 
-          <div>
+          <div className="space-y-2">
             <Label>Update Status</Label>
             <Select value={status} onValueChange={setStatus}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -587,7 +640,7 @@ export default function DefectDetailSheet({
           </div>
 
           {isBuilder && (
-            <div>
+            <div className="space-y-2">
               <Label>Notes for Subcontractor</Label>
               <Textarea
                 value={builderNotes}
@@ -600,7 +653,7 @@ export default function DefectDetailSheet({
 
           {!isBuilder && (
             <div className="space-y-3">
-              <div>
+              <div className="space-y-2">
                 <Label>Resolution Notes</Label>
                 <Textarea
                   value={resolutionNotes}
@@ -682,6 +735,7 @@ export default function DefectDetailSheet({
             defectId={defect.id}
             publishedOnly={!isBuilder}
           />
+          </div>
         </div>
       </SheetContent>
     </Sheet>

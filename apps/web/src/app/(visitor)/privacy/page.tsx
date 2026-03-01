@@ -1,4 +1,6 @@
 
+import Link from "next/link";
+
 export default function Privacy() {
   return (
     <main className="min-h-screen bg-background">
@@ -40,9 +42,9 @@ export default function Privacy() {
             </p>
             <p className="text-muted-foreground mb-4">
               We may also collect information automatically through cookies and similar technologies as described in our{" "}
-            <a href="/cookies" className="text-accent underline-offset-4 hover:underline">
+            <Link href="/cookies" className="text-accent underline-offset-4 hover:underline">
               Cookie Policy
-            </a>.
+            </Link>.
             </p>
 
             <h2 className="text-2xl font-semibold text-foreground mt-8 mb-4">

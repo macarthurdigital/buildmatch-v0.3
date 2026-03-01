@@ -33,9 +33,9 @@ interface ProjectDocumentSectionProps {
 const sectionConfig = {
 	plans: {
 		title: "Plans",
-		description: "Architectural plans, engineering drawings, etc.",
+		description: "Architectural plans, engineering drawings and images.",
 		icon: FileText,
-		accept: ".pdf,.doc,.docx,.dwg",
+		accept: ".pdf,.doc,.docx,.dwg,.jpg,.jpeg,.png,.webp,.gif",
 		category: "documents" as const,
 		uploadType: "plan" as const,
 	},

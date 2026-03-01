@@ -13,15 +13,37 @@ export default function Contact() {
 		e.preventDefault();
 		setIsSubmitting(true);
 
-		// Simulate form submission
-		await new Promise((resolve) => setTimeout(resolve, 1000));
+		const form = e.target as HTMLFormElement;
+		const formData = new FormData(form);
+		const payload = {
+			type: "contact" as const,
+			firstName: formData.get("firstName") as string,
+			lastName: formData.get("lastName") as string,
+			email: formData.get("email") as string,
+			userType: formData.get("userType") as string,
+			message: formData.get("message") as string,
+		};
 
-		toast.success("Message sent!", {
-			description: "We'll get back to you within 24 hours.",
-		});
-
-		setIsSubmitting(false);
-		(e.target as HTMLFormElement).reset();
+		try {
+			const res = await fetch("/api/contact", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(payload),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				toast.error(data?.error ?? "Failed to send message");
+				return;
+			}
+			toast.success("Message sent!", {
+				description: "We'll get back to you within 24 hours.",
+			});
+			form.reset();
+		} catch {
+			toast.error("Failed to send message");
+		} finally {
+			setIsSubmitting(false);
+		}
 	};
 
 	return (

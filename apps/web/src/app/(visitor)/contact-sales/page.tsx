@@ -32,19 +32,49 @@ import { Textarea } from "@/components/ui/textarea";
 export default function ContactSalesPage() {
 	const [submitted, setSubmitted] = useState(false);
 	const [loading, setLoading] = useState(false);
+	const [teamSize, setTeamSize] = useState<string>("");
 
 	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		setLoading(true);
 
-		// Simulate form submission
-		await new Promise((resolve) => setTimeout(resolve, 1000));
+		const form = e.target as HTMLFormElement;
+		const formData = new FormData(form);
+		const payload = {
+			type: "contact-sales" as const,
+			firstName: formData.get("firstName") as string,
+			lastName: formData.get("lastName") as string,
+			email: formData.get("email") as string,
+			company: formData.get("company") as string,
+			teamSize: teamSize || undefined,
+			message: (formData.get("message") as string) || undefined,
+		};
+		if (!payload.firstName?.trim() || !payload.lastName?.trim() || !payload.email?.trim() || !payload.company?.trim() || !teamSize) {
+			toast.error("Please fill all required fields including team size.");
+			setLoading(false);
+			return;
+		}
 
-		setSubmitted(true);
-		setLoading(false);
-		toast.success("Request Submitted", {
-			description: "Our sales team will contact you within 24 hours.",
-		});
+		try {
+			const res = await fetch("/api/contact", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(payload),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				toast.error(data?.error ?? "Failed to submit request");
+				return;
+			}
+			setSubmitted(true);
+			toast.success("Request Submitted", {
+				description: "Our sales team will contact you within 24 hours.",
+			});
+		} catch {
+			toast.error("Failed to submit request");
+		} finally {
+			setLoading(false);
+		}
 	};
 
 	if (submitted) {
@@ -200,7 +230,12 @@ export default function ContactSalesPage() {
 
 									<div className="space-y-2">
 										<Label htmlFor="teamSize">Team Size</Label>
-										<Select name="teamSize" required>
+										<Select
+											name="teamSize"
+											required
+											value={teamSize}
+											onValueChange={setTeamSize}
+										>
 											<SelectTrigger>
 												<SelectValue placeholder="Select team size" />
 											</SelectTrigger>

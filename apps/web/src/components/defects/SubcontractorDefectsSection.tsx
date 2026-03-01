@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { format } from 'date-fns';
 import { logger } from '@/lib/logger';
 import DefectDetailSheet from './DefectDetailSheet';
 import DefectVersionHistory from './DefectVersionHistory';
+import { PdfPlanViewer } from './PdfPlanViewer';
 
 interface Defect {
   id: string;
@@ -152,8 +154,8 @@ export default function SubcontractorDefectsSection({ jobId }: SubcontractorDefe
           onUpdated={fetchDefects}
         />
 
-        {/* Fullscreen plan viewer - scrollable full document */}
-        {planViewDefect && (
+        {/* Fullscreen plan viewer - portal to body so fixed is truly full viewport */}
+        {planViewDefect && typeof document !== 'undefined' && createPortal(
           <div
             className="fixed inset-0 z-[100] bg-background flex flex-col"
             onClick={() => setPlanViewDefect(null)}
@@ -176,24 +178,34 @@ export default function SubcontractorDefectsSection({ jobId }: SubcontractorDefe
               </Button>
             </div>
             <div
-              className="flex-1 overflow-auto p-4"
+              className="flex-1 min-h-0 overflow-auto p-4 flex justify-center"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="relative inline-block min-w-full">
-                <img
-                  src={planViewDefect.plan_image_url}
-                  alt="Full Plan Document"
-                  className="w-full h-auto"
+              {planViewDefect.plan_image_url.toLowerCase().endsWith(".pdf") ? (
+                <PdfPlanViewer
+                  pdfUrl={planViewDefect.plan_image_url}
+                  pins={[{ id: planViewDefect.id, x: planViewDefect.pin_x, y: planViewDefect.pin_y }]}
+                  onPinClick={() => { setSelectedDefect(planViewDefect); setDetailOpen(true); }}
+                  className="w-full min-w-0"
                 />
-                <div
-                  className="absolute w-10 h-10 -ml-5 -mt-5 flex items-center justify-center"
-                  style={{ left: `${planViewDefect.pin_x}%`, top: `${planViewDefect.pin_y}%` }}
-                >
-                  <MapPin className="h-10 w-10 text-destructive drop-shadow-lg" />
+              ) : (
+                <div className="relative inline-block min-w-0 w-full">
+                  <img
+                    src={planViewDefect.plan_image_url}
+                    alt="Full Plan Document"
+                    className="w-full h-auto block"
+                  />
+                  <div
+                    className="absolute w-10 h-10 -ml-5 -mt-5 flex items-center justify-center"
+                    style={{ left: `${planViewDefect.pin_x}%`, top: `${planViewDefect.pin_y}%` }}
+                  >
+                    <MapPin className="h-10 w-10 text-destructive drop-shadow-lg" />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </CardContent>
     </Card>
