@@ -186,6 +186,7 @@ export interface Job {
   original_budget_max?: number | null;
   variation_total?: number | null;
   project_id?: string | null;
+  default_budget_item_id?: string | null;
   created_at: string;
   updated_at: string;
   builder?: Profile | PublicProfile;
@@ -309,4 +310,135 @@ export interface ExternalInvoice {
   share_token: string;
   pdf_url: string | null;
   created_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Sub companies (subcontractor teams)
+// ---------------------------------------------------------------------------
+
+export type SubCompanyRole = 'admin' | 'foreman' | 'other';
+
+export type SubCompanyMembershipStatus = 'pending' | 'active' | 'revoked';
+
+export type SubCompanyInviteStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
+
+export interface SubCompany {
+  id: string;
+  name: string;
+  owner_profile_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SubCompanyMembership {
+  id: string;
+  company_id: string;
+  profile_id: string;
+  role: SubCompanyRole;
+  status: SubCompanyMembershipStatus;
+  permissions: unknown;
+  created_at: string;
+  updated_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email'>;
+}
+
+export interface SubCompanyInvite {
+  id: string;
+  company_id: string;
+  invited_email: string;
+  invite_code: string;
+  claim_token: string | null;
+  role: SubCompanyRole;
+  status: SubCompanyInviteStatus;
+  created_by_profile_id: string;
+  accepted_at: string | null;
+  accepted_by_profile_id: string | null;
+  revoked_at: string | null;
+  revoked_by_profile_id: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface SubCompanyJobAssignment {
+  id: string;
+  membership_id: string;
+  job_id: string;
+  created_at: string;
+  membership?: SubCompanyMembership;
+  job?: Job;
+}
+
+export interface SubCompanyExternalJobAssignment {
+  id: string;
+  membership_id: string;
+  external_job_id: string;
+  created_at: string;
+  membership?: SubCompanyMembership;
+  external_job?: ExternalJob;
+}
+
+// ---------------------------------------------------------------------------
+// Project budget (Stage 8)
+// ---------------------------------------------------------------------------
+
+export interface ProjectBudgetCategory {
+  id: string;
+  project_id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectBudgetItem {
+  id: string;
+  category_id: string;
+  project_id: string;
+  cost_code: string;
+  description: string;
+  budgeted_amount: number;
+  notes: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectBudgetModification {
+  id: string;
+  item_id: string;
+  project_id: string;
+  previous_amount: number;
+  new_amount: number;
+  reason: string | null;
+  created_at: string;
+}
+
+/** Budget actuals by source (totals) */
+export interface BudgetActualsBySource {
+  invoice: number;
+  milestone: number;
+  timesheet: number;
+}
+
+/** Per budget item: budgeted amount and actual (allocated) amount */
+export interface BudgetItemActual {
+  budget_item_id: string;
+  budgeted_amount: number;
+  actual_amount: number;
+}
+
+/** GET /api/projects/[id]/budget/actuals response */
+export interface BudgetActualsResponse {
+  bySource: BudgetActualsBySource;
+  byBudgetItem: BudgetItemActual[];
+}
+
+/** Cost record for linking to a budget item (invoice, milestone, or timesheet) */
+export interface BudgetCostRecord {
+  id: string;
+  source: 'invoice' | 'milestone' | 'timesheet';
+  description: string;
+  amount: number;
+  budget_item_id: string | null;
+  date: string;
 }

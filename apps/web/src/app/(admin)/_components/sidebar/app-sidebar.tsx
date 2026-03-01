@@ -179,6 +179,12 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       group: "Jobs",
     },
     {
+      href: "/subcontractor/company",
+      label: "Company",
+      icon: Building2,
+      badge: 0,
+    },
+    {
       href: "/subcontractor/messages",
       label: "Messages",
       icon: MessageSquare,

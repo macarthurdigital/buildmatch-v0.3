@@ -49,8 +49,26 @@ export async function getExternalJobAndAssertOwnership(
 	if (!job) {
 		throw NextResponse.json({ error: "Job not found" }, { status: 404 });
 	}
-	if ((job as ExternalJobRow).subcontractor_id !== profileId) {
-		throw NextResponse.json({ error: "You do not have access to this job" }, { status: 403 });
+	const row = job as ExternalJobRow;
+	if (row.subcontractor_id === profileId) {
+		return row;
 	}
-	return job as ExternalJobRow;
+	// Allow if profile has an active membership assigned to this external job (sub-company)
+	const { data: memberships } = await admin
+		.from("sub_company_memberships")
+		.select("id")
+		.eq("profile_id", profileId)
+		.eq("status", "active");
+	if (memberships?.length) {
+		const membershipIds = memberships.map((m) => m.id);
+		const { data: link } = await admin
+			.from("sub_company_external_job_assignments")
+			.select("id")
+			.eq("external_job_id", jobId)
+			.in("membership_id", membershipIds)
+			.limit(1)
+			.maybeSingle();
+		if (link) return row;
+	}
+	throw NextResponse.json({ error: "You do not have access to this job" }, { status: 403 });
 }

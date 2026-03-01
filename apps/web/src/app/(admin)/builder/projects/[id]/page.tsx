@@ -6,6 +6,7 @@ import {
 	Briefcase,
 	Building2,
 	ChevronRight,
+	DollarSign,
 	FileText,
 	FolderOpen,
 	MapPin,
@@ -20,6 +21,7 @@ import DefectListTab from "@/components/defects/DefectListTab";
 import ProjectInvoicesSection from "@/components/invoices/ProjectInvoicesSection";
 import FeatureGate from "@/components/portal/FeatureGate";
 import ProjectDocumentSection from "@/components/projects/ProjectDocumentSection";
+import ProjectBudgetTab from "@/components/projects/ProjectBudgetTab";
 import ProjectReportTab from "@/components/reports/ProjectReportTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -265,7 +267,7 @@ export default function ProjectDetail() {
 					</Card>
 				)}
 
-				{/* Tabs for Jobs, Documents, Invoices, Defects, Reports */}
+				{/* Tabs for Jobs, Documents, Invoices, Defects, Reports, Budget */}
 				<Tabs defaultValue="jobs">
 					<TabsList className="flex-wrap">
 						<TabsTrigger value="jobs">Jobs ({jobs.length})</TabsTrigger>
@@ -281,6 +283,10 @@ export default function ProjectDetail() {
 						<TabsTrigger value="reports">
 							<FileText className="mr-2 h-4 w-4" />
 							Reports
+						</TabsTrigger>
+						<TabsTrigger value="budget">
+							<DollarSign className="mr-2 h-4 w-4" />
+							Budget
 						</TabsTrigger>
 					</TabsList>
 
@@ -390,6 +396,14 @@ export default function ProjectDetail() {
 								projectName={project.name}
 							/>
 						</FeatureGate>
+					</TabsContent>
+
+					<TabsContent value="budget" className="mt-6">
+						<ProjectBudgetTab
+							projectId={project.id}
+							jobs={jobs}
+							projectBudget={project.budget ?? null}
+						/>
 					</TabsContent>
 				</Tabs>
 			</div>

@@ -21,6 +21,7 @@ export interface BuilderProject {
   schedules: ProjectDocument[];
   photos: ProjectDocument[];
   status: 'active' | 'completed' | 'archived';
+  budget?: number | null;
   created_at: string;
   updated_at: string;
 }
