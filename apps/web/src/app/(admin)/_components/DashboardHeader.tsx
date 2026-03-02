@@ -54,7 +54,7 @@ export function PortalHeader({
       <div className=" mx-auto px-4 h-20 flex items-center justify-between">
         <div className="flex items-center gap-6">
           <Link href={homeHref as any} className="flex items-center gap-3">
-            <Logo width={120} invert />
+            <Logo width={120} whiteText />
           </Link>
           <span className="text-white/90 text-base font-bold hidden sm:inline">
             | {portalLabel[portalType]}
@@ -67,7 +67,11 @@ export function PortalHeader({
         </div>
 
         <div className="flex items-center gap-4">
-          {rightSlot}
+          {rightSlot ? (
+            <div className="flex items-center gap-4 text-white [&_button]:text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white [&_a]:text-white [&_a:hover]:bg-white/10 [&_a:hover]:text-white [&_svg]:text-white">
+              {rightSlot}
+            </div>
+          ) : null}
           {userName && (
             <span className="text-base font-bold text-white/90 hidden md:inline">
               {userName}

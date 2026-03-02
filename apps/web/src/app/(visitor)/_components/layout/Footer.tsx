@@ -27,7 +27,7 @@ export function Footer() {
 	const logoInvert = resolvedTheme !== "dark";
 
 	return (
-		<footer className="bg-primary dark:bg-background text-primary-foreground dark:text-primary">
+		<footer className="bg-primary dark:bg-background text-primary-foreground dark:text-primary w-full">
 			<div className="container mx-auto px-4 py-16">
 				<div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:gap-16">
 					{/* Brand */}

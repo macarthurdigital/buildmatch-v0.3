@@ -327,7 +327,7 @@ function SubcontractorSignupContent() {
 									name="yearsExperience"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Years Experience *</FormLabel>
+											<FormLabel>Years in Operation *</FormLabel>
 											<FormControl>
 												<Input type="number" placeholder="10" {...field} />
 											</FormControl>

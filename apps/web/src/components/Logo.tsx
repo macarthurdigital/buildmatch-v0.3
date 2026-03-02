@@ -10,17 +10,22 @@ interface LogoProps {
 	width?: number;
 	/** When true, B and Build are white in light mode and black in dark (e.g. for footer with inverted bg). */
 	invert?: boolean;
+	/** When true, B and Build are always white (e.g. on dark header). Ignores dark mode. */
+	whiteText?: boolean;
 }
 
 /**
  * BuildMatch logo. The "B" and "Build" text are black in light mode and white in dark mode.
  * "Match" remains accent green. Use invert for use on inverted backgrounds (e.g. dark footer in light mode).
  */
-export function Logo({ className, width = 160, invert = false }: LogoProps) {
+export function Logo({ className, width = 160, invert = false, whiteText = false }: LogoProps) {
 	const height = width * (167 / 321.29);
-	const fillClass = invert
-		? "fill-white dark:fill-black"
-		: "fill-black dark:fill-white";
+	const fillClass =
+		whiteText
+			? "fill-white"
+			: invert
+				? "fill-white dark:fill-black"
+				: "fill-black dark:fill-white";
 
 	return (
 		<svg

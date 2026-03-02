@@ -46,7 +46,7 @@ export function NavUser({
   profileHref,
   subscriptionHref,
 }: NavUserProps) {
-  const { isMobile } = useSidebar()
+  const { isMobile, setOpenMobile } = useSidebar()
   
   const initials = user.name
     .split(" ")
@@ -97,7 +97,7 @@ export function NavUser({
             <DropdownMenuGroup>
               {profileHref && (
                 <DropdownMenuItem asChild>
-                  <Link href={profileHref as any}>
+                  <Link href={profileHref as any} onClick={() => setOpenMobile(false)}>
                     <UserCircle />
                     Profile
                   </Link>
@@ -105,7 +105,7 @@ export function NavUser({
               )}
               {subscriptionHref && (
                 <DropdownMenuItem asChild>
-                  <Link href={subscriptionHref as any}>
+                  <Link href={subscriptionHref as any} onClick={() => setOpenMobile(false)}>
                     <CreditCard />
                     Subscription
                   </Link>
@@ -114,7 +114,7 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             {onSignOut && (
-              <DropdownMenuItem onClick={onSignOut}>
+              <DropdownMenuItem onClick={() => { setOpenMobile(false); onSignOut(); }}>
                 <LogOut />
                 Sign out
               </DropdownMenuItem>

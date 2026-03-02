@@ -39,6 +39,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { useAuth } from "@/hooks/useAuth"
 import { useBuilderPendingActions } from "@/hooks/useBuilderPendingActions"
@@ -52,6 +53,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 export function AppSidebar({ type, ...props }: AppSidebarProps) {
   const { profile, signOut, hasDualAccess } = useAuth()
   const router = useRouter()
+  const { setOpenMobile } = useSidebar()
   const { unreadCount } = useUnreadMessages()
   const { pendingCount: builderPendingCount } = useBuilderPendingActions()
 
@@ -235,7 +237,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={otherPortalPath}>
+                  <Link href={otherPortalPath} onClick={() => setOpenMobile(false)}>
                     {type === "builder" ? (
                       <HardHat className="size-4" />
                     ) : (

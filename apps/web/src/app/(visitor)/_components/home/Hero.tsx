@@ -4,19 +4,14 @@ import { Button } from "@/components/ui/button";
 
 export function Hero() {
 	return (
-		<section className="relative flex min-h-screen items-center overflow-hidden bg-gradient-hero">
+		<section className="relative flex min-h-screen items-center overflow-hidden bg-gradient-hero py-6 ">
 			{/* Subtle grid pattern */}
-			<div
-				className="absolute inset-0 opacity-[0.03]"
-				style={{
-					backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-				}}
-			/>
+			
 
 			<div className="container relative z-10 mx-auto px-4 pt-20">
 				<div className="max-w-4xl">
 					{/* Badge */}
-					<div className="mb-8 flex animate-fade-up flex-wrap items-center gap-3">
+					<div className="mb-8 flex justify-center md:justify-start animate-fade-up flex-wrap items-center gap-3 ">
 						<span className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 font-medium dark:text-primary text-primary-foreground text-sm">
 							Australia's Most Exclusive Trade Network
 						</span>
@@ -61,7 +56,7 @@ export function Hero() {
 					</div>
 
 					{/* Brand tagline */}
-					<div className="mb-8 animate-fade-up-delay-3">
+					<div className="mb-8 animate-fade-up-delay-3 text-center md:text-left">
 						<p className="font-bold text-3xl text-primary-foreground dark:text-primary tracking-tight sm:text-4xl">
 							BuildMatch
 						</p>

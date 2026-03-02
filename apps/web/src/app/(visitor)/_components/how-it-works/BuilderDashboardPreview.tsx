@@ -49,7 +49,7 @@ const mockBids = [
 
 export function BuilderDashboardPreview() {
 	return (
-		<div className="overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+		<div className="overflow-hidden rounded-2xl border border-border bg-card shadow-2xl w-full">
 			{/* Header Bar */}
 			<div className="flex items-center justify-between border-border border-b bg-muted/50 px-4 py-3 sm:px-6 sm:py-4">
 				<div className="flex items-center gap-2 sm:gap-3">

@@ -308,9 +308,9 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
 
   return (
     <>
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-lg flex items-center gap-2">
                 <FolderOpen className="h-5 w-5" />
@@ -320,7 +320,7 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
                 Manage files and folders for this job
               </CardDescription>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"

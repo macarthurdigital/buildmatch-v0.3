@@ -12,6 +12,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
@@ -30,6 +31,7 @@ interface NavItemsProps {
 
 export function NavItems({ items, groupLabel }: NavItemsProps) {
   const pathname = usePathname()
+  const { setOpenMobile } = useSidebar()
   
   // Group items by group property if present
   const groupedItems = items.reduce((acc, item) => {
@@ -58,7 +60,7 @@ export function NavItems({ items, groupLabel }: NavItemsProps) {
               return (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton asChild isActive={isActive}>
-                    <Link href={item.href}>
+                    <Link href={item.href as any} onClick={() => setOpenMobile(false)}>
                       <ItemIcon />
                       <span>{item.label}</span>
                       {item.badge !== undefined && item.badge > 0 && (

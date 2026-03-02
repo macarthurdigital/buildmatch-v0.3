@@ -134,28 +134,28 @@ export default function ProjectDocumentSection({
 	};
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle className="flex items-center gap-2 text-lg">
-					<Icon className="h-5 w-5" />
+		<Card className="min-w-0">
+			<CardHeader className="px-3 sm:px-6">
+				<CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+					<Icon className="h-4 w-4 sm:h-5 sm:w-5" />
 					{config.title}
 				</CardTitle>
 				<CardDescription>{documents.length} document(s)</CardDescription>
 			</CardHeader>
-			<CardContent className="space-y-4">
+			<CardContent className="space-y-4 px-3 sm:px-6">
 				{/* Upload button */}
-				<div className="rounded-lg border-2 border-dashed p-4 text-center">
-					<p className="mb-3 text-muted-foreground text-xs">
+				<div className="min-w-0 overflow-hidden rounded-lg border-2 border-dashed p-2 sm:p-4 text-center ">
+					<p className="mb-2 sm:mb-3 text-muted-foreground text-[10px] sm:text-xs wrap-break-word">
 						{getFileTypeDescription(config.category)}
 					</p>
-					<Button variant="outline" size="sm" disabled={uploading} asChild>
-						<label className="cursor-pointer">
+					<Button variant="outline" size="sm" disabled={uploading} asChild className="w-full sm:w-auto">
+						<label className="cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto">
 							{uploading ? (
-								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								<Loader2 className="h-4 w-4 shrink-0 animate-spin" />
 							) : (
-								<Upload className="mr-2 h-4 w-4" />
+								<Upload className="h-4 w-4 shrink-0" />
 							)}
-							Upload {config.title}
+							<span className="truncate">Upload {config.title}</span>
 							<input
 								type="file"
 								className="hidden"
@@ -175,7 +175,7 @@ export default function ProjectDocumentSection({
 						documents.map((doc) => (
 							<div
 								key={doc.id}
-								className="group flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50"
+								className="group flex min-w-0 items-center gap-2 sm:gap-3 rounded-lg border p-2 sm:p-3 transition-colors hover:bg-muted/50"
 							>
 								<Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
 								<a
