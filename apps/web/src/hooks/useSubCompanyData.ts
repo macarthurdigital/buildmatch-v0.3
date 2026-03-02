@@ -1,29 +1,19 @@
 /**
  * Hook for subcontractor company (sub-company) data and actions.
  * All calls go through Next.js API routes with Bearer token auth.
+ * Data is cached via TanStack Query.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import type {
 	SubCompany,
 	SubCompanyMembership,
 	SubCompanyInvite,
 	SubCompanyRole,
 } from "@/lib/types";
-
-async function getAuthHeaders(): Promise<HeadersInit> {
-	const {
-		data: { session },
-	} = await supabase.auth.getSession();
-	if (!session?.access_token) {
-		throw new Error("Not authenticated");
-	}
-	return {
-		Authorization: `Bearer ${session.access_token}`,
-		"Content-Type": "application/json",
-	};
-}
+import { useAuthHeaders } from "@/hooks/useAuthHeaders";
+import { subCompanyKeys } from "@/lib/query-keys";
 
 interface SubCompanyDataResponse {
 	company: SubCompany;
@@ -32,156 +22,187 @@ interface SubCompanyDataResponse {
 	myMembershipId: string;
 }
 
+async function fetchSubCompanyData(
+	getHeaders: () => Promise<HeadersInit>,
+): Promise<SubCompanyDataResponse | null> {
+	const headers = (await getHeaders()) as Record<string, string>;
+	const res = await fetch("/api/sub-company", { headers });
+	const data = await res.json().catch(() => ({}));
+	if (res.status === 404) return null;
+	if (!res.ok) throw new Error(data?.error ?? "Failed to load company");
+	return data as SubCompanyDataResponse;
+}
+
 export function useSubCompanyData() {
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
-	const [company, setCompany] = useState<SubCompany | null>(null);
-	const [members, setMembers] = useState<(SubCompanyMembership & { profile?: { id: string; full_name: string; email: string } | null })[]>([]);
-	const [invites, setInvites] = useState<SubCompanyInvite[]>([]);
-	const [myMembershipId, setMyMembershipId] = useState<string | null>(null);
+	const { getHeaders } = useAuthHeaders();
+	const queryClient = useQueryClient();
 
-	const fetchData = useCallback(async () => {
-		setLoading(true);
-		setError(null);
-		try {
-			const headers = await getAuthHeaders();
-			const res = await fetch("/api/sub-company", {
-				headers: headers as Record<string, string>,
-			});
-			const data = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				if (res.status === 404) {
-					setCompany(null);
-					setMembers([]);
-					setInvites([]);
-					setMyMembershipId(null);
-					return;
-				}
-				throw new Error(data?.error ?? "Failed to load company");
-			}
-			const payload = data as SubCompanyDataResponse;
-			setCompany(payload.company);
-			setMembers(payload.members ?? []);
-			setInvites(payload.invites ?? []);
-			setMyMembershipId(payload.myMembershipId ?? null);
-		} catch (e) {
-			setError(e instanceof Error ? e.message : "Failed to load company");
-			setCompany(null);
-			setMembers([]);
-			setInvites([]);
-			setMyMembershipId(null);
-		} finally {
-			setLoading(false);
-		}
-	}, []);
+	const query = useQuery({
+		queryKey: subCompanyKeys.all,
+		queryFn: () => fetchSubCompanyData(getHeaders),
+		staleTime: 60 * 1000,
+	});
 
-	useEffect(() => {
-		fetchData();
-	}, [fetchData]);
+	const company = query.data?.company ?? null;
+	const members = query.data?.members ?? [];
+	const invites = query.data?.invites ?? [];
+	const myMembershipId = query.data?.myMembershipId ?? null;
+	const loading = query.isLoading;
+	const error = query.error ? (query.error instanceof Error ? query.error.message : "Failed to load company") : null;
 
-	const createCompany = useCallback(
-		async (name: string) => {
-			const headers = await getAuthHeaders();
+	const invalidate = useCallback(() => {
+		queryClient.invalidateQueries({ queryKey: subCompanyKeys.all });
+	}, [queryClient]);
+
+	const createCompanyMutation = useMutation({
+		mutationFn: async (name: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
 			const res = await fetch("/api/sub-company", {
 				method: "POST",
-				headers: headers as Record<string, string>,
+				headers,
 				body: JSON.stringify({ name: name.trim() }),
 			});
 			const data = await res.json().catch(() => ({}));
 			if (!res.ok) throw new Error(data?.error ?? "Failed to create company");
-			await fetchData();
 		},
-		[fetchData],
-	);
+		onSuccess: invalidate,
+	});
 
-	const updateCompanyName = useCallback(
-		async (name: string) => {
-			const headers = await getAuthHeaders();
+	const updateCompanyNameMutation = useMutation({
+		mutationFn: async (name: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
 			const res = await fetch("/api/sub-company", {
 				method: "PATCH",
-				headers: headers as Record<string, string>,
+				headers,
 				body: JSON.stringify({ name: name.trim() }),
 			});
 			const data = await res.json().catch(() => ({}));
 			if (!res.ok) throw new Error(data?.error ?? "Failed to update company");
-			await fetchData();
 		},
-		[fetchData],
+		onSuccess: invalidate,
+	});
+
+	const createInviteMutation = useMutation({
+		mutationFn: async ({
+			email,
+			role,
+			companyId,
+		}: { email: string; role: SubCompanyRole; companyId: string }) => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch("/api/sub-company/invite", {
+				method: "POST",
+				headers,
+				body: JSON.stringify({ companyId, email: email.trim(), role }),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(data?.error ?? "Failed to create invite");
+			return data.invite as SubCompanyInvite & { invite_code: string };
+		},
+		onSuccess: invalidate,
+	});
+
+	const cancelInviteMutation = useMutation({
+		mutationFn: async (inviteId: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`/api/sub-company/invites/${inviteId}`, {
+				method: "PATCH",
+				headers,
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(data?.error ?? "Failed to cancel invite");
+		},
+		onSuccess: invalidate,
+	});
+
+	const acceptInviteMutation = useMutation({
+		mutationFn: async (inviteCode: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch("/api/sub-company/accept-invite", {
+				method: "POST",
+				headers,
+				body: JSON.stringify({ inviteCode: inviteCode.trim().toUpperCase() }),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(data?.error ?? "Failed to accept invite");
+		},
+		onSuccess: invalidate,
+	});
+
+	const approveMemberMutation = useMutation({
+		mutationFn: async (membershipId: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`/api/sub-company/members/${membershipId}`, {
+				method: "PATCH",
+				headers,
+				body: JSON.stringify({ action: "approve" }),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(data?.error ?? "Failed to approve member");
+		},
+		onSuccess: invalidate,
+	});
+
+	const revokeMemberMutation = useMutation({
+		mutationFn: async (membershipId: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`/api/sub-company/members/${membershipId}`, {
+				method: "DELETE",
+				headers,
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(data?.error ?? "Failed to revoke member");
+		},
+		onSuccess: invalidate,
+	});
+
+	const createCompany = useCallback(
+		async (name: string) => {
+			await createCompanyMutation.mutateAsync(name);
+		},
+		[createCompanyMutation],
+	);
+
+	const updateCompanyName = useCallback(
+		async (name: string) => {
+			await updateCompanyNameMutation.mutateAsync(name);
+		},
+		[updateCompanyNameMutation],
 	);
 
 	const createInvite = useCallback(
 		async (email: string, role: SubCompanyRole = "foreman") => {
 			if (!company?.id) throw new Error("No company");
-			const headers = await getAuthHeaders();
-			const res = await fetch("/api/sub-company/invite", {
-				method: "POST",
-				headers: headers as Record<string, string>,
-				body: JSON.stringify({ companyId: company.id, email: email.trim(), role }),
-			});
-			const data = await res.json().catch(() => ({}));
-			if (!res.ok) throw new Error(data?.error ?? "Failed to create invite");
-			await fetchData();
-			return data.invite as SubCompanyInvite & { invite_code: string };
+			return createInviteMutation.mutateAsync({ email, role, companyId: company.id });
 		},
-		[company?.id, fetchData],
+		[company?.id, createInviteMutation],
 	);
 
 	const cancelInvite = useCallback(
 		async (inviteId: string) => {
-			const headers = await getAuthHeaders();
-			const res = await fetch(`/api/sub-company/invites/${inviteId}`, {
-				method: "PATCH",
-				headers: headers as Record<string, string>,
-			});
-			const data = await res.json().catch(() => ({}));
-			if (!res.ok) throw new Error(data?.error ?? "Failed to cancel invite");
-			await fetchData();
+			await cancelInviteMutation.mutateAsync(inviteId);
 		},
-		[fetchData],
+		[cancelInviteMutation],
 	);
 
 	const acceptInvite = useCallback(
 		async (inviteCode: string) => {
-			const headers = await getAuthHeaders();
-			const res = await fetch("/api/sub-company/accept-invite", {
-				method: "POST",
-				headers: headers as Record<string, string>,
-				body: JSON.stringify({ inviteCode: inviteCode.trim().toUpperCase() }),
-			});
-			const data = await res.json().catch(() => ({}));
-			if (!res.ok) throw new Error(data?.error ?? "Failed to accept invite");
-			await fetchData();
+			await acceptInviteMutation.mutateAsync(inviteCode);
 		},
-		[fetchData],
+		[acceptInviteMutation],
 	);
 
 	const approveMember = useCallback(
 		async (membershipId: string) => {
-			const headers = await getAuthHeaders();
-			const res = await fetch(`/api/sub-company/members/${membershipId}`, {
-				method: "PATCH",
-				headers: headers as Record<string, string>,
-				body: JSON.stringify({ action: "approve" }),
-			});
-			const data = await res.json().catch(() => ({}));
-			if (!res.ok) throw new Error(data?.error ?? "Failed to approve member");
-			await fetchData();
+			await approveMemberMutation.mutateAsync(membershipId);
 		},
-		[fetchData],
+		[approveMemberMutation],
 	);
 
 	const revokeMember = useCallback(
 		async (membershipId: string) => {
-			const headers = await getAuthHeaders();
-			const res = await fetch(`/api/sub-company/members/${membershipId}`, {
-				method: "DELETE",
-				headers: headers as Record<string, string>,
-			});
-			const data = await res.json().catch(() => ({}));
-			if (!res.ok) throw new Error(data?.error ?? "Failed to revoke member");
-			await fetchData();
+			await revokeMemberMutation.mutateAsync(membershipId);
 		},
-		[fetchData],
+		[revokeMemberMutation],
 	);
 
 	const isAdmin =
@@ -198,7 +219,7 @@ export function useSubCompanyData() {
 		invites,
 		myMembershipId,
 		isAdmin: !!isAdmin,
-		refetch: fetchData,
+		refetch: query.refetch,
 		createCompany,
 		updateCompanyName,
 		createInvite,

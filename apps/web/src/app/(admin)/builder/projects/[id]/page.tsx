@@ -1,5 +1,6 @@
 "use client";
 import { format } from "date-fns";
+import { useEffect } from "react";
 import {
 	AlertTriangle,
 	ArrowLeft,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import DefectListTab from "@/components/defects/DefectListTab";
 import ProjectInvoicesSection from "@/components/invoices/ProjectInvoicesSection";
@@ -28,76 +29,151 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { budgetKeys, projectKeys } from "@/lib/query-keys";
 import type { BuilderProject, ProjectDocument } from "@/lib/projectTypes";
 import { type Job, type JobStatus, TRADE_TYPE_LABELS } from "@/lib/types";
+
+async function fetchProject(
+	id: string,
+	builderId: string,
+): Promise<BuilderProject> {
+	const { data, error } = await supabase
+		.from("builder_projects")
+		.select("*")
+		.eq("id", id)
+		.eq("builder_id", builderId)
+		.single();
+	if (error) throw error;
+	return {
+		...data,
+		status: data.status as "active" | "completed" | "archived",
+		plans: (Array.isArray(data.plans) ? data.plans : []) as unknown as ProjectDocument[],
+		schedules: (Array.isArray(data.schedules) ? data.schedules : []) as unknown as ProjectDocument[],
+		photos: (Array.isArray(data.photos) ? data.photos : []) as unknown as ProjectDocument[],
+	} as BuilderProject;
+}
+
+async function fetchJobsForProject(projectId: string): Promise<Job[]> {
+	const { data, error } = await supabase
+		.from("jobs")
+		.select("*")
+		.eq("project_id", projectId)
+		.order("created_at", { ascending: false });
+	if (error) throw error;
+	return (data ?? []) as unknown as Job[];
+}
+
+async function fetchInvoiceCount(projectId: string): Promise<number> {
+	const { count } = await (supabase as any)
+		.from("project_invoices")
+		.select("*", { count: "exact", head: true })
+		.eq("project_id", projectId);
+	return count ?? 0;
+}
 
 export default function ProjectDetail() {
 	const { id } = useParams<{ id: string }>();
 	const { profile } = useAuth();
+	const { getHeaders } = useAuthHeaders();
 	const router = useRouter();
-	const [project, setProject] = useState<BuilderProject | null>(null);
-	const [jobs, setJobs] = useState<Job[]>([]);
-	const [invoiceCount, setInvoiceCount] = useState(0);
-	const [loading, setLoading] = useState(true);
+	const queryClient = useQueryClient();
 
+	const projectQuery = useQuery({
+		queryKey: projectKeys.detail(id ?? ""),
+		queryFn: () => fetchProject(id!, profile!.id),
+		enabled: !!id && !!profile?.id,
+		staleTime: 60 * 1000,
+	});
+
+	const jobsQuery = useQuery({
+		queryKey: projectKeys.jobs(id ?? ""),
+		queryFn: () => fetchJobsForProject(id!),
+		enabled: !!id && !!profile?.id,
+		staleTime: 60 * 1000,
+	});
+
+	const invoiceCountQuery = useQuery({
+		queryKey: projectKeys.invoiceCount(id ?? ""),
+		queryFn: () => fetchInvoiceCount(id!),
+		enabled: !!id && !!profile?.id,
+		staleTime: 60 * 1000,
+	});
+
+	const project = projectQuery.data ?? null;
+	const jobs = jobsQuery.data ?? [];
+	const invoiceCount = invoiceCountQuery.data ?? 0;
+	const loading =
+		projectQuery.isLoading || jobsQuery.isLoading || invoiceCountQuery.isLoading;
+	const error = projectQuery.error || jobsQuery.error || invoiceCountQuery.error;
+
+	// Prefetch budget data when project is loaded so Budget tab opens fast
 	useEffect(() => {
-		if (profile && id) {
-			fetchProjectData();
-		}
-	}, [profile, id]);
+		if (!id || !project?.id || !getHeaders) return;
+		const base = `/api/projects/${id}/budget`;
+		const stale = 60 * 1000;
+		queryClient.prefetchQuery({
+			queryKey: budgetKeys.categories(id),
+			queryFn: async () => {
+				const headers = (await getHeaders()) as Record<string, string>;
+				const res = await fetch(`${base}/categories`, { headers });
+				if (!res.ok) throw new Error("Failed to load categories");
+				const data = await res.json();
+				return data.categories ?? [];
+			},
+			staleTime: stale,
+		});
+		queryClient.prefetchQuery({
+			queryKey: budgetKeys.items(id),
+			queryFn: async () => {
+				const headers = (await getHeaders()) as Record<string, string>;
+				const res = await fetch(`${base}/items`, { headers });
+				if (!res.ok) throw new Error("Failed to load items");
+				const data = await res.json();
+				return data.items ?? [];
+			},
+			staleTime: stale,
+		});
+		queryClient.prefetchQuery({
+			queryKey: budgetKeys.modifications(id),
+			queryFn: async () => {
+				const headers = (await getHeaders()) as Record<string, string>;
+				const res = await fetch(`${base}/modifications`, { headers });
+				if (!res.ok) throw new Error("Failed to load modifications");
+				const data = await res.json();
+				return data.modifications ?? [];
+			},
+			staleTime: stale,
+		});
+		queryClient.prefetchQuery({
+			queryKey: budgetKeys.actuals(id),
+			queryFn: async () => {
+				const headers = (await getHeaders()) as Record<string, string>;
+				const res = await fetch(`${base}/actuals`, { headers });
+				if (!res.ok) throw new Error("Failed to load actuals");
+				const data = await res.json();
+				return data;
+			},
+			staleTime: stale,
+		});
+		queryClient.prefetchQuery({
+			queryKey: budgetKeys.costRecords(id),
+			queryFn: async () => {
+				const headers = (await getHeaders()) as Record<string, string>;
+				const res = await fetch(`${base}/cost-records`, { headers });
+				if (!res.ok) throw new Error("Failed to load cost records");
+				const data = await res.json();
+				return data.costRecords ?? [];
+			},
+			staleTime: stale,
+		});
+	}, [id, project?.id, queryClient, getHeaders]);
 
-	const fetchProjectData = async () => {
-		if (!profile || !id) return;
-
-		try {
-			// Fetch project
-			const { data: projectData, error: projectError } = await supabase
-				.from("builder_projects")
-				.select("*")
-				.eq("id", id)
-				.eq("builder_id", profile.id)
-				.single();
-
-			if (projectError) throw projectError;
-
-			setProject({
-				...projectData,
-				status: projectData.status as "active" | "completed" | "archived",
-				plans: (Array.isArray(projectData.plans)
-					? projectData.plans
-					: []) as unknown as ProjectDocument[],
-				schedules: (Array.isArray(projectData.schedules)
-					? projectData.schedules
-					: []) as unknown as ProjectDocument[],
-				photos: (Array.isArray(projectData.photos)
-					? projectData.photos
-					: []) as unknown as ProjectDocument[],
-			} as BuilderProject);
-
-			// Fetch jobs for this project
-			const { data: jobsData, error: jobsError } = await supabase
-				.from("jobs")
-				.select("*")
-				.eq("project_id", id)
-				.order("created_at", { ascending: false });
-
-			if (jobsError) throw jobsError;
-			setJobs((jobsData ?? []) as unknown as Job[]);
-
-			// Fetch invoice count for this project (table may not be in generated types yet)
-			const { count } = await (supabase as any)
-				.from("project_invoices")
-				.select("*", { count: "exact", head: true })
-				.eq("project_id", id);
-			setInvoiceCount(count ?? 0);
-		} catch (error) {
-			logger.error("Error fetching project:", error);
-		} finally {
-			setLoading(false);
-		}
-	};
+	if (error) {
+		logger.error("Error fetching project:", error);
+	}
 
 	const getStatusBadgeClasses = (status: JobStatus) => {
 		switch (status) {
@@ -118,7 +194,7 @@ export default function ProjectDetail() {
 		type: "plans" | "schedules" | "photos",
 		documents: ProjectDocument[],
 	) => {
-		if (!project) return;
+		if (!project || !id) return;
 
 		try {
 			const { error } = await supabase
@@ -128,7 +204,7 @@ export default function ProjectDetail() {
 
 			if (error) throw error;
 
-			setProject((prev) => (prev ? { ...prev, [type]: documents } : null));
+			queryClient.invalidateQueries({ queryKey: projectKeys.detail(id) });
 		} catch (error) {
 			logger.error("Error updating documents:", error);
 			toast.error("Failed to update documents");

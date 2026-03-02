@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useProjectInvoices } from '@/hooks/useProjectInvoices';
+import { projectKeys } from '@/lib/query-keys';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -57,8 +60,8 @@ interface SubcontractorInvoicesTabProps {
 
 export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInvoicesTabProps) {
   const { profile } = useAuth();
-  const [invoices, setInvoices] = useState<ProjectInvoice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: invoices = [], isLoading: loading } = useProjectInvoices(projectId);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   
@@ -74,10 +77,6 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
   const [diaryInvoiceDate, setDiaryInvoiceDate] = useState<string>('');
   const [ocrScanning, setOcrScanning] = useState(false);
   const [uploadStep, setUploadStep] = useState<1 | 2>(1);
-
-  useEffect(() => {
-    fetchInvoices();
-  }, [projectId]);
 
   const fetchDiaryForDate = async (invoiceDate: string) => {
     setDiaryInvoiceDate(invoiceDate);
@@ -127,37 +126,6 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
     if (w.includes('sun') || w.includes('clear') || w.includes('fine')) return <Sun className="h-4 w-4" />;
     if (w.includes('snow') || w.includes('cold')) return <Snowflake className="h-4 w-4" />;
     return <Cloud className="h-4 w-4" />;
-  };
-
-  const fetchInvoices = async () => {
-    try {
-      type Row = ProjectInvoice & { uploader?: { full_name?: string | null; company_name?: string | null } | null; job?: { title?: string | null } | null };
-      const client = supabase as any;
-      const { data, error } = (await client
-        .from('project_invoices')
-        .select(`
-          *,
-          uploader:profiles!project_invoices_uploaded_by_fkey(full_name, company_name),
-          job:jobs(title)
-        `)
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false })) as { data: Row[] | null; error: Error | null };
-
-      if (error) throw error;
-
-      const formattedInvoices = (data || []).map((inv: any) => ({
-        ...inv,
-        uploader_name: inv.uploader?.company_name || inv.uploader?.full_name || 'Unknown',
-        job_title: inv.job?.title || null,
-      }));
-
-      setInvoices(formattedInvoices);
-    } catch (error) {
-      logger.error('Error fetching invoices:', error);
-      toast.error('Failed to load invoices');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -273,7 +241,8 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
       toast.success('Invoice uploaded successfully');
       setUploadDialogOpen(false);
       resetForm();
-      fetchInvoices();
+      queryClient.invalidateQueries({ queryKey: projectKeys.invoices(projectId) });
+      queryClient.invalidateQueries({ queryKey: projectKeys.invoiceCount(projectId) });
     } catch (error) {
       logger.error('Error uploading invoice:', error);
       toast.error('Failed to upload invoice');
@@ -301,7 +270,8 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
       if (error) throw error;
 
       toast.success('Invoice deleted');
-      fetchInvoices();
+      queryClient.invalidateQueries({ queryKey: projectKeys.invoices(projectId) });
+      queryClient.invalidateQueries({ queryKey: projectKeys.invoiceCount(projectId) });
     } catch (error) {
       logger.error('Error deleting invoice:', error);
       toast.error('Failed to delete invoice');

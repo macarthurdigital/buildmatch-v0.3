@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useSignedUrlCached } from "@/hooks/useSignedUrlCached";
 
 /**
- * Hook to generate signed URLs for private storage buckets
+ * Hook to generate signed URLs for private storage buckets.
+ * Uses cached implementation (TanStack Query) to avoid re-signing on every mount.
  * @param storageUrl - The public URL from storage (contains bucket info)
  * @param expiresIn - Expiration time in seconds (default: 1 hour)
  */
@@ -10,96 +10,20 @@ export function useSignedUrl(
 	storageUrl: string | null | undefined,
 	expiresIn = 3600,
 ) {
-	const [signedUrl, setSignedUrl] = useState<string | null>(null);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<Error | null>(null);
-
-	useEffect(() => {
-		if (!storageUrl) {
-			setSignedUrl(null);
-			return;
-		}
-
-		const generateSignedUrl = async () => {
-			setLoading(true);
-			setError(null);
-
-			try {
-				// Extract bucket and path from the public URL
-				// URL format: https://{project}.supabase.co/storage/v1/object/public/{bucket}/{path}
-				const urlParts = storageUrl.match(
-					/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/,
-				);
-
-				if (!urlParts) {
-					// If URL doesn't match expected format, it might be an external URL
-					setSignedUrl(storageUrl);
-					return;
-				}
-
-				const [, bucket, path] = urlParts;
-
-				const { data, error: signError } = await supabase.storage
-					.from(bucket)
-					.createSignedUrl(decodeURIComponent(path), expiresIn);
-
-				if (signError) throw signError;
-
-				setSignedUrl(data?.signedUrl || null);
-			} catch (err) {
-				setError(err as Error);
-				// Fallback to original URL on error
-				setSignedUrl(storageUrl);
-			} finally {
-				setLoading(false);
-			}
-		};
-
-		generateSignedUrl();
-	}, [storageUrl, expiresIn]);
-
-	return { signedUrl, loading, error };
+	return useSignedUrlCached(storageUrl, expiresIn);
 }
 
+export { getSignedUrlsCached } from "@/hooks/useSignedUrlCached";
+
 /**
- * Utility function to generate signed URLs for multiple files
- * @param storageUrls - Array of public URLs from storage
- * @param expiresIn - Expiration time in seconds (default: 1 hour)
+ * Generate signed URLs for multiple storage URLs using the shared cache.
+ * Uses the app's QueryClient so cache is shared with useSignedUrlCached.
  */
 export async function getSignedUrls(
 	storageUrls: string[],
 	expiresIn = 3600,
 ): Promise<string[]> {
-	if (!storageUrls || storageUrls.length === 0) return [];
-
-	const signedUrls = await Promise.all(
-		storageUrls.map(async (url) => {
-			try {
-				// Extract bucket and path from the public URL
-				const urlParts = url.match(
-					/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/,
-				);
-
-				if (!urlParts) {
-					// If URL doesn't match expected format, return original
-					return url;
-				}
-
-				const [, bucket, path] = urlParts;
-
-				const { data, error } = await supabase.storage
-					.from(bucket)
-					.createSignedUrl(decodeURIComponent(path), expiresIn);
-
-				if (error) throw error;
-
-				return data?.signedUrl || url;
-			} catch {
-				// Fallback to original URL on error
-				return url;
-			}
-		}),
-	);
-
-	return signedUrls;
+	const { queryClient } = await import("@/utils/trpc");
+	const { getSignedUrlsCached } = await import("@/hooks/useSignedUrlCached");
+	return getSignedUrlsCached(queryClient, storageUrls, expiresIn);
 }

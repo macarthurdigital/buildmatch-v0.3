@@ -1,7 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { useAuth } from '@/hooks/useAuth';
+import { useState, useCallback, useRef, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { useAuth } from "@/hooks/useAuth";
+import { depotKeys } from "@/lib/query-keys";
+import { useSignedUrlCached } from "@/hooks/useSignedUrlCached";
 
 /** Depot tables exist in DB but are not in generated Supabase types; use untyped client for them. */
 const depot = supabase as unknown as SupabaseClient;
@@ -53,11 +56,30 @@ function formatFileSize(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+const STORAGE_URL_PATTERN = /\/storage\/v1\/object\/public\//;
+const STALE_TIME_MS = 60 * 1000;
+
+function DepotFileLink({ file }: { file: DepotFile }) {
+  const isStorageUrl = STORAGE_URL_PATTERN.test(file.url);
+  const { signedUrl } = useSignedUrlCached(isStorageUrl ? file.url : null);
+  const href = isStorageUrl ? (signedUrl ?? file.url) : file.url;
+  const Icon = file.file_type?.startsWith("image/") ? File : FileText;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex min-w-0 items-center gap-2 hover:underline"
+    >
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <span className="truncate font-medium">{file.name}</span>
+    </a>
+  );
+}
+
 export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) {
   const { profile } = useAuth();
-  const [folders, setFolders] = useState<DepotFolder[]>([]);
-  const [files, setFiles] = useState<DepotFile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [folderPath, setFolderPath] = useState<{ id: string | null; name: string }[]>([{ id: null, name: 'Root' }]);
   const [uploading, setUploading] = useState(false);
@@ -67,6 +89,7 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'file' | 'folder'; id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const hasEnsuredDefaults = useRef(false);
+  const [defaultsReady, setDefaultsReady] = useState(false);
 
   const DEFAULT_FOLDERS: Record<string, string[]> = {
     builder: [
@@ -116,59 +139,67 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
     }
   }, [jobId, ownerType, profile]);
 
-  const fetchContents = useCallback(async () => {
-    try {
-      let foldersQuery = depot
-        .from('job_depot_folders')
-        .select('*')
-        .eq('job_id', jobId)
-        .eq('owner_type', ownerType)
-        .order('name');
-
-      let filesQuery = depot
-        .from('job_depot_files')
-        .select('*')
-        .eq('job_id', jobId)
-        .eq('owner_type', ownerType)
-        .order('name');
-
-      if (currentFolderId) {
-        foldersQuery = foldersQuery.eq('parent_folder_id', currentFolderId);
-        filesQuery = filesQuery.eq('folder_id', currentFolderId);
-      } else {
-        foldersQuery = foldersQuery.is('parent_folder_id', null);
-        filesQuery = filesQuery.is('folder_id', null);
-      }
-
-      const [foldersRes, filesRes] = await Promise.all([foldersQuery, filesQuery]);
-      const rawFolders = foldersRes.data || [];
-      const rawFiles = filesRes.data || [];
-      // Dedupe by (parent_folder_id, name) so we never show duplicate folders from DB
-      const folderKey = (f: DepotFolder) => `${f.parent_folder_id ?? 'root'}-${f.name}`;
-      const seenFolderKeys = new Set<string>();
-      const uniqueFolders = rawFolders.filter(f => {
-        const k = folderKey(f);
-        if (seenFolderKeys.has(k)) return false;
-        seenFolderKeys.add(k);
-        return true;
-      });
-      setFolders(uniqueFolders);
-      setFiles(rawFiles);
-    } catch (error) {
-      logger.error('Error fetching depot contents:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [jobId, ownerType, currentFolderId]);
-
   useEffect(() => {
     hasEnsuredDefaults.current = false;
+    setDefaultsReady(false);
   }, [jobId, ownerType]);
 
   useEffect(() => {
-    setLoading(true);
-    ensureDefaultFolders().then(() => fetchContents());
-  }, [ensureDefaultFolders, fetchContents]);
+    if (!profile?.id) return;
+    let cancelled = false;
+    ensureDefaultFolders().then(() => {
+      if (!cancelled) setDefaultsReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ensureDefaultFolders, profile?.id]);
+
+  const { data: contentsData, isLoading: loading } = useQuery({
+    queryKey: depotKeys.contents(jobId, ownerType, currentFolderId),
+    queryFn: async (): Promise<{ folders: DepotFolder[]; files: DepotFile[] }> => {
+      let foldersQuery = depot
+        .from("job_depot_folders")
+        .select("*")
+        .eq("job_id", jobId)
+        .eq("owner_type", ownerType)
+        .order("name");
+      let filesQuery = depot
+        .from("job_depot_files")
+        .select("*")
+        .eq("job_id", jobId)
+        .eq("owner_type", ownerType)
+        .order("name");
+      if (currentFolderId) {
+        foldersQuery = foldersQuery.eq("parent_folder_id", currentFolderId);
+        filesQuery = filesQuery.eq("folder_id", currentFolderId);
+      } else {
+        foldersQuery = foldersQuery.is("parent_folder_id", null);
+        filesQuery = filesQuery.is("folder_id", null);
+      }
+      const [foldersRes, filesRes] = await Promise.all([foldersQuery, filesQuery]);
+      const rawFolders = (foldersRes.data || []) as DepotFolder[];
+      const rawFiles = (filesRes.data || []) as DepotFile[];
+      const folderKey = (f: DepotFolder) => `${f.parent_folder_id ?? "root"}-${f.name}`;
+      const seen = new Set<string>();
+      const uniqueFolders = rawFolders.filter((f) => {
+        const k = folderKey(f);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      return { folders: uniqueFolders, files: rawFiles };
+    },
+    enabled: !!jobId && defaultsReady,
+    staleTime: STALE_TIME_MS,
+  });
+
+  const folders = contentsData?.folders ?? [];
+  const files = contentsData?.files ?? [];
+
+  const invalidateContents = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: depotKeys.contents(jobId, ownerType, currentFolderId) });
+  }, [queryClient, jobId, ownerType, currentFolderId]);
 
   const navigateToFolder = (folderId: string, folderName: string) => {
     setCurrentFolderId(folderId);
@@ -196,7 +227,7 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
       toast.success('Folder created');
       setNewFolderName('');
       setShowNewFolderDialog(false);
-      fetchContents();
+      invalidateContents();
     } catch (error) {
       logger.error('Error creating folder:', error);
       toast.error('Failed to create folder');
@@ -243,7 +274,7 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
         if (dbError) throw dbError;
       }
       toast.success(`${fileList.length} file(s) uploaded`);
-      fetchContents();
+      invalidateContents();
     } catch (error) {
       logger.error('Error uploading files:', error);
       toast.error('Failed to upload files');
@@ -266,19 +297,13 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
       }
       toast.success(`${deleteTarget.type === 'folder' ? 'Folder' : 'File'} deleted`);
       setDeleteTarget(null);
-      fetchContents();
+      invalidateContents();
     } catch (error) {
       logger.error('Error deleting:', error);
       toast.error('Failed to delete');
     } finally {
       setDeleting(false);
     }
-  };
-
-  const getFileIcon = (fileType: string | null) => {
-    if (!fileType) return File;
-    if (fileType.startsWith('image/')) return File;
-    return FileText;
   };
 
   return (
@@ -406,20 +431,10 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
                       </TableCell>
                     </TableRow>
                   ))}
-                  {files.map(file => {
-                    const Icon = getFileIcon(file.file_type);
-                    return (
+                  {files.map(file => (
                       <TableRow key={file.id}>
                         <TableCell className="min-w-0">
-                          <a
-                            href={file.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex min-w-0 items-center gap-2 hover:underline"
-                          >
-                            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span className="truncate font-medium">{file.name}</span>
-                          </a>
+                          <DepotFileLink file={file} />
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground sm:table-cell">File</TableCell>
                         <TableCell className="hidden text-muted-foreground sm:table-cell">
@@ -447,8 +462,7 @@ export default function JobDepository({ jobId, ownerType }: JobDepositoryProps) 
                           </DropdownMenu>
                         </TableCell>
                       </TableRow>
-                    );
-                  })}
+                    ))}
                 </TableBody>
               </Table>
             </div>

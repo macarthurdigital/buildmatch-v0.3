@@ -1,36 +1,18 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
-import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, Clock, ChevronDown, ChevronUp, FileText, MapPin, X } from 'lucide-react';
 import { format } from 'date-fns';
-import { logger } from '@/lib/logger';
 import DefectDetailSheet from './DefectDetailSheet';
 import DefectVersionHistory from './DefectVersionHistory';
 import { PdfPlanViewer } from './PdfPlanViewer';
-
-interface Defect {
-  id: string;
-  title: string;
-  description: string | null;
-  priority: string;
-  status: string;
-  photos: string[];
-  builder_notes: string | null;
-  resolution_notes: string | null;
-  created_at: string;
-  resolved_at: string | null;
-  assigned_to: string | null;
-  created_by: string;
-  pin_x: number;
-  pin_y: number;
-  plan_image_url: string;
-  job_id: string | null;
-  published_at: string | null;
-  
-}
+import { useJobDefects } from '@/hooks/useJobDefects';
+import { jobKeys } from '@/lib/query-keys';
+import { useSignedUrlCached } from '@/hooks/useSignedUrlCached';
+import type { ProjectDefectRow } from '@/hooks/useProjectDefects';
 
 interface SubcontractorDefectsSectionProps {
   jobId: string;
@@ -51,35 +33,23 @@ const statusBadge: Record<string, string> = {
 };
 
 export default function SubcontractorDefectsSection({ jobId }: SubcontractorDefectsSectionProps) {
-  const [defects, setDefects] = useState<Defect[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedDefect, setSelectedDefect] = useState<Defect | null>(null);
+  const queryClient = useQueryClient();
+  const { data: defects = [], isLoading } = useJobDefects(jobId, { publishedOnly: true });
+  const [selectedDefect, setSelectedDefect] = useState<ProjectDefectRow | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [planViewDefect, setPlanViewDefect] = useState<Defect | null>(null);
+  const [planViewDefect, setPlanViewDefect] = useState<ProjectDefectRow | null>(null);
+  const { signedUrl: resolvedPlanViewUrl } = useSignedUrlCached(planViewDefect?.plan_image_url);
+  const planViewDisplayUrl = resolvedPlanViewUrl ?? planViewDefect?.plan_image_url ?? '';
 
-  const fetchDefects = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('project_defects')
-        .select('*')
-        .eq('job_id', jobId)
-        .not('published_at', 'is', null)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      setDefects((data || []) as Defect[]);
-    } catch (err) {
-      logger.error('Error fetching defects for job:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [jobId]);
-
+  // Keep selectedDefect in sync when defects update from cache
   useEffect(() => {
-    fetchDefects();
-  }, [fetchDefects]);
+    setSelectedDefect((prev) =>
+      prev ? defects.find((d) => d.id === prev.id) ?? null : null
+    );
+  }, [defects]);
 
-  if (loading) return null;
+  if (isLoading) return null;
   if (defects.length === 0) return null;
 
   return (
@@ -151,7 +121,9 @@ export default function SubcontractorDefectsSection({ jobId }: SubcontractorDefe
           onOpenChange={setDetailOpen}
           defect={selectedDefect}
           isBuilder={false}
-          onUpdated={fetchDefects}
+          onUpdated={() =>
+            queryClient.invalidateQueries({ queryKey: jobKeys.defects(jobId, 'published') })
+          }
         />
 
         {/* Fullscreen plan viewer - portal to body so fixed is truly full viewport */}
@@ -183,7 +155,7 @@ export default function SubcontractorDefectsSection({ jobId }: SubcontractorDefe
             >
               {planViewDefect.plan_image_url.toLowerCase().endsWith(".pdf") ? (
                 <PdfPlanViewer
-                  pdfUrl={planViewDefect.plan_image_url}
+                  pdfUrl={planViewDisplayUrl}
                   pins={[{ id: planViewDefect.id, x: planViewDefect.pin_x, y: planViewDefect.pin_y }]}
                   onPinClick={() => { setSelectedDefect(planViewDefect); setDetailOpen(true); }}
                   className="w-full min-w-0"
@@ -191,7 +163,7 @@ export default function SubcontractorDefectsSection({ jobId }: SubcontractorDefe
               ) : (
                 <div className="relative inline-block min-w-0 w-full">
                   <img
-                    src={planViewDefect.plan_image_url}
+                    src={planViewDisplayUrl}
                     alt="Full Plan Document"
                     className="w-full h-auto block"
                   />

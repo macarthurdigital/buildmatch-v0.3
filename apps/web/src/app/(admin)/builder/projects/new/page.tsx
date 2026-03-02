@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { builderKeys } from "@/lib/query-keys";
 import { getFileTypeDescription, validateFile } from "@/lib/fileValidation";
 import { logger } from "@/lib/logger";
 import type { ProjectDocument } from "@/lib/projectTypes";
@@ -40,6 +42,7 @@ import { AUSTRALIAN_STATES } from "@/lib/types";
 export default function NewProject() {
 	const { user, profile } = useAuth();
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const [loading, setLoading] = useState(false);
 	const [uploadingType, setUploadingType] = useState<string | null>(null);
 
@@ -188,6 +191,7 @@ export default function NewProject() {
 
 			if (error) throw error;
 
+			queryClient.invalidateQueries({ queryKey: builderKeys.projects(profile.id) });
 			toast.success("Project created successfully!");
 			router.push(
 				`/builder/projects/${data.id}` as Parameters<typeof router.push>[0],

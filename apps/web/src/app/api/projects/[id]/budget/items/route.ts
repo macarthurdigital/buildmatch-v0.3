@@ -32,7 +32,14 @@ export async function GET(
 				{ status: 500 },
 			);
 		}
-		return NextResponse.json({ items: (data ?? []) as ProjectBudgetItem[] });
+		const res = NextResponse.json({
+			items: (data ?? []) as ProjectBudgetItem[],
+		});
+		res.headers.set(
+			"Cache-Control",
+			"private, max-age=60, stale-while-revalidate=120",
+		);
+		return res;
 	} catch (e) {
 		if (e instanceof NextResponse) return e;
 		console.error("GET /api/projects/[id]/budget/items error:", e);

@@ -1,33 +1,15 @@
-import { useEffect, useState, useCallback } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
+import { useJobDefects } from '@/hooks/useJobDefects';
+import { jobKeys } from '@/lib/query-keys';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
-import { logger } from '@/lib/logger';
 import DefectDetailSheet from './DefectDetailSheet';
 import FeatureGate from '@/components/portal/FeatureGate';
-
-interface Defect {
-  id: string;
-  title: string;
-  description: string | null;
-  priority: string;
-  status: string;
-  photos: string[];
-  builder_notes: string | null;
-  resolution_notes: string | null;
-  created_at: string;
-  resolved_at: string | null;
-  assigned_to: string | null;
-  created_by: string;
-  plan_image_url: string;
-  pin_x: number;
-  pin_y: number;
-  job_id: string | null;
-  published_at: string | null;
-}
+import type { ProjectDefectRow } from '@/hooks/useProjectDefects';
 
 const priorityBadge: Record<string, string> = {
   low: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -49,56 +31,21 @@ interface JobDefectsSectionProps {
 
 export default function JobDefectsSection({ jobId }: JobDefectsSectionProps) {
   const { profile } = useAuth();
-  const [defects, setDefects] = useState<Defect[]>([]);
-  const [profileMap, setProfileMap] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [selectedDefect, setSelectedDefect] = useState<Defect | null>(null);
+  const queryClient = useQueryClient();
+  const { data: defects = [], isLoading } = useJobDefects(jobId);
+  const [selectedDefect, setSelectedDefect] = useState<ProjectDefectRow | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
-  const fetchDefects = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('project_defects')
-        .select('*')
-        .eq('job_id', jobId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      const newDefects = (data || []) as Defect[];
-      setDefects(newDefects);
-
-      setSelectedDefect((prev) => {
-        if (!prev) return null;
-        return newDefects.find((d) => d.id === prev.id) || null;
-      });
-
-      const ids = new Set<string>();
-      (data || []).forEach((d: any) => {
-        if (d.created_by) ids.add(d.created_by);
-        if (d.assigned_to) ids.add(d.assigned_to);
-      });
-      if (ids.size > 0) {
-        const { data: profiles } = await supabase
-          .from('profiles')
-          .select('id, full_name')
-          .in('id', Array.from(ids));
-        const map: Record<string, string> = {};
-        (profiles || []).forEach((p: any) => { map[p.id] = p.full_name; });
-        setProfileMap(map);
-      }
-    } catch (err) {
-      logger.error('Error fetching job defects:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [jobId]);
-
+  // Keep selectedDefect in sync when defects update from cache
   useEffect(() => {
-    fetchDefects();
-  }, [fetchDefects]);
+    setSelectedDefect((prev) =>
+      prev ? defects.find((d) => d.id === prev.id) ?? null : null
+    );
+  }, [defects]);
 
   const activeDefects = defects.filter((d) => d.status === 'open' || d.status === 'in_progress');
 
-  if (loading || defects.length === 0) return null;
+  if (isLoading || defects.length === 0) return null;
 
   return (
     <FeatureGate feature="defects">
@@ -124,8 +71,8 @@ export default function JobDefectsSection({ jobId }: JobDefectsSectionProps) {
                 <p className="font-medium text-sm truncate">{d.title}</p>
                 <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
                   <span>{format(new Date(d.created_at), 'MMM d')}</span>
-                  {d.assigned_to && profileMap[d.assigned_to] && (
-                    <span>→ {profileMap[d.assigned_to]}</span>
+                  {d.assigned_to && d.assignee_name && (
+                    <span>→ {d.assignee_name}</span>
                   )}
                 </div>
               </div>
@@ -141,9 +88,11 @@ export default function JobDefectsSection({ jobId }: JobDefectsSectionProps) {
         onOpenChange={setDetailOpen}
         defect={selectedDefect}
         isBuilder={true}
-        assigneeName={selectedDefect?.assigned_to ? profileMap[selectedDefect.assigned_to] : undefined}
-        creatorName={selectedDefect?.created_by ? profileMap[selectedDefect.created_by] : undefined}
-        onUpdated={fetchDefects}
+        assigneeName={selectedDefect?.assignee_name ?? undefined}
+        creatorName={selectedDefect?.creator_name ?? undefined}
+        onUpdated={() =>
+          queryClient.invalidateQueries({ queryKey: jobKeys.defects(jobId) })
+        }
         jobs={[]}
       />
     </FeatureGate>

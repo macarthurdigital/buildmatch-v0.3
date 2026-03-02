@@ -16,13 +16,13 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 			enableSystem
 			disableTransitionOnChange
 		>
-			<AuthProvider>
-				<QueryClientProvider client={queryClient}>
+			<QueryClientProvider client={queryClient}>
+				<AuthProvider>
 					{children}
-					<ReactQueryDevtools />
-				</QueryClientProvider>
-				<Toaster richColors />
-			</AuthProvider>
+					<Toaster richColors />
+				</AuthProvider>
+				<ReactQueryDevtools />
+			</QueryClientProvider>
 		</ThemeProvider>
 	);
 }

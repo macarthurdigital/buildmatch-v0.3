@@ -1,14 +1,16 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useProjectReports } from '@/hooks/useProjectReports';
+import { projectKeys } from '@/lib/query-keys';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { logger } from '@/lib/logger';
 import { toast } from 'sonner';
-import { format, startOfMonth, subMonths } from 'date-fns';
+import { format, startOfMonth } from 'date-fns';
 import {
-  FileText, Plus, Share2, Download, Eye, Loader2,
+  FileText, Plus, Share2, Eye, Loader2,
 } from 'lucide-react';
 import GenerateReportDialog from './GenerateReportDialog';
 
@@ -17,42 +19,12 @@ interface ProjectReportTabProps {
   projectName: string;
 }
 
-interface Report {
-  id: string;
-  report_month: string;
-  status: string;
-  generated_type: string;
-  share_token: string | null;
-  report_data: any;
-  created_at: string;
-}
-
 export default function ProjectReportTab({ projectId, projectName }: ProjectReportTabProps) {
   const { profile } = useAuth();
-  const [reports, setReports] = useState<Report[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: reports = [], isLoading: loading } = useProjectReports(projectId);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<Date>(startOfMonth(new Date()));
-
-  const fetchReports = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('project_reports')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('report_month', { ascending: false });
-      if (error) throw error;
-      setReports((data || []) as Report[]);
-    } catch (err) {
-      logger.error('Error fetching reports:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
-
-  useEffect(() => {
-    fetchReports();
-  }, [fetchReports]);
 
   const handleCopyShareLink = (token: string) => {
     const url = `${window.location.origin}/report/${token}`;
@@ -68,7 +40,7 @@ export default function ProjectReportTab({ projectId, projectName }: ProjectRepo
         .eq('id', reportId);
       if (error) throw error;
       toast.success('Report published');
-      fetchReports();
+      queryClient.invalidateQueries({ queryKey: projectKeys.reports(projectId) });
     } catch (err) {
       toast.error('Failed to publish report');
     }
@@ -185,7 +157,9 @@ export default function ProjectReportTab({ projectId, projectName }: ProjectRepo
           projectId={projectId}
           projectName={projectName}
           createdBy={profile.id}
-          onGenerated={fetchReports}
+          onGenerated={() =>
+            queryClient.invalidateQueries({ queryKey: projectKeys.reports(projectId) })
+          }
         />
       )}
     </div>

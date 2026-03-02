@@ -222,22 +222,10 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       }
 
   return (
-    <Sidebar  collapsible="icon" {...props}>
+    <Sidebar className=""  collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu className="">
-          <SidebarMenuItem >
-            <SidebarMenuButton size="lg" asChild>
-              <Link href="/" >
-                <div className="  text-sidebar-primary-foreground flex aspect-square  items-center justify-center rounded-lg">
-                  <LogoIcon className="w-full h-full" size={52} />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight ">
-                  <span className="truncate font-medium">BuildMatch</span>
-                  <span className="truncate text-xs">{portalLabel}</span>
-                </div>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>

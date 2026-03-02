@@ -24,6 +24,7 @@ import { MapPin, Calendar, User, AlertTriangle, Send, Briefcase, CheckCircle2, U
 import { createNotification } from '@/lib/notifications';
 import DefectVersionHistory from './DefectVersionHistory';
 import { validateFile } from '@/lib/fileValidation';
+import { useSignedUrlCached } from '@/hooks/useSignedUrlCached';
 
 interface Defect {
   id: string;
@@ -92,6 +93,8 @@ export default function DefectDetailSheet({
   const [selectedJobId, setSelectedJobId] = useState(defect?.job_id || '');
   const [fixEvidenceFiles, setFixEvidenceFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const { signedUrl: resolvedPlanUrl } = useSignedUrlCached(defect?.plan_image_url);
+  const planDisplayUrl = resolvedPlanUrl ?? defect?.plan_image_url ?? '';
   // Sync state when defect prop changes
   useEffect(() => {
     if (defect) {
@@ -481,7 +484,7 @@ export default function DefectDetailSheet({
           )}
 
           {/* Plan image with defect pin location */}
-          {defect.plan_image_url && (
+          {planDisplayUrl && (
             <div>
               <Label className="text-xs text-muted-foreground">Defect Location on Plan</Label>
               <div
@@ -494,7 +497,7 @@ export default function DefectDetailSheet({
                   style={{ aspectRatio: planThumbAspectRatio ?? 1 }}
                 >
                   <img
-                    src={defect.plan_image_url}
+                    src={planDisplayUrl}
                     alt="Plan"
                     className="w-full h-full max-h-56 object-cover"
                     onLoad={(e) => {
@@ -523,7 +526,7 @@ export default function DefectDetailSheet({
           )}
 
           {/* Fullscreen plan overlay - rendered inside sheet so backdrop click doesn't close sheet */}
-          {planFullscreen && defect.plan_image_url && (
+          {planFullscreen && planDisplayUrl && (
             <>
               {/* Backdrop: close on pointer down so it's reliable and doesn't bubble to Radix */}
               <div
@@ -559,7 +562,7 @@ export default function DefectDetailSheet({
                 >
                   <div className="relative inline-block min-w-full">
                     <img
-                      src={defect.plan_image_url}
+                      src={planDisplayUrl}
                       alt="Full Plan Document"
                       className="w-full h-auto"
                     />

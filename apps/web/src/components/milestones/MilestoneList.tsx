@@ -266,7 +266,7 @@ export default function MilestoneList({
 	});
 
 	return (
-		<div className="space-y-4">
+		<div className="min-w-0 overflow-x-hidden space-y-4">
 			{/* 72-hour rule explanation */}
 			<Alert className="bg-muted/50">
 				<Info className="h-4 w-4" />
@@ -288,20 +288,20 @@ export default function MilestoneList({
 				</Alert>
 			)}
 
-			<div className="grid grid-cols-3 gap-3 text-center">
-				<div className="rounded-lg bg-secondary/50 p-3">
-					<p className="text-muted-foreground text-xs">Total</p>
-					<p className="font-bold text-lg">${totalAmount.toLocaleString()}</p>
+			<div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-center min-w-0">
+				<div className="rounded-lg bg-secondary/50 p-3 min-w-0 overflow-hidden">
+					<p className="text-muted-foreground text-xs truncate">Total</p>
+					<p className="font-bold text-lg truncate">${totalAmount.toLocaleString()}</p>
 				</div>
-				<div className="rounded-lg bg-green-500/10 p-3">
-					<p className="text-muted-foreground text-xs">Paid</p>
-					<p className="font-bold text-green-600 text-lg">
+				<div className="rounded-lg bg-green-500/10 p-3 min-w-0 overflow-hidden">
+					<p className="text-muted-foreground text-xs truncate">Paid</p>
+					<p className="font-bold text-green-600 text-lg truncate">
 						${paidAmount.toLocaleString()}
 					</p>
 				</div>
-				<div className="rounded-lg bg-primary/10 p-3">
-					<p className="text-muted-foreground text-xs">Remaining</p>
-					<p className="font-bold text-lg text-primary">
+				<div className="rounded-lg bg-primary/10 p-3 min-w-0 overflow-hidden col-span-2 sm:col-span-1">
+					<p className="text-muted-foreground text-xs truncate">Remaining</p>
+					<p className="font-bold text-lg text-primary truncate">
 						${(totalAmount - paidAmount).toLocaleString()}
 					</p>
 				</div>
@@ -344,11 +344,11 @@ export default function MilestoneList({
 						return (
 							<Card
 								key={milestone.id}
-								className={`${milestone.status === "paid" ? "opacity-70" : ""} ${isUrgent ? "border-orange-500 bg-orange-500/5" : ""}`}
+								className={`min-w-0 overflow-hidden ${milestone.status === "paid" ? "opacity-70" : ""} ${isUrgent ? "border-orange-500 bg-orange-500/5" : ""}`}
 							>
 								<CardContent className="p-4">
-									<div className="flex items-start justify-between gap-4">
-										<div className="flex items-start gap-3">
+									<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+										<div className="flex min-w-0 flex-1 items-start gap-3">
 											<div
 												className={`flex h-8 w-8 items-center justify-center rounded-full ${
 													milestone.status === "paid"
@@ -366,16 +366,16 @@ export default function MilestoneList({
 													{index + 1}
 												</span>
 											</div>
-											<div className="flex-1">
+											<div className="min-w-0 flex-1">
 												<div className="flex flex-wrap items-center gap-2">
-													<p className="font-medium">{milestone.title}</p>
+													<p className="font-medium wrap-break-word">{milestone.title}</p>
 													<Badge variant={config.variant} className="text-xs">
 														<StatusIcon className="mr-1 h-3 w-3" />
 														{config.label}
 													</Badge>
 												</div>
 												{milestone.description && (
-													<p className="mt-1 text-muted-foreground text-sm">
+													<p className="mt-1 text-muted-foreground text-sm wrap-break-word">
 														{milestone.description}
 													</p>
 												)}
@@ -393,7 +393,7 @@ export default function MilestoneList({
 															</p>
 															{timeRemaining && (
 																<p
-																	className={`flex items-center gap-1 text-xs ${isUrgent ? "font-medium text-red-600" : "text-muted-foreground"}`}
+																	className={`flex flex-wrap items-center gap-1 text-xs ${isUrgent ? "font-medium text-red-600" : "text-muted-foreground"}`}
 																>
 																	<Timer className="h-3 w-3" />
 																	{isUrgent
@@ -454,7 +454,7 @@ export default function MilestoneList({
 												{/* Progress Photos */}
 												{milestone.progress_photos &&
 													milestone.progress_photos.length > 0 && (
-														<div className="mt-3">
+														<div className="mt-3 min-w-0 overflow-hidden">
 															<div className="mb-2 flex items-center gap-1 text-muted-foreground text-xs">
 																<Camera className="h-3 w-3" />
 																<span>
@@ -505,7 +505,7 @@ export default function MilestoneList({
 													)}
 											</div>
 										</div>
-										<div className="shrink-0 text-right">
+										<div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end sm:text-right">
 											<p className={`font-bold text-lg ${config.color}`}>
 												${milestone.amount.toLocaleString()}
 											</p>

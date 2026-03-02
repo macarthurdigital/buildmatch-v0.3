@@ -1,6 +1,10 @@
 /**
  * GET /api/projects/[id]/budget/categories – list categories
  * POST /api/projects/[id]/budget/categories – create category
+ *
+ * Cache-Control: GET responses set private, max-age=60, stale-while-revalidate=120
+ * for read-only list endpoints to reduce refetches when switching tabs. Do not add
+ * to user-specific or highly sensitive data without careful consideration.
  */
 
 import { type NextRequest, NextResponse } from "next/server";
@@ -32,7 +36,15 @@ export async function GET(
 				{ status: 500 },
 			);
 		}
-		return NextResponse.json({ categories: (data ?? []) as ProjectBudgetCategory[] });
+		const res = NextResponse.json({
+			categories: (data ?? []) as ProjectBudgetCategory[],
+		});
+		// Read-only GET: allow short client cache to reduce refetches when switching tabs
+		res.headers.set(
+			"Cache-Control",
+			"private, max-age=60, stale-while-revalidate=120",
+		);
+		return res;
 	} catch (e) {
 		if (e instanceof NextResponse) return e;
 		console.error("GET /api/projects/[id]/budget/categories error:", e);

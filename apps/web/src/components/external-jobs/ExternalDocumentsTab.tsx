@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { ExternalLink, Trash2, Upload } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -25,6 +26,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import type { ExternalJobDocument } from "@/lib/types";
 import { useCreateExternalDocument, useDeleteExternalDocument } from "@/hooks/useExternalJobs";
+import { getSignedUrlForPath } from "@/hooks/useSignedUrlCached";
 import { toast } from "sonner";
 
 const BUCKET = "external-job-files";
@@ -46,6 +48,7 @@ export function ExternalDocumentsTab({
 	documents,
 }: ExternalDocumentsTabProps) {
 	const { profile } = useAuth();
+	const queryClient = useQueryClient();
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [file, setFile] = useState<File | null>(null);
 	const [name, setName] = useState("");
@@ -68,13 +71,12 @@ export function ExternalDocumentsTab({
 		onError: (e) => toast.error(e.message),
 	});
 
-	const getSignedUrl = useCallback(async (path: string): Promise<string> => {
-		const { data, error } = await supabase.storage
-			.from(BUCKET)
-			.createSignedUrl(path, 3600);
-		if (error) return "#";
-		return data?.signedUrl ?? "#";
-	}, []);
+	const getSignedUrl = useCallback(
+		async (path: string): Promise<string> => {
+			return getSignedUrlForPath(queryClient, BUCKET, path, 3600);
+		},
+		[queryClient],
+	);
 
 	async function handleUpload(e: React.FormEvent) {
 		e.preventDefault();

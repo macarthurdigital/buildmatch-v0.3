@@ -1,6 +1,9 @@
-import { useEffect, useState, useCallback } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
+import { useProjectDefects } from '@/hooks/useProjectDefects';
+import { useProjectSubcontractors } from '@/hooks/useProjectSubcontractors';
+import { projectKeys } from '@/lib/query-keys';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,45 +14,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { logger } from '@/lib/logger';
-import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { AlertTriangle, Crosshair } from 'lucide-react';
 import DefectPinDropper from './DefectPinDropper';
 import DefectCreateDialog from './DefectCreateDialog';
 import DefectDetailSheet from './DefectDetailSheet';
-import { ProjectDocument } from '@/lib/projectTypes';
+import type { ProjectDocument } from '@/lib/projectTypes';
+import type { ProjectDefectRow } from '@/hooks/useProjectDefects';
 
 interface DefectListTabProps {
   projectId: string;
   plans: ProjectDocument[];
   jobs: { id: string; title: string }[];
-}
-
-interface Defect {
-  id: string;
-  title: string;
-  description: string | null;
-  priority: string;
-  status: string;
-  photos: string[];
-  builder_notes: string | null;
-  resolution_notes: string | null;
-  created_at: string;
-  resolved_at: string | null;
-  assigned_to: string | null;
-  created_by: string;
-  plan_image_url: string;
-  pin_x: number;
-  pin_y: number;
-  job_id: string | null;
-  published_at: string | null;
-}
-
-interface Subcontractor {
-  id: string;
-  full_name: string;
-  company_name: string | null;
 }
 
 const priorityBadge: Record<string, string> = {
@@ -68,10 +44,12 @@ const statusBadge: Record<string, string> = {
 
 export default function DefectListTab({ projectId, plans, jobs }: DefectListTabProps) {
   const { profile } = useAuth();
-  const [defects, setDefects] = useState<Defect[]>([]);
-  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
-  const [profileMap, setProfileMap] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: defects = [], isLoading: loading } = useProjectDefects(projectId);
+  const { data: subcontractors = [] } = useProjectSubcontractors(
+    projectId,
+    jobs.map((j) => j.id),
+  );
 
   // Plan selection & pin mode
   const [selectedPlanUrl, setSelectedPlanUrl] = useState<string>(plans[0]?.url || '');
@@ -79,82 +57,18 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
   const [pendingPin, setPendingPin] = useState<{ x: number; y: number } | null>(null);
 
   // Detail sheet
-  const [selectedDefect, setSelectedDefect] = useState<Defect | null>(null);
+  const [selectedDefect, setSelectedDefect] = useState<ProjectDefectRow | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
   // Filter
   const [statusFilter, setStatusFilter] = useState<string>('active');
 
-  const fetchDefects = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('project_defects')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      const newDefects = (data || []) as Defect[];
-      setDefects(newDefects);
-
-      // Keep selectedDefect in sync with fresh data
-      setSelectedDefect((prev) => {
-        if (!prev) return null;
-        return newDefects.find((d) => d.id === prev.id) || null;
-      });
-
-      // Collect profile IDs for name lookup
-      const ids = new Set<string>();
-      (data || []).forEach((d: any) => {
-        if (d.created_by) ids.add(d.created_by);
-        if (d.assigned_to) ids.add(d.assigned_to);
-      });
-      if (ids.size > 0) {
-        const { data: profiles } = await supabase
-          .from('profiles')
-          .select('id, full_name')
-          .in('id', Array.from(ids));
-        const map: Record<string, string> = {};
-        (profiles || []).forEach((p: any) => { map[p.id] = p.full_name; });
-        setProfileMap(map);
-      }
-    } catch (err) {
-      logger.error('Error fetching defects:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
-
-  const fetchSubcontractors = useCallback(async () => {
-    // Get subbies with accepted bids on jobs in this project
-    try {
-      const { data: jobIds } = await supabase
-        .from('jobs')
-        .select('id')
-        .eq('project_id', projectId);
-      if (!jobIds?.length) return;
-
-      const { data: bids } = await supabase
-        .from('bids')
-        .select('subcontractor_id')
-        .in('job_id', jobIds.map((j: any) => j.id))
-        .eq('status', 'accepted');
-      if (!bids?.length) return;
-
-      const subIds = [...new Set(bids.map((b: any) => b.subcontractor_id))];
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, full_name, company_name')
-        .in('id', subIds);
-      setSubcontractors((profiles || []) as Subcontractor[]);
-    } catch (err) {
-      logger.error('Error fetching subcontractors:', err);
-    }
-  }, [projectId]);
-
+  // Keep selectedDefect in sync when defects update from cache
   useEffect(() => {
-    fetchDefects();
-    fetchSubcontractors();
-  }, [fetchDefects, fetchSubcontractors]);
+    setSelectedDefect((prev) =>
+      prev ? defects.find((d) => d.id === prev.id) ?? null : null
+    );
+  }, [defects]);
 
   const filteredDefects = defects.filter((d) => {
     if (statusFilter === 'active') return d.status === 'open' || d.status === 'in_progress';
@@ -261,8 +175,8 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
                 <p className="font-medium text-sm truncate">{d.title}</p>
                 <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
                   <span>{format(new Date(d.created_at), 'MMM d')}</span>
-                  {d.assigned_to && profileMap[d.assigned_to] && (
-                    <span>→ {profileMap[d.assigned_to]}</span>
+                  {d.assigned_to && d.assignee_name && (
+                    <span>→ {d.assignee_name}</span>
                   )}
                 </div>
               </div>
@@ -285,7 +199,9 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
           subcontractors={subcontractors}
           jobs={jobs}
           createdBy={profile.id}
-          onCreated={fetchDefects}
+          onCreated={() =>
+            queryClient.invalidateQueries({ queryKey: projectKeys.defects(projectId) })
+          }
         />
       )}
 
@@ -295,9 +211,11 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
         onOpenChange={setDetailOpen}
         defect={selectedDefect}
         isBuilder={true}
-        assigneeName={selectedDefect?.assigned_to ? profileMap[selectedDefect.assigned_to] : undefined}
-        creatorName={selectedDefect?.created_by ? profileMap[selectedDefect.created_by] : undefined}
-        onUpdated={fetchDefects}
+        assigneeName={selectedDefect?.assignee_name ?? undefined}
+        creatorName={selectedDefect?.creator_name ?? undefined}
+        onUpdated={() =>
+          queryClient.invalidateQueries({ queryKey: projectKeys.defects(projectId) })
+        }
         jobs={jobs}
       />
     </div>

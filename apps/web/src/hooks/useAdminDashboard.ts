@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useSendEmail } from "@/hooks/useEmail";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { adminKeys } from "@/lib/query-keys";
 import type {
 	AdminStats,
 	BidData,
@@ -14,264 +16,277 @@ import type {
 	UserData,
 } from "@/app/(admin)/admin/types";
 
+async function fetchAdminProfiles() {
+	const { data, error } = await supabase
+		.from("profiles")
+		.select(
+			"*, subcontractor_profile:subcontractor_profiles(application_status)",
+		)
+		.order("created_at", { ascending: false });
+	if (error) throw error;
+	return data ?? [];
+}
+
+async function fetchAdminJobs(): Promise<JobData[]> {
+	const { data, error } = await supabase
+		.from("jobs")
+		.select("*, builder:profiles!jobs_builder_id_fkey(full_name)")
+		.order("created_at", { ascending: false });
+	if (error) throw error;
+	return (data ?? []).map((j) => ({
+		id: j.id,
+		title: j.title,
+		trade_type: j.trade_type,
+		location: j.suburb ? `${j.suburb}, ${j.state}` : j.location,
+		status: j.status,
+		builder_name: (j.builder as any)?.full_name ?? "Unknown",
+		budget_min: j.budget_min,
+		budget_max: j.budget_max,
+		created_at: j.created_at,
+	}));
+}
+
+async function fetchAdminBids(): Promise<BidData[]> {
+	const { data, error } = await supabase
+		.from("bids")
+		.select(
+			"*, subcontractor:profiles!bids_subcontractor_id_fkey(full_name), job:jobs(title)",
+		)
+		.order("created_at", { ascending: false });
+	if (error) throw error;
+	return (data ?? []).map((b) => ({
+		id: b.id,
+		subcontractor_name: (b.subcontractor as any)?.full_name ?? "Unknown",
+		job_title: (b.job as any)?.title ?? "Unknown",
+		amount: b.amount,
+		pricing_type: b.pricing_type,
+		status: b.status,
+		created_at: b.created_at,
+	}));
+}
+
+async function fetchAdminSubcontractorApplications(): Promise<
+	SubcontractorApplicationData[]
+> {
+	const { data, error } = await supabase
+		.from("subcontractor_profiles")
+		.select(
+			"*, profile:profiles!subcontractor_profiles_profile_id_fkey(full_name, email, phone, company_name, abn, user_id)",
+		)
+		.order("created_at", { ascending: false });
+	if (error) throw error;
+	return (data ?? []).map((a) => ({
+		id: a.id,
+		profile_id: a.profile_id,
+		full_name: (a.profile as any)?.full_name ?? "Unknown",
+		email: (a.profile as any)?.email ?? "Unknown",
+		phone: (a.profile as any)?.phone,
+		company_name: (a.profile as any)?.company_name,
+		abn: (a.profile as any)?.abn,
+		trades: a.trades ?? [],
+		service_areas: a.service_areas ?? [],
+		license_number: a.license_number,
+		insurance_provider: a.insurance_provider,
+		insurance_expiry: a.insurance_expiry,
+		bio: a.bio,
+		years_experience: a.years_experience,
+		business_address: a.business_address,
+		website: a.website,
+		application_status: a.application_status,
+		created_at: a.created_at,
+		user_id: (a.profile as any)?.user_id,
+	}));
+}
+
 export function useAdminDashboard() {
 	const router = useRouter();
 	const { user, profile, loading: authLoading, signOut } = useAuth();
+	const queryClient = useQueryClient();
+	const sendEmailMutation = useSendEmail();
+
 	const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-	const [loading, setLoading] = useState(true);
-	const [users, setUsers] = useState<UserData[]>([]);
-	const [jobs, setJobs] = useState<JobData[]>([]);
-	const [bids, setBids] = useState<BidData[]>([]);
-	const [subcontractorApplications, setSubcontractorApplications] = useState<
-		SubcontractorApplicationData[]
-	>([]);
-	const [builderApplications, setBuilderApplications] = useState<
-		BuilderApplicationData[]
-	>([]);
-	const [stats, setStats] = useState<AdminStats>({
-		users: 0,
-		jobs: 0,
-		bids: 0,
-		pendingSubApps: 0,
-		pendingBuilderApps: 0,
-		builders: 0,
-		subcontractors: 0,
-		completedJobs: 0,
-		totalJobValue: 0,
-	});
 	const [rejectionReason, setRejectionReason] = useState<string>("");
 	const [rejectingId, setRejectingId] = useState<string | null>(null);
 	const [rejectingType, setRejectingType] = useState<
 		"builder" | "subcontractor" | null
 	>(null);
-	const sendEmailMutation = useSendEmail();
 
-	const fetchAllData = useCallback(async () => {
-		try {
-			// Fetch users with more details
-			const { data: profilesData } = await supabase
-				.from("profiles")
-				.select(
-					"*, subcontractor_profile:subcontractor_profiles(application_status)",
-				)
-				.order("created_at", { ascending: false });
+	const profilesQuery = useQuery({
+		queryKey: adminKeys.profiles,
+		queryFn: fetchAdminProfiles,
+		enabled: isAdmin === true,
+		staleTime: 60 * 1000,
+	});
 
-			if (profilesData) {
-				const approvedUsers = profilesData.filter((p) => {
-					if (p.role === "builder") return true;
-					if (p.role === "subcontractor") {
-						const subProfile = p.subcontractor_profile as any;
-						return subProfile?.application_status === "approved";
-					}
-					return false;
-				});
+	const jobsQuery = useQuery({
+		queryKey: adminKeys.jobs,
+		queryFn: fetchAdminJobs,
+		enabled: isAdmin === true,
+		staleTime: 60 * 1000,
+	});
 
-				setUsers(
-					approvedUsers.map((p) => ({
-						id: p.id,
-						full_name: p.full_name,
-						email: p.email,
-						role: p.role,
-						company_name: p.company_name,
-						phone: p.phone,
-						created_at: p.created_at,
-					})),
-				);
+	const bidsQuery = useQuery({
+		queryKey: adminKeys.bids,
+		queryFn: fetchAdminBids,
+		enabled: isAdmin === true,
+		staleTime: 60 * 1000,
+	});
+
+	const subAppsQuery = useQuery({
+		queryKey: adminKeys.subcontractorApplications,
+		queryFn: fetchAdminSubcontractorApplications,
+		enabled: isAdmin === true,
+		staleTime: 60 * 1000,
+	});
+
+	const profilesData = profilesQuery.data ?? [];
+	const jobsData = jobsQuery.data ?? [];
+	const bidsData = bidsQuery.data ?? [];
+	const subAppsData = subAppsQuery.data ?? [];
+
+	const users = useMemo((): UserData[] => {
+		const approved = profilesData.filter((p: any) => {
+			if (p.role === "builder") return true;
+			if (p.role === "subcontractor") {
+				const sub = p.subcontractor_profile as any;
+				return sub?.application_status === "approved";
 			}
+			return false;
+		});
+		return approved.map((p: any) => ({
+			id: p.id,
+			full_name: p.full_name,
+			email: p.email,
+			role: p.role,
+			company_name: p.company_name,
+			phone: p.phone,
+			created_at: p.created_at,
+		}));
+	}, [profilesData]);
 
-			// Fetch jobs with more details
-			const { data: jobsData } = await supabase
-				.from("jobs")
-				.select("*, builder:profiles!jobs_builder_id_fkey(full_name)")
-				.order("created_at", { ascending: false });
+	const builderApplications = useMemo((): BuilderApplicationData[] => {
+		const builders = profilesData.filter((p: any) => p.role === "builder");
+		return builders.map((b: any) => ({
+			id: b.id,
+			full_name: b.full_name,
+			email: b.email,
+			phone: b.phone,
+			company_name: b.company_name,
+			abn: b.abn,
+			application_status: b.application_status ?? "pending",
+			created_at: b.created_at,
+			user_id: b.user_id,
+		}));
+	}, [profilesData]);
 
-			if (jobsData) {
-				setJobs(
-					jobsData.map((j) => ({
-						id: j.id,
-						title: j.title,
-						trade_type: j.trade_type,
-						location: j.suburb ? `${j.suburb}, ${j.state}` : j.location,
-						status: j.status,
-						builder_name: (j.builder as any)?.full_name || "Unknown",
-						budget_min: j.budget_min,
-						budget_max: j.budget_max,
-						created_at: j.created_at,
-					})),
-				);
-			}
+	const subcontractorApplications = subAppsData;
 
-			// Fetch bids with more details
-			const { data: bidsData } = await supabase
-				.from("bids")
-				.select(
-					"*, subcontractor:profiles!bids_subcontractor_id_fkey(full_name), job:jobs(title)",
-				)
-				.order("created_at", { ascending: false });
+	const stats = useMemo((): AdminStats => {
+		const builderApps = profilesData.filter((p: any) => p.role === "builder");
+		const pendingSubApps =
+			subAppsData.filter((a) => a.application_status === "pending").length ?? 0;
+		const pendingBuilderApps =
+			builderApps.filter((b: any) => b.application_status === "pending")
+				.length ?? 0;
+		const builders = profilesData.filter((p: any) => p.role === "builder").length;
+		const subcontractors =
+			profilesData.filter((p: any) => p.role === "subcontractor").length;
+		const completedJobs = jobsData.filter((j) => j.status === "completed").length;
+		const totalJobValue =
+			bidsData.filter((b) => b.status === "accepted").reduce((s, b) => s + b.amount, 0) ?? 0;
+		return {
+			users: profilesData.length,
+			jobs: jobsData.length,
+			bids: bidsData.length,
+			pendingSubApps,
+			pendingBuilderApps,
+			builders,
+			subcontractors,
+			completedJobs,
+			totalJobValue,
+		};
+	}, [profilesData, jobsData, bidsData, subAppsData]);
 
-			if (bidsData) {
-				setBids(
-					bidsData.map((b) => ({
-						id: b.id,
-						subcontractor_name:
-							(b.subcontractor as any)?.full_name || "Unknown",
-						job_title: (b.job as any)?.title || "Unknown",
-						amount: b.amount,
-						pricing_type: b.pricing_type,
-						status: b.status,
-						created_at: b.created_at,
-					})),
-				);
-			}
-
-			// Fetch subcontractor applications
-			const { data: subAppsData } = await supabase
-				.from("subcontractor_profiles")
-				.select(
-					"*, profile:profiles!subcontractor_profiles_profile_id_fkey(full_name, email, phone, company_name, abn, user_id)",
-				)
-				.order("created_at", { ascending: false });
-
-			if (subAppsData) {
-				setSubcontractorApplications(
-					subAppsData.map((a) => ({
-						id: a.id,
-						profile_id: a.profile_id,
-						full_name: (a.profile as any)?.full_name || "Unknown",
-						email: (a.profile as any)?.email || "Unknown",
-						phone: (a.profile as any)?.phone,
-						company_name: (a.profile as any)?.company_name,
-						abn: (a.profile as any)?.abn,
-						trades: a.trades || [],
-						service_areas: a.service_areas || [],
-						license_number: a.license_number,
-						insurance_provider: a.insurance_provider,
-						insurance_expiry: a.insurance_expiry,
-						bio: a.bio,
-						years_experience: a.years_experience,
-						business_address: a.business_address,
-						website: a.website,
-						application_status: a.application_status,
-						created_at: a.created_at,
-						user_id: (a.profile as any)?.user_id,
-					})),
-				);
-			}
-
-			// Fetch builder applications
-			const builderApps =
-				profilesData?.filter((p) => p.role === "builder") || [];
-			setBuilderApplications(
-				builderApps.map((b) => ({
-					id: b.id,
-					full_name: b.full_name,
-					email: b.email,
-					phone: b.phone,
-					company_name: b.company_name,
-					abn: b.abn,
-					application_status: (b as any).application_status || "pending",
-					created_at: b.created_at,
-					user_id: b.user_id,
-				})),
-			);
-
-			// Calculate stats
-			const pendingSubApps =
-				subAppsData?.filter((a) => a.application_status === "pending").length ||
-				0;
-			const pendingBuilderApps =
-				builderApps?.filter((b) => (b as any).application_status === "pending")
-					.length || 0;
-			const builders =
-				profilesData?.filter((p) => p.role === "builder").length || 0;
-			const subcontractors =
-				profilesData?.filter((p) => p.role === "subcontractor").length || 0;
-			const completedJobs =
-				jobsData?.filter((j) => j.status === "completed").length || 0;
-			const totalJobValue =
-				bidsData
-					?.filter((b) => b.status === "accepted")
-					.reduce((sum, b) => sum + b.amount, 0) || 0;
-
-			setStats({
-				users: profilesData?.length || 0,
-				jobs: jobsData?.length || 0,
-				bids: bidsData?.length || 0,
-				pendingSubApps,
-				pendingBuilderApps,
-				builders,
-				subcontractors,
-				completedJobs,
-				totalJobValue,
-			});
-		} catch (error) {
-			logger.error("Error fetching data:", error);
-		} finally {
-			setLoading(false);
-		}
-	}, []);
+	const loading =
+		profilesQuery.isLoading ||
+		jobsQuery.isLoading ||
+		bidsQuery.isLoading ||
+		subAppsQuery.isLoading;
 
 	const checkAdminStatus = useCallback(async () => {
 		if (!user) {
 			setIsAdmin(false);
-			setLoading(false);
 			return;
 		}
-
 		const { data, error } = await supabase
 			.from("user_roles")
 			.select("role")
 			.eq("user_id", user.id)
 			.eq("role", "admin")
 			.maybeSingle();
-
 		if (error || !data) {
 			setIsAdmin(false);
-			setLoading(false);
 			return;
 		}
-
 		setIsAdmin(true);
-		fetchAllData();
-	}, [user, fetchAllData]);
+	}, [user]);
 
 	useEffect(() => {
 		if (authLoading) return;
 		if (!user) {
 			setIsAdmin(false);
-			setLoading(false);
 			return;
 		}
 		checkAdminStatus();
 	}, [user, authLoading, checkAdminStatus]);
+
+	const invalidateAll = useCallback(() => {
+		queryClient.invalidateQueries({ queryKey: adminKeys.profiles });
+		queryClient.invalidateQueries({ queryKey: adminKeys.jobs });
+		queryClient.invalidateQueries({ queryKey: adminKeys.bids });
+		queryClient.invalidateQueries({
+			queryKey: adminKeys.subcontractorApplications,
+		});
+	}, [queryClient]);
+
+	const updateJobStatusMutation = useMutation({
+		mutationFn: async ({
+			jobId,
+			newStatus,
+		}: {
+			jobId: string;
+			newStatus: "open" | "in_progress" | "completed" | "cancelled";
+		}) => {
+			const { error } = await supabase
+				.from("jobs")
+				.update({ status: newStatus })
+				.eq("id", jobId);
+			if (error) throw error;
+		},
+		onSuccess: () => {
+			toast({
+				title: "Status Updated",
+				description: "Job status updated",
+			});
+			queryClient.invalidateQueries({ queryKey: adminKeys.jobs });
+		},
+		onError: (error: Error) => {
+			toast({
+				title: "Error",
+				description: error.message,
+				variant: "destructive",
+			});
+		},
+	});
 
 	const updateJobStatus = useCallback(
 		async (
 			jobId: string,
 			newStatus: "open" | "in_progress" | "completed" | "cancelled",
 		) => {
-			try {
-				const { error } = await supabase
-					.from("jobs")
-					.update({ status: newStatus })
-					.eq("id", jobId);
-
-				if (error) throw error;
-
-				toast({
-					title: "Status Updated",
-					description: `Job status changed to ${newStatus}`,
-				});
-				fetchAllData();
-			} catch (error: any) {
-				toast({
-					title: "Error",
-					description: error.message,
-					variant: "destructive",
-				});
-			}
+			await updateJobStatusMutation.mutateAsync({ jobId, newStatus });
 		},
-		[fetchAllData],
+		[updateJobStatusMutation],
 	);
 
 	const approveSubcontractorApplication = useCallback(
@@ -284,62 +299,36 @@ export function useAdminDashboard() {
 					adminUserId: user?.id,
 				});
 
-				// Update subcontractor_profiles table
-				const { error: subProfileError, data: subProfileData } = await supabase
+				const { error: subProfileError } = await supabase
 					.from("subcontractor_profiles")
 					.update({
 						application_status: "approved",
 						reviewed_at: new Date().toISOString(),
 						reviewed_by: user?.id,
 					})
-					.eq("id", app.id)
-					.select();
+					.eq("id", app.id);
 
-				if (subProfileError) {
-					logger.error("Error updating subcontractor_profiles:", subProfileError);
-					throw subProfileError;
-				}
+				if (subProfileError) throw subProfileError;
 
-				logger.info("Updated subcontractor_profiles:", subProfileData);
-
-				// Also update profiles table application_status
-				const { error: profileError, data: profileData } = await supabase
+				const { error: profileError } = await supabase
 					.from("profiles")
 					.update({
 						application_status: "approved",
 						reviewed_at: new Date().toISOString(),
 						reviewed_by: user?.id,
 					})
-					.eq("id", app.profile_id)
-					.select();
+					.eq("id", app.profile_id);
 
-				if (profileError) {
-					logger.error("Error updating profiles:", profileError);
-					throw profileError;
-				}
+				if (profileError) throw profileError;
 
-				logger.info("Updated profiles:", profileData);
-
-				// Verify the update worked
 				const { data: verifyData, error: verifyError } = await supabase
 					.from("profiles")
 					.select("application_status")
 					.eq("id", app.profile_id)
 					.single();
 
-				if (verifyError) {
-					logger.error("Error verifying profile update:", verifyError);
-					throw new Error(`Failed to verify update: ${verifyError.message}`);
-				}
-
-				if (verifyData?.application_status !== "approved") {
-					logger.error("Profile status not updated correctly:", verifyData);
-					throw new Error(
-						`Profile status is still ${verifyData?.application_status}, not approved`,
-					);
-				}
-
-				logger.info("Profile update verified:", verifyData);
+				if (verifyError || verifyData?.application_status !== "approved")
+					throw new Error("Failed to verify update");
 
 				await supabase.from("notifications").insert({
 					user_id: app.user_id,
@@ -350,7 +339,6 @@ export function useAdminDashboard() {
 					link: "/login",
 				});
 
-				// Send approval email
 				try {
 					await sendEmailMutation.mutateAsync({
 						type: "application_approved",
@@ -359,26 +347,29 @@ export function useAdminDashboard() {
 					});
 				} catch (emailError) {
 					logger.error("Failed to send approval email:", emailError);
-					// Don't fail approval if email fails - just log it
 				}
 
 				toast({
 					title: "Approved",
 					description: `${app.full_name}'s application has been approved.`,
 				});
-				fetchAllData();
-			} catch (error: any) {
+				queryClient.invalidateQueries({
+					queryKey: adminKeys.subcontractorApplications,
+				});
+				queryClient.invalidateQueries({ queryKey: adminKeys.profiles });
+			} catch (error: unknown) {
 				logger.error("Error approving subcontractor application:", error);
 				toast({
 					title: "Error",
 					description:
-						error.message ||
-						"Failed to approve application. Check console for details.",
+						error instanceof Error
+							? error.message
+							: "Failed to approve application.",
 					variant: "destructive",
 				});
 			}
 		},
-		[user?.id, sendEmailMutation, fetchAllData],
+		[user?.id, sendEmailMutation, queryClient],
 	);
 
 	const rejectSubcontractorApplication = useCallback(
@@ -391,10 +382,8 @@ export function useAdminDashboard() {
 				});
 				return;
 			}
-
 			try {
-				// Update subcontractor_profiles table
-				const { error: subProfileError } = await supabase
+				await supabase
 					.from("subcontractor_profiles")
 					.update({
 						application_status: "rejected",
@@ -404,10 +393,7 @@ export function useAdminDashboard() {
 					})
 					.eq("id", app.id);
 
-				if (subProfileError) throw subProfileError;
-
-				// Also update profiles table application_status
-				const { error: profileError } = await supabase
+				await supabase
 					.from("profiles")
 					.update({
 						application_status: "rejected",
@@ -416,8 +402,6 @@ export function useAdminDashboard() {
 					})
 					.eq("id", app.profile_id);
 
-				if (profileError) throw profileError;
-
 				await supabase.from("notifications").insert({
 					user_id: app.user_id,
 					title: "Application Update",
@@ -425,7 +409,6 @@ export function useAdminDashboard() {
 					type: "error",
 				});
 
-				// Send rejection email
 				try {
 					await sendEmailMutation.mutateAsync({
 						type: "application_rejected",
@@ -434,7 +417,6 @@ export function useAdminDashboard() {
 					});
 				} catch (emailError) {
 					logger.error("Failed to send rejection email:", emailError);
-					// Don't fail rejection if email fails
 				}
 
 				toast({
@@ -444,28 +426,25 @@ export function useAdminDashboard() {
 				setRejectingId(null);
 				setRejectingType(null);
 				setRejectionReason("");
-				fetchAllData();
-			} catch (error: any) {
+				queryClient.invalidateQueries({
+					queryKey: adminKeys.subcontractorApplications,
+				});
+				queryClient.invalidateQueries({ queryKey: adminKeys.profiles });
+			} catch (error: unknown) {
 				toast({
 					title: "Error",
-					description: error.message,
+					description: error instanceof Error ? error.message : "Failed",
 					variant: "destructive",
 				});
 			}
 		},
-		[rejectionReason, user?.id, sendEmailMutation, fetchAllData],
+		[rejectionReason, user?.id, sendEmailMutation, queryClient],
 	);
 
 	const approveBuilderApplication = useCallback(
 		async (app: BuilderApplicationData) => {
 			try {
-				logger.info("Approving builder application:", {
-					appId: app.id,
-					userId: app.user_id,
-					adminUserId: user?.id,
-				});
-
-				const { error, data } = await supabase
+				const { error } = await supabase
 					.from("profiles")
 					.update({
 						application_status: "approved",
@@ -475,33 +454,16 @@ export function useAdminDashboard() {
 					.eq("id", app.id)
 					.select();
 
-				if (error) {
-					logger.error("Error updating profiles:", error);
-					throw error;
-				}
+				if (error) throw error;
 
-				logger.info("Updated profiles:", data);
-
-				// Verify the update worked
 				const { data: verifyData, error: verifyError } = await supabase
 					.from("profiles")
 					.select("application_status")
 					.eq("id", app.id)
 					.single();
 
-				if (verifyError) {
-					logger.error("Error verifying profile update:", verifyError);
-					throw new Error(`Failed to verify update: ${verifyError.message}`);
-				}
-
-				if (verifyData?.application_status !== "approved") {
-					logger.error("Profile status not updated correctly:", verifyData);
-					throw new Error(
-						`Profile status is still ${verifyData?.application_status}, not approved`,
-					);
-				}
-
-				logger.info("Profile update verified:", verifyData);
+				if (verifyError || verifyData?.application_status !== "approved")
+					throw new Error("Failed to verify update");
 
 				await supabase.from("notifications").insert({
 					user_id: app.user_id,
@@ -512,7 +474,6 @@ export function useAdminDashboard() {
 					link: "/login",
 				});
 
-				// Send approval email
 				try {
 					await sendEmailMutation.mutateAsync({
 						type: "application_approved",
@@ -521,26 +482,23 @@ export function useAdminDashboard() {
 					});
 				} catch (emailError) {
 					logger.error("Failed to send approval email:", emailError);
-					// Don't fail approval if email fails - just log it
 				}
 
 				toast({
 					title: "Approved",
 					description: `${app.full_name}'s builder application has been approved.`,
 				});
-				fetchAllData();
-			} catch (error: any) {
-				logger.error("Error approving builder application:", error);
+				queryClient.invalidateQueries({ queryKey: adminKeys.profiles });
+			} catch (error: unknown) {
 				toast({
 					title: "Error",
 					description:
-						error.message ||
-						"Failed to approve application. Check console for details.",
+						error instanceof Error ? error.message : "Failed to approve.",
 					variant: "destructive",
 				});
 			}
 		},
-		[user?.id, sendEmailMutation, fetchAllData],
+		[user?.id, sendEmailMutation, queryClient],
 	);
 
 	const rejectBuilderApplication = useCallback(
@@ -553,9 +511,8 @@ export function useAdminDashboard() {
 				});
 				return;
 			}
-
 			try {
-				const { error } = await supabase
+				await supabase
 					.from("profiles")
 					.update({
 						application_status: "rejected",
@@ -564,8 +521,6 @@ export function useAdminDashboard() {
 					})
 					.eq("id", app.id);
 
-				if (error) throw error;
-
 				await supabase.from("notifications").insert({
 					user_id: app.user_id,
 					title: "Application Update",
@@ -573,7 +528,6 @@ export function useAdminDashboard() {
 					type: "error",
 				});
 
-				// Send rejection email
 				try {
 					await sendEmailMutation.mutateAsync({
 						type: "application_rejected",
@@ -582,7 +536,6 @@ export function useAdminDashboard() {
 					});
 				} catch (emailError) {
 					logger.error("Failed to send rejection email:", emailError);
-					// Don't fail rejection if email fails
 				}
 
 				toast({
@@ -592,16 +545,16 @@ export function useAdminDashboard() {
 				setRejectingId(null);
 				setRejectingType(null);
 				setRejectionReason("");
-				fetchAllData();
-			} catch (error: any) {
+				queryClient.invalidateQueries({ queryKey: adminKeys.profiles });
+			} catch (error: unknown) {
 				toast({
 					title: "Error",
-					description: error.message,
+					description: error instanceof Error ? error.message : "Failed",
 					variant: "destructive",
 				});
 			}
 		},
-		[rejectionReason, user?.id, sendEmailMutation, fetchAllData],
+		[rejectionReason, user?.id, sendEmailMutation, queryClient],
 	);
 
 	const handleSignOut = useCallback(async () => {
@@ -619,8 +572,8 @@ export function useAdminDashboard() {
 		profile,
 		stats,
 		users,
-		jobs,
-		bids,
+		jobs: jobsData,
+		bids: bidsData,
 		builderApplications,
 		subcontractorApplications,
 		rejectionReason,
@@ -629,7 +582,7 @@ export function useAdminDashboard() {
 		setRejectionReason,
 		setRejectingId,
 		setRejectingType,
-		fetchAllData,
+		fetchAllData: invalidateAll,
 		updateJobStatus,
 		approveBuilderApplication,
 		rejectBuilderApplication,

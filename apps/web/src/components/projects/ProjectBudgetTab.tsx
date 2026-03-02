@@ -5,8 +5,8 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,19 +61,8 @@ import type {
 	BudgetActualsResponse,
 	BudgetCostRecord,
 } from "@/lib/types";
-
-async function getAuthHeaders(): Promise<HeadersInit> {
-	const {
-		data: { session },
-	} = await supabase.auth.getSession();
-	if (!session?.access_token) {
-		throw new Error("Not authenticated");
-	}
-	return {
-		Authorization: `Bearer ${session.access_token}`,
-		"Content-Type": "application/json",
-	};
-}
+import { useAuthHeaders } from "@/hooks/useAuthHeaders";
+import { budgetKeys, projectKeys } from "@/lib/query-keys";
 
 interface JobBudgetMapping {
 	id: string;
@@ -93,14 +82,105 @@ export default function ProjectBudgetTab({
 	jobs,
 	projectBudget,
 }: Props) {
-	const [categories, setCategories] = useState<ProjectBudgetCategory[]>([]);
-	const [items, setItems] = useState<ProjectBudgetItem[]>([]);
-	const [modifications, setModifications] = useState<ProjectBudgetModification[]>([]);
-	const [costRecords, setCostRecords] = useState<BudgetCostRecord[]>([]);
-	const [actuals, setActuals] = useState<BudgetActualsResponse | null>(null);
-	const [jobMappings, setJobMappings] = useState<JobBudgetMapping[]>([]);
-	const [loading, setLoading] = useState(true);
+	const { getHeaders } = useAuthHeaders();
+	const queryClient = useQueryClient();
+	const base = `/api/projects/${projectId}/budget`;
+
+	const categoriesQuery = useQuery({
+		queryKey: budgetKeys.categories(projectId),
+		queryFn: async () => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`${base}/categories`, { headers });
+			if (!res.ok) throw new Error("Failed to load categories");
+			const data = await res.json();
+			return (data.categories ?? []) as ProjectBudgetCategory[];
+		},
+		enabled: !!projectId,
+		staleTime: 60 * 1000,
+	});
+
+	const itemsQuery = useQuery({
+		queryKey: budgetKeys.items(projectId),
+		queryFn: async () => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`${base}/items`, { headers });
+			if (!res.ok) throw new Error("Failed to load items");
+			const data = await res.json();
+			return (data.items ?? []) as ProjectBudgetItem[];
+		},
+		enabled: !!projectId,
+		staleTime: 60 * 1000,
+	});
+
+	const modificationsQuery = useQuery({
+		queryKey: budgetKeys.modifications(projectId),
+		queryFn: async () => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`${base}/modifications`, { headers });
+			if (!res.ok) throw new Error("Failed to load modifications");
+			const data = await res.json();
+			return (data.modifications ?? []) as ProjectBudgetModification[];
+		},
+		enabled: !!projectId,
+		staleTime: 60 * 1000,
+	});
+
+	const actualsQuery = useQuery({
+		queryKey: budgetKeys.actuals(projectId),
+		queryFn: async () => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`${base}/actuals`, { headers });
+			if (!res.ok) throw new Error("Failed to load actuals");
+			const data = await res.json();
+			return data as BudgetActualsResponse;
+		},
+		enabled: !!projectId,
+		staleTime: 60 * 1000,
+	});
+
+	const costRecordsQuery = useQuery({
+		queryKey: budgetKeys.costRecords(projectId),
+		queryFn: async () => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`${base}/cost-records`, { headers });
+			if (!res.ok) throw new Error("Failed to load cost records");
+			const data = await res.json();
+			return (data.costRecords ?? []) as BudgetCostRecord[];
+		},
+		enabled: !!projectId,
+		staleTime: 60 * 1000,
+	});
+
+	const categories = categoriesQuery.data ?? [];
+	const items = itemsQuery.data ?? [];
+	const modifications = modificationsQuery.data ?? [];
+	const actuals = actualsQuery.data ?? null;
+	const costRecords = costRecordsQuery.data ?? [];
+	const loading =
+		categoriesQuery.isLoading ||
+		itemsQuery.isLoading ||
+		modificationsQuery.isLoading ||
+		actualsQuery.isLoading ||
+		costRecordsQuery.isLoading;
+
+	const jobMappings = useMemo(
+		() =>
+			jobs.map((j) => ({
+				id: j.id,
+				title: j.title,
+				trade_type: j.trade_type ?? "",
+				default_budget_item_id: j.default_budget_item_id ?? null,
+			})),
+		[jobs],
+	);
 	const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
+
+	// Expand all categories when data first loads
+	useEffect(() => {
+		if (categories.length > 0 && expandedCategories.size === 0) {
+			setExpandedCategories(new Set(categories.map((c) => c.id)));
+		}
+	}, [categories, expandedCategories.size]);
 
 	const [categoryDialog, setCategoryDialog] = useState<{
 		open: boolean;
@@ -136,61 +216,6 @@ export default function ProjectBudgetTab({
 	const [modifyForm, setModifyForm] = useState({ new_amount: "", reason: "" });
 	const [linkItemId, setLinkItemId] = useState<string>("");
 	const [saving, setSaving] = useState(false);
-
-	const base = `/api/projects/${projectId}/budget`;
-
-	const fetchData = useCallback(async () => {
-		try {
-			const headers = (await getAuthHeaders()) as Record<string, string>;
-			const [catRes, itemRes, modRes, actualsRes, costRes] = await Promise.all([
-				fetch(`${base}/categories`, { headers }),
-				fetch(`${base}/items`, { headers }),
-				fetch(`${base}/modifications`, { headers }),
-				fetch(`${base}/actuals`, { headers }),
-				fetch(`${base}/cost-records`, { headers }),
-			]);
-			if (!catRes.ok) throw new Error("Failed to load categories");
-			if (!itemRes.ok) throw new Error("Failed to load items");
-			if (!modRes.ok) throw new Error("Failed to load modifications");
-			if (!actualsRes.ok) throw new Error("Failed to load actuals");
-			if (!costRes.ok) throw new Error("Failed to load cost records");
-
-			const [catJson, itemJson, modJson, actualsJson, costJson] = await Promise.all([
-				catRes.json(),
-				itemRes.json(),
-				modRes.json(),
-				actualsRes.json(),
-				costRes.json(),
-			]);
-			setCategories(catJson.categories ?? []);
-			setItems(itemJson.items ?? []);
-			setModifications(modJson.modifications ?? []);
-			setActuals(actualsJson);
-			setCostRecords(costJson.costRecords ?? []);
-			if (expandedCategories.size === 0 && (catJson.categories?.length ?? 0) > 0) {
-				setExpandedCategories(
-					new Set((catJson.categories as ProjectBudgetCategory[]).map((c) => c.id)),
-				);
-			}
-			setJobMappings(
-				jobs.map((j) => ({
-					id: j.id,
-					title: j.title,
-					trade_type: j.trade_type ?? "",
-					default_budget_item_id: j.default_budget_item_id ?? null,
-				})),
-			);
-		} catch (err) {
-			console.error("Error fetching budget data:", err);
-			toast.error("Failed to load budget data");
-		} finally {
-			setLoading(false);
-		}
-	}, [projectId, base, jobs]);
-
-	useEffect(() => {
-		fetchData();
-	}, [fetchData]);
 
 	const totalAllocated = items.reduce((s, i) => s + Number(i.budgeted_amount), 0);
 	const bySource = actuals?.bySource ?? {
@@ -231,7 +256,7 @@ export default function ProjectBudgetTab({
 		if (!categoryName.trim()) return;
 		setSaving(true);
 		try {
-			const headers = (await getAuthHeaders()) as Record<string, string>;
+			const headers = (await getHeaders()) as Record<string, string>;
 			if (categoryDialog.editing) {
 				const res = await fetch(
 					`${base}/categories/${categoryDialog.editing.id}`,
@@ -259,7 +284,8 @@ export default function ProjectBudgetTab({
 			setCategoryDialog({ open: false });
 			setCategoryName("");
 			toast.success(categoryDialog.editing ? "Category updated" : "Category added");
-			fetchData();
+			queryClient.invalidateQueries({ queryKey: budgetKeys.categories(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
 		} catch (e) {
 			toast.error(
 				e instanceof Error ? e.message : "Failed to save category",
@@ -275,14 +301,15 @@ export default function ProjectBudgetTab({
 			return;
 		}
 		try {
-			const headers = (await getAuthHeaders()) as Record<string, string>;
+			const headers = (await getHeaders()) as Record<string, string>;
 			const res = await fetch(`${base}/categories/${id}`, {
 				method: "DELETE",
 				headers,
 			});
 			if (!res.ok) throw new Error("Delete failed");
 			toast.success("Category deleted");
-			fetchData();
+			queryClient.invalidateQueries({ queryKey: budgetKeys.categories(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
 		} catch {
 			toast.error("Failed to delete category");
 		}
@@ -292,7 +319,7 @@ export default function ProjectBudgetTab({
 		if (!itemForm.description.trim()) return;
 		setSaving(true);
 		try {
-			const headers = (await getAuthHeaders()) as Record<string, string>;
+			const headers = (await getHeaders()) as Record<string, string>;
 			const payload = {
 				cost_code: itemForm.cost_code.trim(),
 				description: itemForm.description.trim(),
@@ -321,7 +348,10 @@ export default function ProjectBudgetTab({
 			setItemDialog({ open: false });
 			setItemForm({ cost_code: "", description: "", budgeted_amount: "", notes: "" });
 			toast.success(itemDialog.editing ? "Line item updated" : "Line item added");
-			fetchData();
+			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.modifications(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : "Failed to save line item");
 		} finally {
@@ -331,14 +361,17 @@ export default function ProjectBudgetTab({
 
 	const deleteItem = async (id: string) => {
 		try {
-			const headers = (await getAuthHeaders()) as Record<string, string>;
+			const headers = (await getHeaders()) as Record<string, string>;
 			const res = await fetch(`${base}/items/${id}`, {
 				method: "DELETE",
 				headers,
 			});
 			if (!res.ok) throw new Error("Delete failed");
 			toast.success("Line item deleted");
-			fetchData();
+			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.modifications(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
 		} catch {
 			toast.error("Failed to delete item");
 		}
@@ -349,7 +382,7 @@ export default function ProjectBudgetTab({
 		setSaving(true);
 		try {
 			const newAmt = parseFloat(modifyForm.new_amount);
-			const headers = (await getAuthHeaders()) as Record<string, string>;
+			const headers = (await getHeaders()) as Record<string, string>;
 			const res = await fetch(
 				`${base}/items/${modifyDialog.item.id}`,
 				{
@@ -365,7 +398,10 @@ export default function ProjectBudgetTab({
 			setModifyDialog({ open: false });
 			setModifyForm({ new_amount: "", reason: "" });
 			toast.success("Budget modified");
-			fetchData();
+			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.modifications(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : "Failed to modify budget");
 		} finally {
@@ -380,7 +416,7 @@ export default function ProjectBudgetTab({
 			const cost = linkDialog.cost;
 			const budgetItemId =
 				linkItemId === "none" || !linkItemId ? null : linkItemId;
-			const headers = (await getAuthHeaders()) as Record<string, string>;
+			const headers = (await getHeaders()) as Record<string, string>;
 			const path =
 				cost.source === "invoice"
 					? `${base}/link-invoice/${cost.id}`
@@ -396,7 +432,8 @@ export default function ProjectBudgetTab({
 			setLinkDialog({ open: false });
 			setLinkItemId("");
 			toast.success("Cost linked to budget item");
-			fetchData();
+			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
+			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : "Failed to link cost");
 		} finally {
@@ -406,7 +443,7 @@ export default function ProjectBudgetTab({
 
 	const saveJobMapping = async (jobId: string, defaultBudgetItemId: string | null) => {
 		try {
-			const headers = (await getAuthHeaders()) as Record<string, string>;
+			const headers = (await getHeaders()) as Record<string, string>;
 			const res = await fetch(`${base}/jobs/${jobId}`, {
 				method: "PATCH",
 				headers,
@@ -416,7 +453,8 @@ export default function ProjectBudgetTab({
 			});
 			if (!res.ok) throw new Error("Update failed");
 			toast.success("Job budget mapping updated");
-			fetchData();
+			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
+			queryClient.invalidateQueries({ queryKey: projectKeys.jobs(projectId) });
 		} catch {
 			toast.error("Failed to update job mapping");
 		}

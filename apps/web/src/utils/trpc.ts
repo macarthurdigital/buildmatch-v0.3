@@ -6,6 +6,13 @@ import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { toast } from "sonner";
 
 export const queryClient = new QueryClient({
+	defaultOptions: {
+		queries: {
+			staleTime: 60 * 1000, // 1 min
+			gcTime: 5 * 60 * 1000, // 5 min (formerly cacheTime)
+			refetchOnWindowFocus: false,
+		},
+	},
 	queryCache: new QueryCache({
 		onError: (error, query) => {
 			toast.error(error.message, {

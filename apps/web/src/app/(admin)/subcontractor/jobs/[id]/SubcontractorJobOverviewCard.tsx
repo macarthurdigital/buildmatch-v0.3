@@ -10,8 +10,38 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { useSignedUrlCached } from "@/hooks/useSignedUrlCached";
 import { TRADE_TYPE_LABELS } from "@/lib/types";
 import type { SubcontractorJobOverviewCardProps } from "./types";
+
+function CachedJobImage({ url, index }: { url: string; index: number }) {
+	const { signedUrl } = useSignedUrlCached(url);
+	const displayUrl = signedUrl ?? url;
+	const isImage =
+		displayUrl.match(/\.(jpg|jpeg|png|gif|webp)/i) || displayUrl.includes("image");
+
+	return (
+		<a
+			href={displayUrl}
+			target="_blank"
+			rel="noopener noreferrer"
+			className="relative aspect-square overflow-hidden rounded-lg border transition-colors hover:border-primary"
+		>
+			{isImage ? (
+				<img
+					src={displayUrl}
+					alt={`Job attachment ${index + 1}`}
+					className="h-full w-full object-cover"
+				/>
+			) : (
+				<div className="flex h-full w-full flex-col items-center justify-center bg-secondary/50">
+					<FileText className="mb-1 h-8 w-8 text-muted-foreground" />
+					<span className="text-muted-foreground text-xs">Document</span>
+				</div>
+			)}
+		</a>
+	);
+}
 
 /**
  * Read-only job details card for the subcontractor job detail page.
@@ -68,29 +98,7 @@ export function SubcontractorJobOverviewCard({
 						</h3>
 						<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
 							{signedImageUrls.map((url, index) => (
-								<a
-									key={index}
-									href={url}
-									target="_blank"
-									rel="noopener noreferrer"
-									className="relative aspect-square overflow-hidden rounded-lg border transition-colors hover:border-primary"
-								>
-									{url.match(/\.(jpg|jpeg|png|gif|webp)/i) ||
-									url.includes("image") ? (
-										<img
-											src={url}
-											alt={`Job attachment ${index + 1}`}
-											className="h-full w-full object-cover"
-										/>
-									) : (
-										<div className="flex h-full w-full flex-col items-center justify-center bg-secondary/50">
-											<FileText className="mb-1 h-8 w-8 text-muted-foreground" />
-											<span className="text-muted-foreground text-xs">
-												Document
-											</span>
-										</div>
-									)}
-								</a>
+								<CachedJobImage key={index} url={url} index={index} />
 							))}
 						</div>
 					</div>

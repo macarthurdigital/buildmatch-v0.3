@@ -1,6 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useProjectInvoices } from '@/hooks/useProjectInvoices';
+import { useClientInvoices, type ClientInvoiceRow, type ClientInvoiceItemRow } from '@/hooks/useClientInvoices';
+import { projectKeys } from '@/lib/query-keys';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,46 +34,6 @@ interface ProjectInvoice {
   file_name: string;
 }
 
-interface ClientInvoiceItem {
-  id: string;
-  project_invoice_id: string;
-  amount: number;
-  margin_percent: number;
-  margin_amount: number;
-  total: number;
-  description: string | null;
-  gst_amount?: number;
-}
-
-interface ClientInvoice {
-  id: string;
-  invoice_number: string;
-  invoice_date: string;
-  due_date: string | null;
-  client_name: string | null;
-  client_email: string | null;
-  subtotal: number;
-  margin_percent: number;
-  margin_amount: number;
-  total: number;
-  notes: string | null;
-  created_at: string;
-  file_url?: string | null;
-  file_name?: string | null;
-  share_token?: string | null;
-  bundled_pdf_url?: string | null;
-  bundled_pdf_name?: string | null;
-  gst_included?: boolean;
-  gst_amount?: number;
-  items?: ClientInvoiceItem[];
-  payment_bsb?: string | null;
-  payment_account_number?: string | null;
-  payment_account_name?: string | null;
-  payment_instructions?: string | null;
-  builder_abn?: string | null;
-  company_logo_url?: string | null;
-}
-
 interface PendingInvoiceWithMargin extends ProjectInvoice {
   marginPercent: string;
   selected: boolean;
@@ -82,11 +46,13 @@ interface ClientInvoicesTabProps {
 
 export default function ClientInvoicesTab({ projectId, projectName }: ClientInvoicesTabProps) {
   const { profile } = useAuth();
-  const [clientInvoices, setClientInvoices] = useState<ClientInvoice[]>([]);
+  const queryClient = useQueryClient();
+  const { data: projectInvoices = [], isLoading: projectInvoicesLoading } = useProjectInvoices(projectId);
+  const { data: clientInvoices = [], isLoading: clientLoading } = useClientInvoices(projectId);
   const [pendingInvoices, setPendingInvoices] = useState<PendingInvoiceWithMargin[]>([]);
-  const [loading, setLoading] = useState(true);
+  const loading = projectInvoicesLoading || clientLoading;
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [selectedInvoice, setSelectedInvoice] = useState<ClientInvoice | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<ClientInvoiceRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [showPastInvoices, setShowPastInvoices] = useState(false);
@@ -115,7 +81,6 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
   const [showPaymentDetails, setShowPaymentDetails] = useState(false);
 
   useEffect(() => {
-    fetchData();
     fetchGstStatus();
   }, [projectId]);
 
@@ -153,76 +118,21 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
     }
   };
 
-  const fetchData = async () => {
-    try {
-      // Fetch client invoices
-      const { data: clientData, error: clientError } = await (
-        supabase as unknown as { from: (t: string) => { select: (s: string) => { eq: (c: string, v: string) => { order: (c: string, o: any) => Promise<{ data: any; error: any }> } } } }
-      )
-        .from('client_invoices')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
-
-      if (clientError) throw clientError;
-
-      // Fetch sub invoices with job info and file URLs
-      const { data: subData, error: subError } = await (
-        supabase as unknown as { from: (t: string) => { select: (s: string) => { eq: (c: string, v: string) => { order: (c: string, o: any) => Promise<{ data: any; error: any }> } } } }
-      )
-        .from('project_invoices')
-        .select(`
-          id, description, amount, invoice_date, job_id, file_url, file_name,
-          uploader:profiles!project_invoices_uploaded_by_fkey(full_name, company_name),
-          job:jobs(title)
-        `)
-        .eq('project_id', projectId)
-        .order('invoice_date', { ascending: false });
-
-      if (subError) throw subError;
-
-      // Get all client invoice items to identify linked invoices
-      const { data: allItems } = await (
-        supabase as unknown as { from: (t: string) => { select: (s: string) => { in: (c: string, v: any[]) => Promise<{ data: any; error: any }> } } }
-      )
-        .from('client_invoice_items')
-        .select('*')
-        .in('client_invoice_id', (clientData || []).map((c: any) => c.id));
-
-      const linkedIds = new Set((allItems || []).map((item: any) => item.project_invoice_id));
-
-      // Format sub invoices and identify pending ones
-      const formattedSubInvoices = (subData || []).map((inv: any) => ({
-        id: inv.id,
-        description: inv.description,
-        amount: inv.amount,
-        invoice_date: inv.invoice_date,
-        uploader_name: inv.uploader?.company_name || inv.uploader?.full_name || 'Unknown',
-        job_title: inv.job?.title || 'General',
-        file_url: inv.file_url,
-        file_name: inv.file_name,
+  // Derive pending invoices from cached project invoices and client invoice items (unlinked only)
+  useEffect(() => {
+    const linkedIds = new Set(
+      clientInvoices.flatMap((ci) => (ci.items || []).map((i) => i.project_invoice_id)),
+    );
+    const formatted = projectInvoices
+      .filter((pi) => !linkedIds.has(pi.id))
+      .map((pi) => ({
+        ...pi,
+        job_title: pi.job_title ?? 'General',
         marginPercent: '15',
         selected: false,
       }));
-
-      // Only show unlinked invoices as pending
-      const pendingOnes = formattedSubInvoices.filter((inv: PendingInvoiceWithMargin) => !linkedIds.has(inv.id));
-
-      // Enhance client invoices with their items
-      const enhancedClientInvoices = (clientData || []).map((ci: any) => {
-        const items = (allItems || []).filter((item: any) => item.client_invoice_id === ci.id);
-        return { ...ci, items };
-      });
-
-      setClientInvoices(enhancedClientInvoices);
-      setPendingInvoices(pendingOnes);
-    } catch (error) {
-      logger.error('Error fetching client invoices:', error);
-      toast.error('Failed to load invoices');
-    } finally {
-      setLoading(false);
-    }
-  };
+    setPendingInvoices(formatted as PendingInvoiceWithMargin[]);
+  }, [projectInvoices, clientInvoices]);
 
   const toggleSelectAll = () => {
     const allSelected = pendingInvoices.every(inv => inv.selected);
@@ -425,7 +335,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
       setNotes('');
       setSelectedFile(null);
       
-      fetchData();
+      queryClient.invalidateQueries({ queryKey: projectKeys.clientInvoices(projectId) });
     } catch (error) {
       logger.error('Error creating client invoice:', error);
       toast.error('Failed to create invoice');
@@ -448,19 +358,19 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
       if (error) throw error;
 
       toast.success('Invoice deleted');
-      fetchData();
+      queryClient.invalidateQueries({ queryKey: projectKeys.clientInvoices(projectId) });
     } catch (error) {
       logger.error('Error deleting invoice:', error);
       toast.error('Failed to delete invoice');
     }
   };
 
-  const handleView = (invoice: ClientInvoice) => {
+  const handleView = (invoice: ClientInvoiceRow) => {
     setSelectedInvoice(invoice);
     setViewDialogOpen(true);
   };
 
-  const copyShareLink = (invoice: ClientInvoice) => {
+  const copyShareLink = (invoice: ClientInvoiceRow) => {
     if (!invoice.share_token) {
       toast.error('Share link not available');
       return;
@@ -470,7 +380,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
     toast.success('Share link copied to clipboard');
   };
 
-  const sendEmail = async (invoice: ClientInvoice) => {
+  const sendEmail = async (invoice: ClientInvoiceRow) => {
     let emailTo = invoice.client_email;
     
     // Prompt for email if not set
@@ -533,7 +443,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
         return;
       }
       toast.success(`Invoice sent to ${emailTo}`);
-      fetchData(); // Refresh to show updated email
+      queryClient.invalidateQueries({ queryKey: projectKeys.clientInvoices(projectId) });
     } catch (error) {
       logger.error('Error sending invoice:', error);
       toast.error('Failed to send invoice email');
@@ -542,7 +452,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
     }
   };
 
-  const exportCSV = (invoice: ClientInvoice) => {
+  const exportCSV = (invoice: ClientInvoiceRow) => {
     const headers = ['Description', 'Amount', 'Margin %', 'Margin $', 'Total'];
     const rows = (invoice.items || []).map(item => [
       item.description || '-',
@@ -565,7 +475,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
     URL.revokeObjectURL(url);
   };
 
-  const exportPDF = (invoice: ClientInvoice) => {
+  const exportPDF = (invoice: ClientInvoiceRow) => {
     // If bundled PDF exists, download it directly
     if (invoice.bundled_pdf_url) {
       const link = document.createElement('a');

@@ -3,12 +3,14 @@
 import { format } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useJobDisputes } from "@/hooks/useJobDisputes";
 import { useJobRealtimeUpdates } from "@/hooks/useJobRealtimeUpdates";
 import { toast as sonnerToast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { subcontractorKeys } from "@/lib/query-keys";
 import { getCommissionRate } from "@/lib/commission";
 import {
 	calculateCommissionWithGST,
@@ -28,10 +30,16 @@ import type { TimeLog } from "@/components/time-tracking/TimeLogList";
 import type { JobVariation } from "@/components/variations/VariationList";
 import type { PayoutSummaryBreakdownItem } from "@/components/ui/payout-summary";
 import type { DisputeDetails } from "@/components/disputes/DisputeStatusCard";
-import type { Database } from "@/integrations/supabase/types";
 
-type JobCompletionRequestRow =
-	Database["public"]["Tables"]["job_completion_requests"]["Row"];
+/** Row shape for job_completion_requests (may not exist in generated supabase types). */
+interface JobCompletionRequestRow {
+	id?: string;
+	job_id: string;
+	subcontractor_id: string;
+	status: string;
+	requested_at?: string;
+	[key: string]: unknown;
+}
 
 export type ExistingBid = Bid & {
 	pricing_type?: string;
@@ -41,8 +49,17 @@ export type ExistingBid = Bid & {
 
 export function useSubcontractorJobDetail(id: string | undefined) {
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const { profile } = useAuth();
 	const { disputes, refetch: refetchDisputes } = useJobDisputes(id);
+
+	const invalidateJobsList = useCallback(() => {
+		if (profile?.id) {
+			queryClient.invalidateQueries({
+				queryKey: subcontractorKeys.jobs(profile.id),
+			});
+		}
+	}, [queryClient, profile?.id]);
 
 	const [job, setJob] = useState<Job | null>(null);
 	const [existingBid, setExistingBid] = useState<ExistingBid | null>(null);
@@ -737,6 +754,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				description: existingBid ? "Your bid has been updated" : "Your bid has been submitted",
 			});
 			setSwmsFile(null);
+			invalidateJobsList();
 			fetchJobDetails();
 		} catch (error: unknown) {
 			toast({
@@ -772,6 +790,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		bidInsuranceWC,
 		uploadSwmsFile,
 		fetchJobDetails,
+		invalidateJobsList,
 	]);
 
 	const handleWithdrawBid = useCallback(async () => {
@@ -786,6 +805,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				title: "Bid Withdrawn",
 				description: "Your bid has been withdrawn. You can submit a new bid if you wish.",
 			});
+			invalidateJobsList();
 			setExistingBid(null);
 			setBidAmount("");
 			setBidMessage("");
@@ -808,7 +828,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				variant: "destructive",
 			});
 		}
-	}, [existingBid]);
+	}, [existingBid, invalidateJobsList]);
 
 	const handleOpenMilestoneComplete = useCallback((milestone: JobMilestone) => {
 		setMilestoneToComplete(milestone);
@@ -846,6 +866,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					title: "Milestone Marked Complete",
 					description: `"${milestone.title}" sent to builder for review. They have 72 hours to approve or dispute.`,
 				});
+				invalidateJobsList();
 				fetchJobDetails();
 			} catch (error: unknown) {
 				logger.error("Error marking milestone complete:", error);
@@ -859,7 +880,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				setProcessingMilestone(false);
 			}
 		},
-		[profile, job, id, fetchJobDetails],
+		[profile, job, id, fetchJobDetails, invalidateJobsList],
 	);
 
 	const handleSubmitSiteVisit = useCallback(
@@ -912,6 +933,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					});
 				}
 				setSiteVisitDialogOpen(false);
+				invalidateJobsList();
 				fetchJobDetails();
 			} catch (error: unknown) {
 				logger.error("Error submitting site visit:", error);
@@ -924,7 +946,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				setSubmittingSiteVisit(false);
 			}
 		},
-		[profile, id, job, siteVisitRequest, fetchJobDetails],
+		[profile, id, job, siteVisitRequest, fetchJobDetails, invalidateJobsList],
 	);
 
 	const handleCancelSiteVisit = useCallback(async () => {
@@ -1062,6 +1084,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 						? `${workersCount} workers, ${totalHours} total hours ($${totalAmount.toLocaleString()}) ${didInsert ? "submitted" : "updated"}`
 						: `${totalHours} hours ($${totalAmount.toLocaleString()}) ${didInsert ? "submitted" : "updated"}`;
 				toast({ title: "Time Logged", description: logMessage });
+				invalidateJobsList();
 				fetchJobDetails();
 			} catch (error: unknown) {
 				logger.error("Error logging time:", error);
@@ -1074,7 +1097,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				setSubmittingTimeLog(false);
 			}
 		},
-		[profile, id, job, existingBid, submittingTimeLog, fetchJobDetails],
+		[profile, id, job, existingBid, submittingTimeLog, fetchJobDetails, invalidateJobsList],
 	);
 
 	const openDisputeResponse = useCallback((dispute: DisputeDetails) => {
@@ -1089,8 +1112,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 
 	const onDisputeResponseSuccess = useCallback(() => {
 		refetchDisputes();
+		invalidateJobsList();
 		fetchJobDetails();
-	}, [refetchDisputes, fetchJobDetails]);
+	}, [refetchDisputes, fetchJobDetails, invalidateJobsList]);
 
 	const bidAccepted = existingBid?.status === "accepted";
 

@@ -45,8 +45,8 @@ export default function ConversationList({
 	}
 
 	return (
-		<ScrollArea className="h-full">
-			<div className="p-2">
+		<ScrollArea className="h-full min-w-0">
+			<div className="min-w-0 p-2">
 				{conversations.length === 0 ? (
 					<div className="flex h-48 flex-col items-center justify-center p-4 text-center">
 						<MessageSquare className="mb-2 h-10 w-10 text-muted-foreground/50" />
@@ -59,18 +59,18 @@ export default function ConversationList({
 								key={conv.id}
 								onClick={() => onSelect(conv.id)}
 								className={cn(
-									"w-full rounded-lg p-3 text-left transition-all",
+									"flex w-full min-w-0 flex-col rounded-lg p-3 text-left transition-all",
 									"hover:bg-accent/50 focus:bg-accent/50 focus:outline-none",
 									selectedId === conv.id &&
 										"bg-accent shadow-sm ring-2 ring-primary/20",
 								)}
 							>
-								<div className="flex items-start justify-between gap-2">
-									<div className="min-w-0 flex-1">
-										<div className="flex items-center gap-2">
+								<div className="flex min-w-0 items-start justify-between gap-2">
+									<div className="min-w-0 flex-1 overflow-hidden">
+										<div className="flex min-w-0 items-center gap-2">
 											<span
 												className={cn(
-													"truncate font-medium",
+													"block truncate font-medium",
 													selectedId === conv.id && "font-semibold",
 												)}
 											>
@@ -79,9 +79,9 @@ export default function ConversationList({
 											{(conv.unread_count ?? 0) > 0 && (
 												<Badge
 													variant="default"
-													className="h-5 min-w-5 px-1.5 text-xs font-semibold"
+													className="h-5 shrink-0 min-w-5 px-1.5 text-xs font-semibold"
 												>
-													{conv.unread_count > 99 ? "99+" : conv.unread_count}
+													{conv.unread_count && conv.unread_count > 99 ? "99+" : conv.unread_count}
 												</Badge>
 											)}
 										</div>
@@ -97,7 +97,7 @@ export default function ConversationList({
 										)}
 									</div>
 									{conv.last_message && (
-										<span className="whitespace-nowrap text-muted-foreground text-xs">
+										<span className="shrink-0 whitespace-nowrap text-muted-foreground text-xs">
 											{formatDistanceToNow(new Date(conv.last_message.created_at), {
 												addSuffix: false,
 											})}
@@ -107,7 +107,7 @@ export default function ConversationList({
 								{conv.last_message && (
 									<p
 										className={cn(
-											"mt-1.5 truncate text-sm",
+											"mt-1.5 min-w-0 truncate text-sm",
 											selectedId === conv.id
 												? "text-foreground"
 												: "text-muted-foreground",

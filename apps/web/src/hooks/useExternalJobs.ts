@@ -10,39 +10,26 @@ import {
 	type UseMutationOptions,
 	type UseQueryOptions,
 } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import type {
 	ExternalJob,
 	ExternalJobDocument,
 	ExternalInvoice,
 	ExternalTimeLog,
 } from "@/lib/types";
-
-async function getAuthHeaders(): Promise<HeadersInit> {
-	const {
-		data: { session },
-	} = await supabase.auth.getSession();
-	if (!session?.access_token) {
-		throw new Error("Not authenticated");
-	}
-	return {
-		Authorization: `Bearer ${session.access_token}`,
-		"Content-Type": "application/json",
-	};
-}
+import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 
 async function fetchApi<T>(
 	url: string,
-	options?: { method?: string; body?: unknown },
+	options: { getHeaders: () => Promise<HeadersInit>; method?: string; body?: unknown },
 ): Promise<T> {
-	const headers = await getAuthHeaders();
+	const headers = await options.getHeaders();
 	const res = await fetch(url, {
-		method: options?.method ?? "GET",
+		method: options.method ?? "GET",
 		headers:
-			options?.body != null
+			options.body != null
 				? headers
 				: { Authorization: (headers as Record<string, string>).Authorization },
-		body: options?.body != null ? JSON.stringify(options.body) : undefined,
+		body: options.body != null ? JSON.stringify(options.body) : undefined,
 	});
 	const data = await res.json().catch(() => ({}));
 	if (!res.ok) {
@@ -120,10 +107,13 @@ export function useExternalJobs(
 		"queryKey" | "queryFn"
 	>,
 ) {
+	const { getHeaders } = useAuthHeaders();
 	return useQuery({
 		queryKey: externalJobsKeys.list(),
 		queryFn: async () => {
-			const data = await fetchApi<ExternalJobsResponse>("/api/external-jobs");
+			const data = await fetchApi<ExternalJobsResponse>("/api/external-jobs", {
+				getHeaders,
+			});
 			return data.jobs;
 		},
 		enabled: options?.enabled !== false,
@@ -142,15 +132,18 @@ export function useExternalJob(
 		"queryKey" | "queryFn"
 	>,
 ) {
+	const { getHeaders } = useAuthHeaders();
 	return useQuery({
 		queryKey: externalJobsKeys.detail(id ?? ""),
 		queryFn: async () => {
 			const data = await fetchApi<ExternalJobDetailResponse>(
 				`/api/external-jobs/${id}`,
+				{ getHeaders },
 			);
 			return data;
 		},
 		enabled: !!id && (options?.enabled !== false),
+		staleTime: 60 * 1000,
 		...options,
 	});
 }
@@ -180,9 +173,11 @@ export function useCreateExternalJob(
 	options?: UseMutationOptions<ExternalJob, Error, CreateJobBody>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (body: CreateJobBody) => {
 			const data = await fetchApi<ExternalJobResponse>("/api/external-jobs", {
+				getHeaders,
 				method: "POST",
 				body,
 			});
@@ -204,13 +199,14 @@ export function useUpdateExternalJob(
 	>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (
 			body: Partial<CreateJobBody> & { title?: string },
 		) => {
 			const data = await fetchApi<ExternalJobResponse>(
 				`/api/external-jobs/${jobId}`,
-				{ method: "PATCH", body },
+				{ getHeaders, method: "PATCH", body },
 			);
 			return data.job;
 		},
@@ -228,9 +224,11 @@ export function useDeleteExternalJob(
 	options?: UseMutationOptions<void, Error, string>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (id: string) => {
 			await fetchApi<{ success: boolean }>(`/api/external-jobs/${id}`, {
+				getHeaders,
 				method: "DELETE",
 			});
 		},
@@ -266,11 +264,12 @@ export function useCreateExternalTimeLog(
 	options?: UseMutationOptions<ExternalTimeLog, Error, CreateTimeLogBody>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (body: CreateTimeLogBody) => {
 			const data = await fetchApi<ExternalTimeLogResponse>(
 				`/api/external-jobs/${jobId}/time-logs`,
-				{ method: "POST", body },
+				{ getHeaders, method: "POST", body },
 			);
 			return data.time_log;
 		},
@@ -296,11 +295,12 @@ export function useUpdateExternalTimeLog(
 	>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (body: Partial<CreateTimeLogBody>) => {
 			const data = await fetchApi<ExternalTimeLogResponse>(
 				`/api/external-jobs/${jobId}/time-logs/${logId}`,
-				{ method: "PATCH", body },
+				{ getHeaders, method: "PATCH", body },
 			);
 			return data.time_log;
 		},
@@ -321,11 +321,12 @@ export function useDeleteExternalTimeLog(
 	options?: UseMutationOptions<void, Error, string>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (logId: string) => {
 			await fetchApi<{ success: boolean }>(
 				`/api/external-jobs/${jobId}/time-logs/${logId}`,
-				{ method: "DELETE" },
+				{ getHeaders, method: "DELETE" },
 			);
 		},
 		onSuccess: () => {
@@ -357,11 +358,12 @@ export function useCreateExternalDocument(
 	options?: UseMutationOptions<ExternalJobDocument, Error, CreateDocumentBody>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (body: CreateDocumentBody) => {
 			const data = await fetchApi<ExternalDocumentResponse>(
 				`/api/external-jobs/${jobId}/documents`,
-				{ method: "POST", body },
+				{ getHeaders, method: "POST", body },
 			);
 			return data.document;
 		},
@@ -382,11 +384,12 @@ export function useDeleteExternalDocument(
 	options?: UseMutationOptions<void, Error, string>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (docId: string) => {
 			await fetchApi<{ success: boolean }>(
 				`/api/external-jobs/${jobId}/documents/${docId}`,
-				{ method: "DELETE" },
+				{ getHeaders, method: "DELETE" },
 			);
 		},
 		onSuccess: () => {
@@ -427,11 +430,12 @@ export function useCreateExternalInvoice(
 	options?: UseMutationOptions<ExternalInvoice, Error, CreateInvoiceBody>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (body: CreateInvoiceBody) => {
 			const data = await fetchApi<ExternalInvoiceResponse>(
 				`/api/external-jobs/${jobId}/invoices`,
-				{ method: "POST", body },
+				{ getHeaders, method: "POST", body },
 			);
 			return data.invoice;
 		},
@@ -453,11 +457,12 @@ export function useUpdateExternalInvoice(
 	options?: UseMutationOptions<ExternalInvoice, Error, UpdateInvoiceBody>,
 ) {
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	return useMutation({
 		mutationFn: async (body: UpdateInvoiceBody) => {
 			const data = await fetchApi<ExternalInvoiceResponse>(
 				`/api/external-jobs/${jobId}/invoices/${invoiceId}`,
-				{ method: "PATCH", body },
+				{ getHeaders, method: "PATCH", body },
 			);
 			return data.invoice;
 		},

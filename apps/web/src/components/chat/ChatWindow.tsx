@@ -68,11 +68,11 @@ export default function ChatWindow({ initialConversationId }: ChatWindowProps) {
 	};
 
 	return (
-		<div className="flex h-full w-full overflow-hidden rounded-lg border bg-card shadow-sm">
+		<div className="flex h-full w-full min-w-0 overflow-hidden rounded-lg border bg-card shadow-sm">
 			{/* Conversation List Sidebar */}
 			<div
 				className={cn(
-					"flex w-full flex-col border-r bg-muted/30 transition-all md:w-80",
+					"flex w-full min-w-0 flex-col border-r bg-muted/30 transition-all md:w-80 md:shrink-0",
 					!showList && "hidden md:flex",
 				)}
 			>
@@ -96,7 +96,7 @@ export default function ChatWindow({ initialConversationId }: ChatWindowProps) {
 				</div>
 
 				{/* Conversation List */}
-				<div className="flex-1 overflow-hidden">
+				<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
 					{filteredConversations.length === 0 && !convoLoading ? (
 						<div className="flex h-full flex-col items-center justify-center p-4 text-center">
 							<MessageSquare className="mb-2 h-10 w-10 text-muted-foreground/50" />

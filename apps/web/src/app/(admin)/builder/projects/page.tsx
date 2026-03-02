@@ -9,7 +9,7 @@ import {
 	Search,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,69 +17,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
-import type { BuilderProject, ProjectDocument } from "@/lib/projectTypes";
+import { useBuilderProjects } from "@/hooks/useBuilderProjects";
 
 export default function BuilderProjects() {
 	const { profile } = useAuth();
-	const [projects, setProjects] = useState<
-		(BuilderProject & { jobs_count: number })[]
-	>([]);
-	const [loading, setLoading] = useState(true);
+	const { data: projects = [], isLoading: loading } = useBuilderProjects(profile?.id);
 	const [searchTerm, setSearchTerm] = useState("");
-
-	useEffect(() => {
-		if (profile) {
-			fetchProjects();
-		}
-	}, [profile]);
-
-	const fetchProjects = async () => {
-		if (!profile) return;
-
-		try {
-			const { data, error } = await supabase
-				.from("builder_projects")
-				.select("*")
-				.eq("builder_id", profile.id)
-				.order("created_at", { ascending: false });
-
-			if (error) throw error;
-
-			// Fetch job counts for each project
-			const projectsWithCounts = await Promise.all(
-				(data || []).map(async (project) => {
-					const { count } = await supabase
-						.from("jobs")
-						.select("*", { count: "exact", head: true })
-						.eq("project_id", project.id);
-
-					const typedProject = {
-						...project,
-						status: project.status as "active" | "completed" | "archived",
-						plans: (Array.isArray(project.plans)
-							? project.plans
-							: []) as unknown as ProjectDocument[],
-						schedules: (Array.isArray(project.schedules)
-							? project.schedules
-							: []) as unknown as ProjectDocument[],
-						photos: (Array.isArray(project.photos)
-							? project.photos
-							: []) as unknown as ProjectDocument[],
-						jobs_count: count || 0,
-					};
-					return typedProject as BuilderProject & { jobs_count: number };
-				}),
-			);
-
-			setProjects(projectsWithCounts);
-		} catch (error) {
-			logger.error("Error fetching projects:", error);
-		} finally {
-			setLoading(false);
-		}
-	};
 
 	const filteredProjects = projects.filter((project) => {
 		const matchesSearch =

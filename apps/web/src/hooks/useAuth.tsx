@@ -6,6 +6,7 @@ import {
 	useEffect,
 	useState,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
@@ -45,9 +46,12 @@ interface AuthContextType {
 	refreshProfile: () => Promise<Profile | null>;
 }
 
+const AUTH_PROFILE_STALE_MS = 2 * 60 * 1000; // 2 min
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+	const queryClient = useQueryClient();
 	const [user, setUser] = useState<User | null>(null);
 	const [session, setSession] = useState<Session | null>(null);
 	const [profile, setProfile] = useState<Profile | null>(null);
@@ -62,43 +66,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		fetchingRef.current = true;
 
 		try {
-			const { data: profileData, error: profileError } = await supabase
-				.from("profiles")
-				.select("*")
-				.eq("user_id", userId)
-				.maybeSingle();
+			const cacheKey = ["auth", "profile", userId] as const;
+			const result = await queryClient.fetchQuery({
+				queryKey: cacheKey,
+				queryFn: async () => {
+					const { data: profileData, error: profileError } = await supabase
+						.from("profiles")
+						.select("*")
+						.eq("user_id", userId)
+						.maybeSingle();
 
-			if (profileError) {
-				logger.error("Error fetching profile:", profileError);
-				setProfile(null);
-				setHasDualAccess(false);
-				return null;
-			}
+					if (profileError) {
+						logger.error("Error fetching profile:", profileError);
+						return {
+							profile: null,
+							hasDualAccess: false,
+							isAdmin: false,
+						};
+					}
 
-			setProfile(profileData as Profile | null);
+					const profileValue = profileData as Profile | null;
+					let hasDualAccessValue = false;
+					if (profileData) {
+						const { data: dualData } = await supabase
+							.from("dual_access_users")
+							.select("id")
+							.eq("profile_id", profileData.id)
+							.maybeSingle();
+						hasDualAccessValue = !!dualData;
+					}
 
-			if (profileData) {
-				const { data: dualData } = await supabase
-					.from("dual_access_users")
-					.select("id")
-					.eq("profile_id", profileData.id)
-					.maybeSingle();
+					const { data: adminRole } = await supabase
+						.from("user_roles")
+						.select("role")
+						.eq("user_id", userId)
+						.eq("role", "admin")
+						.maybeSingle();
+					const isAdminValue = !!adminRole;
 
-				setHasDualAccess(!!dualData);
-			} else {
-				setHasDualAccess(false);
-			}
+					return {
+						profile: profileValue,
+						hasDualAccess: hasDualAccessValue,
+						isAdmin: isAdminValue,
+					};
+				},
+				staleTime: AUTH_PROFILE_STALE_MS,
+			});
 
-			// Check admin role (user_roles table uses user_id)
-			const { data: adminRole } = await supabase
-				.from("user_roles")
-				.select("role")
-				.eq("user_id", userId)
-				.eq("role", "admin")
-				.maybeSingle();
-			setIsAdmin(!!adminRole);
-
-			return profileData as Profile | null;
+			setProfile(result.profile);
+			setHasDualAccess(result.hasDualAccess);
+			setIsAdmin(result.isAdmin);
+			return result.profile;
 		} finally {
 			fetchingRef.current = false;
 		}
@@ -154,6 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			if (newSession?.user) {
 				fetchProfileAndDualAccess(newSession.user.id);
 			} else {
+				queryClient.removeQueries({ queryKey: ["auth", "profile"] });
 				setProfile(null);
 				setHasDualAccess(false);
 				setIsAdmin(false);
@@ -167,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	const signOut = async () => {
 		await supabase.auth.signOut();
+		queryClient.removeQueries({ queryKey: ["auth", "profile"] });
 		setProfile(null);
 		setHasDualAccess(false);
 		setIsAdmin(false);

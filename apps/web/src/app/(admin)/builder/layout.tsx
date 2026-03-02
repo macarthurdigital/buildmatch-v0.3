@@ -182,5 +182,9 @@ export default function BuilderLayout({ children }: { children: ReactNode }) {
 	}
 
 	// All checks passed - render children with Sidebar shell
-	return <Sidebar type="builder">{children}</Sidebar>;
+	return(
+	<>
+		<Sidebar type="builder">{children}</Sidebar>
+	</>
+	)	
 }

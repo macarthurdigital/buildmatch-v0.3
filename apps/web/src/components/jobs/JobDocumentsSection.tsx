@@ -1,5 +1,8 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useState, useEffect, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { projectKeys } from "@/lib/query-keys";
+import { useSignedUrlCached } from "@/hooks/useSignedUrlCached";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +18,10 @@ import {
 import { FileText, Image, Calendar, ExternalLink, FolderOpen, X, Loader2, Receipt, FileCheck } from 'lucide-react';
 import { format } from 'date-fns';
 import { logger } from '@/lib/logger';
-import { toast } from 'sonner';
+import { toast } from "sonner";
+
+const STORAGE_URL_PATTERN = /\/storage\/v1\/object\/public\//;
+const STALE_TIME_MS = 60 * 1000;
 
 interface JobDocumentAssignment {
   id: string;
@@ -49,6 +55,25 @@ const tabDefinitions = [
   { key: 'invoice', label: 'Invoices', icon: Receipt },
 ];
 
+function DocumentLink({
+  url,
+  className,
+  children,
+}: {
+  url: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const isStorageUrl = STORAGE_URL_PATTERN.test(url);
+  const { signedUrl } = useSignedUrlCached(isStorageUrl ? url : null);
+  const href = isStorageUrl ? (signedUrl ?? url) : url;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+      {children}
+    </a>
+  );
+}
+
 function DocumentList({
   documents,
   isBuilder,
@@ -81,26 +106,22 @@ function DocumentList({
           >
             <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
             <div className="flex-1 min-w-0">
-              <a
-                href={doc.document_url}
-                target="_blank"
-                rel="noopener noreferrer"
+              <DocumentLink
+                url={doc.document_url}
                 className="text-sm font-medium truncate block hover:underline"
               >
                 {doc.document_name}
-              </a>
+              </DocumentLink>
               <p className="text-xs text-muted-foreground">
                 Added {format(new Date(doc.assigned_at), 'dd MMM yyyy, h:mm a')}
               </p>
             </div>
-            <a
-              href={doc.document_url}
-              target="_blank"
-              rel="noopener noreferrer"
+            <DocumentLink
+              url={doc.document_url}
               className="p-1 hover:bg-muted rounded shrink-0"
             >
               <ExternalLink className="h-4 w-4 text-muted-foreground" />
-            </a>
+            </DocumentLink>
             {isBuilder && doc.document_type !== 'contract' && (
               <Button
                 variant="ghost"
@@ -124,15 +145,25 @@ function DocumentList({
 }
 
 export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: JobDocumentsSectionProps) {
-  const [documents, setDocuments] = useState<JobDocumentAssignment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [removing, setRemoving] = useState<string | null>(null);
   const [deleteConfirmDoc, setDeleteConfirmDoc] = useState<JobDocumentAssignment | null>(null);
   const [activeTab, setActiveTab] = useState('plan');
 
-  useEffect(() => {
-    fetchDocuments();
-  }, [jobId]);
+  const { data: documents = [], isLoading: loading } = useQuery({
+    queryKey: projectKeys.jobDocumentAssignments(jobId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('job_document_assignments')
+        .select('*')
+        .eq('job_id', jobId)
+        .order('assigned_at', { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!jobId,
+    staleTime: STALE_TIME_MS,
+  });
 
   // Sync active tab to first category with documents when job or data changes
   useEffect(() => {
@@ -143,23 +174,6 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
     setActiveTab(firstWithDocs);
   }, [jobId, documents]);
 
-  const fetchDocuments = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('job_document_assignments')
-        .select('*')
-        .eq('job_id', jobId)
-        .order('assigned_at', { ascending: false });
-
-      if (error) throw error;
-      setDocuments(data || []);
-    } catch (error) {
-      logger.error('Error fetching job documents:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleRemove = async (assignmentId: string) => {
     setRemoving(assignmentId);
     try {
@@ -169,7 +183,7 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
         .eq('id', assignmentId);
 
       if (error) throw error;
-      setDocuments(prev => prev.filter(d => d.id !== assignmentId));
+      queryClient.invalidateQueries({ queryKey: projectKeys.jobDocumentAssignments(jobId) });
       toast.success('Document removed from job');
       onRefresh?.();
     } catch (error) {
