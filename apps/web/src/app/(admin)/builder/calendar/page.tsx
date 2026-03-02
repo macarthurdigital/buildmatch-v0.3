@@ -26,23 +26,22 @@ export default function BuilderCalendar() {
   return (
     <FeatureGate feature="calendar">
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Calendar</h1>
-            <p className="text-muted-foreground">
-              View site visits, job schedules, and manage your calendar
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={() => handleOpenSiteDiary(new Date())}>
-              <Plus className="h-4 w-4 mr-2" />
-              Site Diary
-            </Button>
-            <Button onClick={() => setShowShareDialog(true)} variant="outline">
-              <Share2 className="h-4 w-4 mr-2" />
-              Share Site Diary
-            </Button>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold">Calendar</h1>
+          <p className="text-muted-foreground">
+            View site visits, job schedules, and manage your calendar
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:gap-2">
+          <Button onClick={() => handleOpenSiteDiary(new Date())}>
+            <Plus className="h-4 w-4 mr-2" />
+            Site Diary
+          </Button>
+          <Button onClick={() => setShowShareDialog(true)} variant="outline">
+            <Share2 className="h-4 w-4 mr-2" />
+            Share Site Diary
+          </Button>
         </div>
 
         <CalendarView 
