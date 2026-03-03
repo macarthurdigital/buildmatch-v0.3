@@ -269,13 +269,20 @@ export function useSiteDiary() {
           .in('job_id', jobIds)
           .eq('status', 'accepted');
 
-        return (bids || []).map((bid) => ({
-          id: bid.subcontractor?.id,
-          full_name: bid.subcontractor?.full_name,
-          company_name: bid.subcontractor?.company_name,
-          job_title: bid.job?.title,
-          trade_type: bid.job?.trade_type,
-        }));
+        const seen = new Set<string>();
+        return (bids || [])
+          .map((bid) => ({
+            id: bid.subcontractor?.id,
+            full_name: bid.subcontractor?.full_name,
+            company_name: bid.subcontractor?.company_name,
+            job_title: bid.job?.title,
+            trade_type: bid.job?.trade_type,
+          }))
+          .filter((sub) => {
+            if (!sub.id || seen.has(sub.id)) return false;
+            seen.add(sub.id);
+            return true;
+          });
       } catch (error) {
         console.error('Error fetching project subcontractors:', error);
         return [];

@@ -86,6 +86,8 @@ interface SiteDiaryDialogProps {
   onOpenChange: (open: boolean) => void;
   date: Date;
   onSaved?: () => void;
+  /** When provided (e.g. from project Site Diary tab), preselect this project. */
+  defaultProjectId?: string;
 }
 
 interface ProjectOption {
@@ -121,6 +123,7 @@ export default function SiteDiaryDialog({
   onOpenChange,
   date,
   onSaved,
+  defaultProjectId,
 }: SiteDiaryDialogProps) {
   const { profile } = useAuth();
   const {
@@ -169,14 +172,20 @@ export default function SiteDiaryDialog({
         .eq('status', 'active')
         .order('name');
 
-      setProjects(data || []);
-      if (data?.length === 1) {
-        setSelectedProjectId(data[0].id);
+      const list = (data || []).filter(
+        (p: ProjectOption, i: number, arr: ProjectOption[]) =>
+          arr.findIndex((x) => x.id === p.id) === i,
+      );
+      setProjects(list);
+      if (defaultProjectId && list.some((p: ProjectOption) => p.id === defaultProjectId)) {
+        setSelectedProjectId(defaultProjectId);
+      } else if (list.length === 1) {
+        setSelectedProjectId(list[0].id);
       }
     };
 
     fetchProjects();
-  }, [profile?.id, open]);
+  }, [profile?.id, open, defaultProjectId]);
 
   // Fetch existing entry and project subcontractors when project is selected
   useEffect(() => {
@@ -365,7 +374,10 @@ export default function SiteDiaryDialog({
               </SelectTrigger>
               <SelectContent>
                 {projects.map((project) => (
-                  <SelectItem key={project.id} value={project.id}>
+                  <SelectItem
+                    key={`project-${project.id}`}
+                    value={project.id}
+                  >
                     {project.name}
                   </SelectItem>
                 ))}
@@ -427,7 +439,7 @@ export default function SiteDiaryDialog({
                 {attendees.length > 0 && (
                   <div className="space-y-2">
                     {attendees.map((attendee) => (
-                      <Card key={attendee.id}>
+                      <Card key={`attendee-${attendee.id}`}>
                         <CardContent className="py-3 px-4">
                           <div className="flex items-center justify-between mb-2">
                             <div className="flex items-center gap-3">
@@ -536,7 +548,7 @@ export default function SiteDiaryDialog({
                               const alreadyAdded = isSubAlreadyAdded(sub.id);
                               return (
                                 <div
-                                  key={sub.id}
+                                  key={`sub-${sub.id}`}
                                   className="flex items-center justify-between p-3 border rounded-lg"
                                 >
                                   <div>

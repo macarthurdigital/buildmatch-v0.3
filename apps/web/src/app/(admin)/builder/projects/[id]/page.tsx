@@ -1,12 +1,14 @@
 "use client";
 import { format } from "date-fns";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
 	AlertTriangle,
 	ArrowLeft,
 	Briefcase,
 	Building2,
+	Calendar,
 	ChevronRight,
+	Clock,
 	DollarSign,
 	FileText,
 	FolderOpen,
@@ -23,11 +25,20 @@ import ProjectInvoicesSection from "@/components/invoices/ProjectInvoicesSection
 import FeatureGate from "@/components/portal/FeatureGate";
 import ProjectDocumentSection from "@/components/projects/ProjectDocumentSection";
 import ProjectBudgetTab from "@/components/projects/ProjectBudgetTab";
+import BuilderSiteDiaryTab from "@/components/projects/BuilderSiteDiaryTab";
+import BuilderTimesheetsTab from "@/components/projects/BuilderTimesheetsTab";
 import ProjectReportTab from "@/components/reports/ProjectReportTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 import { supabase } from "@/integrations/supabase/client";
@@ -105,6 +116,7 @@ export default function ProjectDetail() {
 	const project = projectQuery.data ?? null;
 	const jobs = jobsQuery.data ?? [];
 	const invoiceCount = invoiceCountQuery.data ?? 0;
+	const [contractsSubTab, setContractsSubTab] = useState<"invoicing" | "timesheets">("invoicing");
 	const loading =
 		projectQuery.isLoading || jobsQuery.isLoading || invoiceCountQuery.isLoading;
 	const error = projectQuery.error || jobsQuery.error || invoiceCountQuery.error;
@@ -347,10 +359,14 @@ export default function ProjectDetail() {
 				<Tabs defaultValue="jobs">
 					<TabsList className="flex-wrap">
 						<TabsTrigger value="jobs">Jobs ({jobs.length})</TabsTrigger>
-						<TabsTrigger value="documents">Documents</TabsTrigger>
+						<TabsTrigger value="site-diary">
+							<Calendar className="mr-2 h-4 w-4" />
+							Site Diary
+						</TabsTrigger>
+						<TabsTrigger value="documents">Documents & Photos</TabsTrigger>
 						<TabsTrigger value="invoices">
 							<Receipt className="mr-2 h-4 w-4" />
-							Invoices ({invoiceCount})
+							Contracts & Invoicing ({invoiceCount})
 						</TabsTrigger>
 						<TabsTrigger value="defects">
 							<AlertTriangle className="mr-2 h-4 w-4" />
@@ -362,7 +378,7 @@ export default function ProjectDetail() {
 						</TabsTrigger>
 						<TabsTrigger value="budget">
 							<DollarSign className="mr-2 h-4 w-4" />
-							Budget
+							$ Budget
 						</TabsTrigger>
 					</TabsList>
 
@@ -419,11 +435,64 @@ export default function ProjectDetail() {
 						)}
 					</TabsContent>
 
-					<TabsContent value="invoices" className="mt-6">
-						<ProjectInvoicesSection
+					<TabsContent value="site-diary" className="mt-6">
+						<BuilderSiteDiaryTab
 							projectId={project.id}
 							projectName={project.name}
 						/>
+					</TabsContent>
+
+					<TabsContent value="invoices" className="mt-6">
+						<Tabs
+							value={contractsSubTab}
+							onValueChange={(v) =>
+								setContractsSubTab(v === "timesheets" ? "timesheets" : "invoicing")
+							}
+							className="w-full"
+						>
+							{/* Mobile: dropdown for Invoicing vs Timesheets */}
+							<div className="mb-4 w-full sm:hidden">
+								<Select
+									value={contractsSubTab}
+									onValueChange={(v) =>
+										setContractsSubTab(
+											v === "timesheets" ? "timesheets" : "invoicing",
+										)
+									}
+								>
+									<SelectTrigger className="w-full">
+										<SelectValue placeholder="Contracts & Invoicing" />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="invoicing">Invoicing</SelectItem>
+										<SelectItem value="timesheets">Timesheets</SelectItem>
+									</SelectContent>
+								</Select>
+							</div>
+							{/* Desktop: tab list */}
+							<TabsList className="mb-4 hidden sm:inline-flex">
+								<TabsTrigger value="invoicing">
+									<Receipt className="mr-2 h-4 w-4" />
+									Invoicing
+								</TabsTrigger>
+								<TabsTrigger value="timesheets">
+									<Clock className="mr-2 h-4 w-4" />
+									Timesheets
+								</TabsTrigger>
+							</TabsList>
+							<TabsContent value="invoicing" className="mt-4 sm:mt-4">
+								<ProjectInvoicesSection
+									projectId={project.id}
+									projectName={project.name}
+								/>
+							</TabsContent>
+							<TabsContent value="timesheets" className="mt-4 sm:mt-4">
+								<BuilderTimesheetsTab
+									projectId={project.id}
+									jobs={jobs}
+								/>
+							</TabsContent>
+						</Tabs>
 					</TabsContent>
 
 					<TabsContent value="documents" className="mt-6">

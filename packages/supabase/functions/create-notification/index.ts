@@ -27,7 +27,8 @@ type NotificationType =
 	| "variation_rejected"
 	| "time_log_submitted"
 	| "time_log_approved"
-	| "time_log_rejected";
+	| "time_log_rejected"
+	| "document_revision";
 
 interface SingleNotificationBody {
 	recipientUserId: string;
