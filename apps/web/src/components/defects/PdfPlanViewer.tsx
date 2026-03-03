@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 export interface PlanPin {
 	id: string;
@@ -16,6 +17,9 @@ interface PdfPlanViewerProps {
 	onPinDrop?: (x: number, y: number) => void;
 	className?: string;
 }
+
+/** Match Supabase storage private path to resolve to signed URL before fetch */
+const SUPABASE_PRIVATE_STORAGE_REGEX = /\/storage\/v1\/object\/(?!public\/)([^/]+)\/(.+)$/;
 
 export function PdfPlanViewer({
 	pdfUrl,
@@ -38,21 +42,37 @@ export function PdfPlanViewer({
 			setError(null);
 			setLoading(true);
 
-			// Cancel any previous in-flight render on this canvas
 			if (renderTaskRef.current) {
 				renderTaskRef.current.cancel();
 				renderTaskRef.current = null;
 			}
 
 			try {
-				const pdfjsModule = await import("pdfjs-dist");
-				const pdfjsLib = pdfjsModule.default ?? pdfjsModule;
-				// Use CDN so we don't ship the large worker in public/ or deployment
-				pdfjsLib.GlobalWorkerOptions.workerSrc =
-					"https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/build/pdf.worker.min.mjs";
+				// Resolve signed URL for private bucket paths (avoids CORS in worker)
+				let fetchUrl = pdfUrl;
+				const privateMatch = pdfUrl.match(SUPABASE_PRIVATE_STORAGE_REGEX);
+				if (privateMatch) {
+					const [, bucket, path] = privateMatch;
+					const { data } = await supabase.storage
+						.from(bucket)
+						.createSignedUrl(decodeURIComponent(path), 3600);
+					if (data?.signedUrl) fetchUrl = data.signedUrl;
+				}
 				if (cancelled) return;
 
-				const loadingTask = pdfjsLib.getDocument(pdfUrl);
+				// Fetch PDF in main thread to avoid worker CORS; then pass bytes to PDF.js (Safari-friendly)
+				const response = await fetch(fetchUrl);
+				if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+				const arrayBuffer = await response.arrayBuffer();
+				if (cancelled) return;
+
+				const pdfjsModule = await import("pdfjs-dist");
+				const pdfjsLib = pdfjsModule.default ?? pdfjsModule;
+				// Same-origin worker (from public/) for Safari compatibility
+				pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+				if (cancelled) return;
+
+				const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
 				const pdf = await loadingTask.promise;
 				if (cancelled) return;
 

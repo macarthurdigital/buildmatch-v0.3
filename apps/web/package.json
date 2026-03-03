@@ -4,8 +4,9 @@
 	"private": true,
 	"scripts": {
 		"dev": "next dev --port 3001",
-		"build": "next build",
-		"start": "next start"
+		"build": "npm run copy-pdf-worker && next build",
+		"start": "next start",
+		"copy-pdf-worker": "node -e \"const fs=require('fs'), path=require('path'); const cwd=process.cwd(); const candidates=[path.join(cwd,'node_modules','pdfjs-dist','build','pdf.worker.min.mjs'), path.join(cwd,'..','..','node_modules','pdfjs-dist','build','pdf.worker.min.mjs')]; const src=candidates.find(p=>fs.existsSync(p)); const dest=path.join(cwd,'public','pdf.worker.min.mjs'); if(src){ fs.copyFileSync(src,dest); console.log('Copied pdf.worker.min.mjs to public'); } else { console.warn('pdf.worker.min.mjs not found in node_modules'); }\""
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.1.0",
