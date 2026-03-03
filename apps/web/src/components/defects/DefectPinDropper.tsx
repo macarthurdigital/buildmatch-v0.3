@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -43,14 +43,17 @@ export default function DefectPinDropper({
   isDropMode = false,
 }: DefectPinDropperProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const [previewPin, setPreviewPin] = useState<{ x: number; y: number } | null>(null);
+  const isImage = !imageUrl.toLowerCase().endsWith('.pdf');
 
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       e.preventDefault();
       e.stopPropagation();
-      if (!isDropMode || !onPinDrop || !containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
+      if (!isDropMode || !onPinDrop) return;
+      const rect = imgRef.current?.getBoundingClientRect();
+      if (!rect) return;
       const x = ((e.clientX - rect.left) / rect.width) * 100;
       const y = ((e.clientY - rect.top) / rect.height) * 100;
       onPinDrop(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
@@ -61,14 +64,64 @@ export default function DefectPinDropper({
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!isDropMode || !containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
+      if (!isDropMode || !imgRef.current) return;
+      const rect = imgRef.current.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * 100;
       const y = ((e.clientY - rect.top) / rect.height) * 100;
       setPreviewPin({ x, y });
     },
     [isDropMode]
   );
+
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      if (!isDropMode || !imgRef.current || e.touches.length === 0) return;
+      const touch = e.touches[0];
+      const rect = imgRef.current.getBoundingClientRect();
+      const x = ((touch.clientX - rect.left) / rect.width) * 100;
+      const y = ((touch.clientY - rect.top) / rect.height) * 100;
+      setPreviewPin({ x, y });
+    },
+    [isDropMode]
+  );
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      if (!isDropMode || !imgRef.current || e.touches.length === 0) return;
+      const touch = e.touches[0];
+      const rect = imgRef.current.getBoundingClientRect();
+      const x = ((touch.clientX - rect.left) / rect.width) * 100;
+      const y = ((touch.clientY - rect.top) / rect.height) * 100;
+      setPreviewPin({ x, y });
+    },
+    [isDropMode]
+  );
+
+  // Touch end with passive: false so preventDefault works (avoids synthetic click + wrong coords on mobile)
+  useEffect(() => {
+    if (!isImage || !isDropMode || !onPinDrop) return;
+    const el = containerRef.current;
+    if (!el) return;
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (!imgRef.current || e.changedTouches.length === 0) return;
+      const touch = e.changedTouches[0];
+      const rect = imgRef.current.getBoundingClientRect();
+      if (
+        touch.clientX < rect.left ||
+        touch.clientX > rect.right ||
+        touch.clientY < rect.top ||
+        touch.clientY > rect.bottom
+      )
+        return;
+      const x = Math.round(((touch.clientX - rect.left) / rect.width) * 10000) / 100;
+      const y = Math.round(((touch.clientY - rect.top) / rect.height) * 10000) / 100;
+      onPinDrop(x, y);
+      setPreviewPin(null);
+      e.preventDefault();
+    };
+    el.addEventListener('touchend', handleTouchEnd, { passive: false });
+    return () => el.removeEventListener('touchend', handleTouchEnd);
+  }, [isImage, isDropMode, onPinDrop]);
 
   return (
     <div
@@ -77,9 +130,11 @@ export default function DefectPinDropper({
         'relative overflow-hidden rounded-lg border border-border select-none min-h-[480px]',
         isDropMode && 'cursor-crosshair'
       )}
-      onClick={handleClick}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => setPreviewPin(null)}
+      onClick={isImage ? handleClick : undefined}
+      onMouseMove={isImage ? handleMouseMove : undefined}
+      onMouseLeave={isImage ? () => setPreviewPin(null) : undefined}
+      onTouchStart={isImage ? handleTouchStart : undefined}
+      onTouchMove={isImage ? handleTouchMove : undefined}
     >
       {imageUrl.toLowerCase().endsWith('.pdf') ? (
         <>
@@ -104,6 +159,7 @@ export default function DefectPinDropper({
       ) : (
         <>
           <img
+            ref={imgRef}
             src={imageUrl}
             alt="Plan"
             className="w-full h-auto block min-h-[320px] object-contain"

@@ -126,6 +126,31 @@ export function PdfPlanViewer({
 		[onPinDrop],
 	);
 
+	// Touch handler with passive: false so preventDefault works (avoids synthetic click + wrong coords on mobile)
+	useEffect(() => {
+		if (!onPinDrop) return;
+		const el = containerRef.current;
+		if (!el) return;
+		const handleTouchEnd = (e: TouchEvent) => {
+			if (!canvasRef.current || e.changedTouches.length === 0) return;
+			const touch = e.changedTouches[0];
+			const rect = canvasRef.current.getBoundingClientRect();
+			if (
+				touch.clientX < rect.left ||
+				touch.clientX > rect.right ||
+				touch.clientY < rect.top ||
+				touch.clientY > rect.bottom
+			)
+				return;
+			const x = ((touch.clientX - rect.left) / rect.width) * 100;
+			const y = ((touch.clientY - rect.top) / rect.height) * 100;
+			onPinDrop(x, y);
+			e.preventDefault();
+		};
+		el.addEventListener("touchend", handleTouchEnd, { passive: false });
+		return () => el.removeEventListener("touchend", handleTouchEnd);
+	}, [onPinDrop]);
+
 	if (error) {
 		return (
 			<div className={className} style={{ minHeight: 200 }}>
