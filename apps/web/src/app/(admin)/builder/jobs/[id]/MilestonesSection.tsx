@@ -16,6 +16,7 @@ interface MilestonesSectionProps {
 	acceptedBid: BidWithSubcontractor | undefined;
 	milestones: JobMilestone[];
 	onApprove: (milestone: JobMilestone) => void;
+	onApproveAndPay: (milestone: JobMilestone) => void;
 	onDispute: (milestone: JobMilestone) => void;
 	onPay: (milestone: JobMilestone) => void;
 	onRefund: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
@@ -27,6 +28,7 @@ export function MilestonesSection({
 	acceptedBid,
 	milestones,
 	onApprove,
+	onApproveAndPay,
 	onDispute,
 	onPay,
 	onRefund,
@@ -55,6 +57,7 @@ export function MilestonesSection({
 					milestones={milestones}
 					userType="builder"
 					onApprove={onApprove}
+					onApproveAndPay={onApproveAndPay}
 					onDispute={onDispute}
 					onPay={onPay}
 					onRefund={onRefund}

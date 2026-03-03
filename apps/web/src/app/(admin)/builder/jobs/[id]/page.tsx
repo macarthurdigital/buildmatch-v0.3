@@ -118,6 +118,7 @@ export default function BuilderJobDetail() {
 									acceptedBid={data.acceptedBid}
 									milestones={data.milestones}
 									onApprove={data.handleApproveMilestone}
+									onApproveAndPay={data.handleApproveAndPayMilestone}
 									onDispute={data.handleDisputeMilestone}
 									onPay={data.handlePayMilestone}
 									onRefund={data.handleRefundMilestone}

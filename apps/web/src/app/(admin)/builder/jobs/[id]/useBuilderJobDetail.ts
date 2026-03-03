@@ -667,6 +667,134 @@ export function useBuilderJobDetail(id: string | undefined) {
 		[bids, job, id, profile?.id, fetchJobDetails],
 	);
 
+	const handleApproveAndPayMilestone = useCallback(
+		async (milestone: JobMilestone) => {
+			setProcessingMilestone(true);
+			try {
+				// 1. Approve the milestone (required before create payment intent)
+				const { error: updateError } = await supabase
+					.from("job_milestones")
+					.update({
+						status: "approved",
+						approved_at: new Date().toISOString(),
+					})
+					.eq("id", milestone.id);
+
+				if (updateError) throw updateError;
+
+				// 2. Get or create payment intent and capture
+				let { data: paymentIntent } = await (supabase as any)
+					.from("payment_intents")
+					.select("stripe_payment_intent_id, status")
+					.eq("milestone_id", milestone.id)
+					.maybeSingle();
+
+				if (!paymentIntent) {
+					const {
+						data: { session },
+					} = await supabase.auth.getSession();
+					if (!session?.access_token) {
+						throw new Error("Not authenticated");
+					}
+					const createResponse = await fetch(
+						"/api/stripe/payment-intents/create",
+						{
+							method: "POST",
+							headers: {
+								"Content-Type": "application/json",
+								Authorization: `Bearer ${session.access_token}`,
+							},
+							body: JSON.stringify({ milestone_id: milestone.id }),
+						},
+					);
+					if (!createResponse.ok) {
+						const errorData = await createResponse.json();
+						throw new Error(
+							errorData.error ||
+								"Failed to create payment intent. Please ensure you have a payment method set up.",
+						);
+					}
+					const createData = await createResponse.json();
+					paymentIntent = {
+						stripe_payment_intent_id: createData.payment_intent_id,
+						status: createData.status,
+					};
+				}
+
+				if (paymentIntent.status === "requires_capture") {
+					const {
+						data: { session },
+					} = await supabase.auth.getSession();
+					if (!session?.access_token) {
+						throw new Error("Not authenticated");
+					}
+					const captureResponse = await fetch(
+						"/api/stripe/payment-intents/capture",
+						{
+							method: "POST",
+							headers: {
+								"Content-Type": "application/json",
+								Authorization: `Bearer ${session.access_token}`,
+							},
+							body: JSON.stringify({
+								payment_intent_id: paymentIntent.stripe_payment_intent_id,
+							}),
+						},
+					);
+					if (!captureResponse.ok) {
+						const errorData = await captureResponse.json();
+						throw new Error(errorData.error || "Failed to capture payment");
+					}
+				}
+
+				await fetchJobDetails();
+
+				const allPaid = milestones.every((m) =>
+					m.id === milestone.id ? true : m.status === "paid",
+				);
+				if (allPaid && id) {
+					await supabase
+						.from("jobs")
+						.update({ status: "completed" })
+						.eq("id", id);
+				}
+
+				const acceptedBid = bids.find((b) => b.status === "accepted");
+				if (acceptedBid && job) {
+					const subUserId = await getUserIdFromProfileId(
+						acceptedBid.subcontractor_id,
+					);
+					if (subUserId) {
+						await createNotification({
+							userId: subUserId,
+							type: "milestone_paid",
+							title: "Payment Received! 💰",
+							message: `$${milestone.amount.toLocaleString()} has been released for "${milestone.title}" on "${job.title}".${allPaid ? " Job completed!" : ""}`,
+							link: `/subcontractor/jobs/${id}`,
+							jobId: id,
+						});
+					}
+				}
+
+				toast({
+					title: "Work approved and payment released",
+					description: `$${milestone.amount.toLocaleString()} for "${milestone.title}"`,
+				});
+				fetchJobDetails();
+			} catch (error: any) {
+				logger.error("Error approving and paying milestone:", error);
+				toast({
+					title: "Error",
+					description: error.message,
+					variant: "destructive",
+				});
+			} finally {
+				setProcessingMilestone(false);
+			}
+		},
+		[milestones, bids, job, id, fetchJobDetails],
+	);
+
 	const handleDisputeMilestone = useCallback(
 		async (milestone: JobMilestone) => {
 			setProcessingMilestone(true);
@@ -1412,6 +1540,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 		handleAcceptBid,
 		handleRejectBid,
 		handleApproveMilestone,
+		handleApproveAndPayMilestone,
 		handleDisputeMilestone,
 		handleRefundMilestone,
 		handleRefundHourly,

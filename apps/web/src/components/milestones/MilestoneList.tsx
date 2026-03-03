@@ -17,11 +17,21 @@ import {
 	X,
 	XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
 	Dialog,
 	DialogContent,
@@ -55,6 +65,7 @@ interface MilestoneListProps {
 	userType: "builder" | "subcontractor";
 	onMarkComplete?: (milestone: JobMilestone) => void;
 	onApprove?: (milestone: JobMilestone) => void;
+	onApproveAndPay?: (milestone: JobMilestone) => void;
 	onDispute?: (milestone: JobMilestone) => void;
 	onPay?: (milestone: JobMilestone) => void;
 	onRefund?: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
@@ -205,6 +216,7 @@ export default function MilestoneList({
 	userType,
 	onMarkComplete,
 	onApprove,
+	onApproveAndPay,
 	onDispute,
 	onPay,
 	onRefund,
@@ -214,6 +226,8 @@ export default function MilestoneList({
 	const [signedPhotos, setSignedPhotos] = useState<Record<string, string[]>>(
 		{},
 	);
+	const [pendingApproveAndPayMilestone, setPendingApproveAndPayMilestone] =
+		useState<JobMilestone | null>(null);
 
 	const totalAmount = milestones.reduce((sum, m) => sum + m.amount, 0);
 	const paidAmount = milestones
@@ -247,6 +261,16 @@ export default function MilestoneList({
 		});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [milestones, signedPhotos]);
+
+	const prevLoadingRef = useRef(loading);
+	// Close approve-and-pay dialog only when the combined action finishes (loading was true, now false)
+	useEffect(() => {
+		const wasLoading = prevLoadingRef.current;
+		prevLoadingRef.current = loading;
+		if (wasLoading && !loading && pendingApproveAndPayMilestone) {
+			setPendingApproveAndPayMilestone(null);
+		}
+	}, [loading, pendingApproveAndPayMilestone]);
 
 	const getTimeRemaining = (requestedAt: string) => {
 		const deadline = addHours(new Date(requestedAt), 72);
@@ -523,29 +547,57 @@ export default function MilestoneList({
 												</Button>
 											)}
 
-											{/* Builder: Approve or Dispute */}
+											{/* Builder: Approve and pay (one button) or Approve + Dispute */}
 											{canReview && (
 												<div className="mt-2 flex flex-col gap-2">
-													{onApprove && (
-														<Button
-															size="sm"
-															onClick={() => onApprove(milestone)}
-															disabled={loading}
-														>
-															<CheckCircle className="mr-1 h-3 w-3" />
-															Approve
-														</Button>
-													)}
-													{onDispute && (
-														<Button
-															size="sm"
-															variant="outline"
-															onClick={() => onDispute(milestone)}
-															disabled={loading}
-														>
-															<XCircle className="mr-1 h-3 w-3" />
-															Dispute
-														</Button>
+													{onApproveAndPay ? (
+														<>
+															<Button
+																size="sm"
+																onClick={() =>
+																	setPendingApproveAndPayMilestone(milestone)
+																}
+																disabled={loading}
+															>
+																<CheckCircle className="mr-1 h-3 w-3" />
+																Approve and pay
+															</Button>
+															{onDispute && (
+																<Button
+																	size="sm"
+																	variant="outline"
+																	onClick={() => onDispute(milestone)}
+																	disabled={loading}
+																>
+																	<XCircle className="mr-1 h-3 w-3" />
+																	Dispute
+																</Button>
+															)}
+														</>
+													) : (
+														<>
+															{onApprove && (
+																<Button
+																	size="sm"
+																	onClick={() => onApprove(milestone)}
+																	disabled={loading}
+																>
+																	<CheckCircle className="mr-1 h-3 w-3" />
+																	Approve
+																</Button>
+															)}
+															{onDispute && (
+																<Button
+																	size="sm"
+																	variant="outline"
+																	onClick={() => onDispute(milestone)}
+																	disabled={loading}
+																>
+																	<XCircle className="mr-1 h-3 w-3" />
+																	Dispute
+																</Button>
+															)}
+														</>
 													)}
 												</div>
 											)}
@@ -600,6 +652,42 @@ export default function MilestoneList({
 					</span>
 				</div>
 			)}
+
+			{/* Approve and pay confirmation */}
+			<AlertDialog
+				open={pendingApproveAndPayMilestone !== null}
+				onOpenChange={(open) => {
+					if (!open) setPendingApproveAndPayMilestone(null);
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Approve and pay</AlertDialogTitle>
+						<AlertDialogDescription>
+							Confirmation confirms the job is complete and approves release of
+							payment. Do you want to continue?
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel
+							onClick={() => setPendingApproveAndPayMilestone(null)}
+						>
+							Cancel
+						</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								if (pendingApproveAndPayMilestone && onApproveAndPay) {
+									onApproveAndPay(pendingApproveAndPayMilestone);
+									// Dialog stays open; pending cleared when loading becomes false (useEffect below)
+								}
+							}}
+							disabled={loading}
+						>
+							{loading ? "Processing…" : "Approve and pay"}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 
 			{/* Photo Viewing Dialog */}
 			<Dialog
