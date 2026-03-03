@@ -4,6 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
+// Polyfill Promise.withResolvers for older browsers (Safari < 17.4, etc.)
+if (typeof Promise !== "undefined" && !Promise.withResolvers) {
+	(Promise as any).withResolvers = function <T>() {
+		let resolve!: (value: T | PromiseLike<T>) => void;
+		let reject!: (reason?: any) => void;
+		const promise = new Promise<T>((res, rej) => {
+			resolve = res;
+			reject = rej;
+		});
+		return { promise, resolve, reject };
+	};
+}
+
 export interface PlanPin {
 	id: string;
 	x: number;
@@ -66,9 +79,9 @@ export function PdfPlanViewer({
 				const arrayBuffer = await response.arrayBuffer();
 				if (cancelled) return;
 
-				const pdfjsModule = await import("pdfjs-dist");
-				const pdfjsLib = pdfjsModule.default ?? pdfjsModule;
-				// Same-origin worker (from public/) for Safari compatibility
+				// Use legacy build for broader browser support (includes Promise.withResolvers polyfill)
+				const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+				// Same-origin legacy worker (from public/) for Safari compatibility
 				pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 				if (cancelled) return;
 
@@ -182,7 +195,7 @@ export function PdfPlanViewer({
 						<button
 							key={pin.id}
 							type="button"
-							className="absolute w-10 h-10 -ml-5 -mt-5 flex items-center justify-center cursor-pointer text-destructive hover:scale-110 transition-transform"
+							className="absolute w-6 h-6 -ml-3 -mt-3 sm:w-10 sm:h-10 sm:-ml-5 sm:-mt-5 flex items-center justify-center cursor-pointer text-destructive hover:scale-110 transition-transform"
 							style={{
 								left: `${pin.x}%`,
 								top: `${pin.y}%`,
@@ -193,7 +206,7 @@ export function PdfPlanViewer({
 							}}
 							aria-label={`Defect pin ${pin.id}`}
 						>
-							<MapPin className="h-10 w-10 drop-shadow-lg" />
+							<MapPin className="h-6 w-6 sm:h-10 sm:w-10 drop-shadow-lg" />
 						</button>
 					))}
 				</div>

@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { MapPin } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -20,20 +21,6 @@ interface DefectPinDropperProps {
   onPinClick?: (pin: DefectPin) => void;
   isDropMode?: boolean;
 }
-
-const priorityColors: Record<string, string> = {
-  low: 'bg-blue-500',
-  medium: 'bg-amber-500',
-  high: 'bg-orange-500',
-  critical: 'bg-red-600',
-};
-
-const statusRing: Record<string, string> = {
-  open: 'ring-red-400',
-  in_progress: 'ring-amber-400',
-  resolved: 'ring-green-400',
-  closed: 'ring-gray-400',
-};
 
 export default function DefectPinDropper({
   imageUrl,
@@ -166,23 +153,21 @@ export default function DefectPinDropper({
             draggable={false}
           />
 
-          {/* Existing pins */}
+          {/* Existing pins - MapPin style aligned with PdfPlanViewer */}
           {pins.map((pin) => (
             <Tooltip key={pin.id}>
               <TooltipTrigger asChild>
                 <button
-                  className={cn(
-                    'absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 shadow-lg transition-transform hover:scale-125 z-10',
-                    priorityColors[pin.priority],
-                    statusRing[pin.status]
-                  )}
+                  type="button"
+                  className="absolute w-6 h-6 -ml-3 -mt-3 sm:w-10 sm:h-10 sm:-ml-5 sm:-mt-5 flex items-center justify-center cursor-pointer text-destructive hover:scale-110 transition-transform drop-shadow-lg z-10"
                   style={{ left: `${pin.pin_x}%`, top: `${pin.pin_y}%` }}
                   onClick={(e) => {
                     e.stopPropagation();
                     onPinClick?.(pin);
                   }}
+                  aria-label={pin.title}
                 >
-                  <span className="sr-only">{pin.title}</span>
+                  <MapPin className="h-6 w-6 sm:h-10 sm:w-10" />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-[200px]">
@@ -195,12 +180,14 @@ export default function DefectPinDropper({
             </Tooltip>
           ))}
 
-          {/* Preview pin while in drop mode */}
+          {/* Preview pin while in drop mode - MapPin style */}
           {isDropMode && previewPin && (
             <div
-              className="absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/60 ring-2 ring-primary animate-pulse pointer-events-none z-20"
+              className="absolute w-6 h-6 -ml-3 -mt-3 sm:w-10 sm:h-10 sm:-ml-5 sm:-mt-5 flex items-center justify-center pointer-events-none z-20 text-primary/70 animate-pulse drop-shadow-lg"
               style={{ left: `${previewPin.x}%`, top: `${previewPin.y}%` }}
-            />
+            >
+              <MapPin className="h-6 w-6 sm:h-10 sm:w-10" />
+            </div>
           )}
 
           {isDropMode && (
