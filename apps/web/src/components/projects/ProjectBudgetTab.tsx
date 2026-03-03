@@ -479,7 +479,7 @@ export default function ProjectBudgetTab({
 		s === "invoice" ? "default" : s === "milestone" ? "secondary" : "outline";
 
 	return (
-		<div className="space-y-6">
+		<div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
 			{/* Summary cards */}
 			<div className="grid grid-cols-2 gap-4 md:grid-cols-4">
 				<Card className="bg-linear-to-br from-sky-100/80 to-sky-50/40 dark:from-sky-500/10 dark:to-sky-500/5">
@@ -563,11 +563,12 @@ export default function ProjectBudgetTab({
 			</div>
 
 			{/* Budget table */}
-			<Card>
-				<CardHeader className="flex flex-row items-center justify-between pb-4">
-					<CardTitle className="text-lg">Budget line items</CardTitle>
+			<Card className="min-w-0">
+				<CardHeader className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+					<CardTitle className="text-lg min-w-0">Budget line items</CardTitle>
 					<Button
 						size="sm"
+						className="shrink-0 w-full sm:w-auto"
 						onClick={() => {
 							setCategoryName("");
 							setCategoryDialog({ open: true });
@@ -613,22 +614,22 @@ export default function ProjectBudgetTab({
 									>
 										<div className="rounded-lg border">
 											<CollapsibleTrigger asChild>
-												<div className="flex cursor-pointer items-center justify-between px-4 py-3 transition-colors hover:bg-muted/50">
-													<div className="flex items-center gap-2">
+												<div className="flex min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-muted/50">
+													<div className="flex min-w-0 items-center gap-2">
 														{isOpen ? (
-															<ChevronDown className="h-4 w-4" />
+															<ChevronDown className="h-4 w-4 shrink-0" />
 														) : (
-															<ChevronRight className="h-4 w-4" />
+															<ChevronRight className="h-4 w-4 shrink-0" />
 														)}
-														<span className="font-semibold">{cat.name}</span>
+														<span className="min-w-0 truncate font-semibold">{cat.name}</span>
 														<Badge
 															variant="secondary"
-															className="text-xs"
+															className="text-xs shrink-0"
 														>
 															{catItems.length} items
 														</Badge>
 													</div>
-													<div className="flex items-center gap-4">
+													<div className="flex shrink-0 items-center gap-2 sm:gap-4">
 														<div className="text-right text-sm">
 															<span className="font-semibold">
 																${catBudget.toLocaleString()}
@@ -677,161 +678,292 @@ export default function ProjectBudgetTab({
 											</CollapsibleTrigger>
 											<CollapsibleContent>
 												<div className="border-t">
-													<Table>
-														<TableHeader>
-															<TableRow>
-																<TableHead className="w-[100px]">
-																	Code
-																</TableHead>
-																<TableHead>Description</TableHead>
-																<TableHead className="text-right w-[120px]">
-																	Budgeted
-																</TableHead>
-																<TableHead className="text-right w-[120px]">
-																	Actual
-																</TableHead>
-																<TableHead className="text-right w-[120px]">
-																	Variance
-																</TableHead>
-																<TableHead className="text-right w-[80px]">
-																	Actions
-																</TableHead>
-															</TableRow>
-														</TableHeader>
-														<TableBody>
-															{catItems.length === 0 ? (
-																<TableRow>
-																	<TableCell
-																		colSpan={6}
-																		className="text-muted-foreground py-6 text-center"
+													{/* Mobile: card list */}
+													<div className="space-y-2 px-3 py-3 md:hidden">
+														{catItems.length === 0 ? (
+															<p className="text-muted-foreground py-6 text-center text-sm">
+																No line items yet
+															</p>
+														) : (
+															catItems.map((item) => {
+																const mods = itemModifications(item.id);
+																const itemActual = getItemActual(item.id);
+																const itemVariance =
+																	Number(item.budgeted_amount) - itemActual;
+																const itemPct =
+																	Number(item.budgeted_amount) > 0
+																		? (itemActual /
+																				Number(item.budgeted_amount)) *
+																			100
+																		: 0;
+																return (
+																	<div
+																		key={item.id}
+																		className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3"
 																	>
-																		No line items yet
-																	</TableCell>
-																</TableRow>
-															) : (
-																catItems.map((item) => {
-																	const mods = itemModifications(item.id);
-																	const itemActual = getItemActual(item.id);
-																	const itemVariance =
-																		Number(item.budgeted_amount) - itemActual;
-																	const itemPct =
-																		Number(item.budgeted_amount) > 0
-																			? (itemActual /
-																					Number(item.budgeted_amount)) *
-																				100
-																			: 0;
-																	return (
-																		<TableRow key={item.id}>
-																			<TableCell className="font-mono text-sm">
+																		<div className="flex flex-wrap items-center justify-between gap-2">
+																			<span className="font-mono text-sm">
 																				{item.cost_code || "—"}
-																			</TableCell>
-																			<TableCell>
-																				<div>{item.description}</div>
-																				{item.notes && (
-																					<div className="text-muted-foreground mt-0.5 text-xs">
-																						{item.notes}
+																			</span>
+																			<div className="flex items-center gap-1">
+																				<Button
+																					size="sm"
+																					variant="ghost"
+																					className="h-7 w-7 p-0"
+																					title="Modify budget"
+																					onClick={() => {
+																						setModifyForm({
+																							new_amount: item.budgeted_amount.toString(),
+																							reason: "",
+																						});
+																						setModifyDialog({
+																							open: true,
+																							item,
+																						});
+																					}}
+																				>
+																					<DollarSign className="h-3.5 w-3.5" />
+																				</Button>
+																				<Button
+																					size="sm"
+																					variant="ghost"
+																					className="h-7 w-7 p-0"
+																					onClick={() => {
+																						setItemForm({
+																							cost_code: item.cost_code,
+																							description: item.description,
+																							budgeted_amount:
+																								item.budgeted_amount.toString(),
+																							notes: item.notes || "",
+																						});
+																						setItemDialog({
+																							open: true,
+																							categoryId: item.category_id,
+																							editing: item,
+																						});
+																					}}
+																				>
+																					<Pencil className="h-3.5 w-3.5" />
+																				</Button>
+																				<Button
+																					size="sm"
+																					variant="ghost"
+																					className="text-destructive h-7 w-7 p-0"
+																					onClick={() => deleteItem(item.id)}
+																				>
+																					<Trash2 className="h-3.5 w-3.5" />
+																				</Button>
+																			</div>
+																		</div>
+																		<div className="min-w-0">
+																			<div className="font-medium">{item.description}</div>
+																			{item.notes && (
+																				<div className="text-muted-foreground mt-0.5 text-xs">
+																					{item.notes}
+																				</div>
+																			)}
+																			{Number(item.budgeted_amount) > 0 && (
+																				<Progress
+																					value={Math.min(itemPct, 100)}
+																					className="mt-1.5 h-1.5"
+																				/>
+																			)}
+																		</div>
+																		<div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+																			<span>
+																				Budgeted: $
+																				{Number(item.budgeted_amount).toLocaleString()}
+																				{mods.length > 0 && (
+																					<Button
+																						size="sm"
+																						variant="ghost"
+																						className="ml-1 h-5 w-5 p-0"
+																						onClick={() =>
+																							setHistoryDialog({
+																								open: true,
+																								itemId: item.id,
+																								itemDesc: item.description,
+																							})
+																						}
+																					>
+																						<History className="text-muted-foreground h-3 w-3" />
+																					</Button>
+																				)}
+																			</span>
+																			<span>Actual: ${itemActual.toLocaleString()}</span>
+																			<span
+																				className={
+																					itemVariance < 0 ? "font-medium text-destructive" : ""
+																				}
+																			>
+																				Variance: {itemVariance < 0 ? "-" : ""}$
+																				{Math.abs(itemVariance).toLocaleString()}
+																			</span>
+																		</div>
+																	</div>
+																);
+															})
+														)}
+													</div>
+
+													{/* Desktop: table */}
+													<div className="hidden md:block">
+														<Table>
+															<TableHeader>
+																<TableRow>
+																	<TableHead className="w-[100px]">
+																		Code
+																	</TableHead>
+																	<TableHead>Description</TableHead>
+																	<TableHead className="text-right w-[120px]">
+																		Budgeted
+																	</TableHead>
+																	<TableHead className="text-right w-[120px]">
+																		Actual
+																	</TableHead>
+																	<TableHead className="text-right w-[120px]">
+																		Variance
+																	</TableHead>
+																	<TableHead className="text-right w-[80px]">
+																		Actions
+																	</TableHead>
+																</TableRow>
+															</TableHeader>
+															<TableBody>
+																{catItems.length === 0 ? (
+																	<TableRow>
+																		<TableCell
+																			colSpan={6}
+																			className="text-muted-foreground py-6 text-center"
+																		>
+																			No line items yet
+																		</TableCell>
+																	</TableRow>
+																) : (
+																	catItems.map((item) => {
+																		const mods = itemModifications(item.id);
+																		const itemActual = getItemActual(item.id);
+																		const itemVariance =
+																			Number(item.budgeted_amount) - itemActual;
+																		const itemPct =
+																			Number(item.budgeted_amount) > 0
+																				? (itemActual /
+																						Number(item.budgeted_amount)) *
+																					100
+																				: 0;
+																		return (
+																			<TableRow key={item.id}>
+																				<TableCell className="font-mono text-sm">
+																					{item.cost_code || "—"}
+																				</TableCell>
+																				<TableCell>
+																					<div>{item.description}</div>
+																					{item.notes && (
+																						<div className="text-muted-foreground mt-0.5 text-xs">
+																							{item.notes}
+																						</div>
+																					)}
+																					{Number(item.budgeted_amount) > 0 && (
+																						<Progress
+																							value={Math.min(itemPct, 100)}
+																							className="mt-1.5 h-1.5"
+																						/>
+																					)}
+																				</TableCell>
+																				<TableCell className="text-right font-medium">
+																					<div className="flex items-center justify-end gap-1">
+																						$
+																						{Number(
+																							item.budgeted_amount,
+																						).toLocaleString()}
+																						{mods.length > 0 && (
+																							<Button
+																								size="sm"
+																								variant="ghost"
+																								className="h-5 w-5 p-0"
+																								onClick={() =>
+																									setHistoryDialog({
+																										open: true,
+																										itemId: item.id,
+																										itemDesc: item.description,
+																									})
+																								}
+																							>
+																								<History className="text-muted-foreground h-3 w-3" />
+																							</Button>
+																						)}
 																					</div>
-																				)}
-																				{Number(item.budgeted_amount) > 0 && (
-																					<Progress
-																						value={Math.min(itemPct, 100)}
-																						className="mt-1.5 h-1.5"
-																					/>
-																				)}
-																			</TableCell>
-																			<TableCell className="text-right font-medium">
-																				<div className="flex items-center justify-end gap-1">
+																				</TableCell>
+																				<TableCell className="text-right">
 																					$
-																					{Number(
-																						item.budgeted_amount,
+																					{itemActual.toLocaleString()}
+																				</TableCell>
+																				<TableCell
+																					className={`text-right font-medium ${itemVariance < 0 ? "text-destructive" : ""}`}
+																				>
+																					{itemVariance < 0 ? "-" : ""}$
+																					{Math.abs(
+																						itemVariance,
 																					).toLocaleString()}
-																					{mods.length > 0 && (
+																				</TableCell>
+																				<TableCell className="text-right">
+																					<div className="flex items-center justify-end gap-0.5">
 																						<Button
 																							size="sm"
 																							variant="ghost"
-																							className="h-5 w-5 p-0"
-																							onClick={() =>
-																								setHistoryDialog({
+																							className="h-7 w-7 p-0"
+																							title="Modify budget"
+																							onClick={() => {
+																								setModifyForm({
+																									new_amount: item.budgeted_amount.toString(),
+																									reason: "",
+																								});
+																								setModifyDialog({
 																									open: true,
-																									itemId: item.id,
-																									itemDesc: item.description,
-																								})
-																							}
+																									item,
+																								});
+																							}}
 																						>
-																							<History className="text-muted-foreground h-3 w-3" />
+																							<DollarSign className="h-3.5 w-3.5" />
 																						</Button>
-																					)}
-																				</div>
-																			</TableCell>
-																			<TableCell className="text-right">
-																				$
-																				{itemActual.toLocaleString()}
-																			</TableCell>
-																			<TableCell
-																				className={`text-right font-medium ${itemVariance < 0 ? "text-destructive" : ""}`}
-																			>
-																				{itemVariance < 0 ? "-" : ""}$
-																				{Math.abs(
-																					itemVariance,
-																				).toLocaleString()}
-																			</TableCell>
-																			<TableCell className="text-right">
-																				<div className="flex items-center justify-end gap-0.5">
-																					<Button
-																						size="sm"
-																						variant="ghost"
-																						className="h-7 w-7 p-0"
-																						title="Modify budget"
-																						onClick={() => {
-																							setModifyForm({
-																								new_amount: item.budgeted_amount.toString(),
-																								reason: "",
-																							});
-																							setModifyDialog({
-																								open: true,
-																								item,
-																							});
-																						}}
-																					>
-																						<DollarSign className="h-3.5 w-3.5" />
-																					</Button>
-																					<Button
-																						size="sm"
-																						variant="ghost"
-																						className="h-7 w-7 p-0"
-																						onClick={() => {
-																							setItemForm({
-																								cost_code: item.cost_code,
-																								description: item.description,
-																								budgeted_amount:
-																									item.budgeted_amount.toString(),
-																								notes: item.notes || "",
-																							});
-																							setItemDialog({
-																								open: true,
-																								categoryId: item.category_id,
-																								editing: item,
-																							});
-																						}}
-																					>
-																						<Pencil className="h-3.5 w-3.5" />
-																					</Button>
-																					<Button
-																						size="sm"
-																						variant="ghost"
-																						className="text-destructive h-7 w-7 p-0"
-																						onClick={() => deleteItem(item.id)}
-																					>
-																						<Trash2 className="h-3.5 w-3.5" />
-																					</Button>
-																				</div>
-																			</TableCell>
-																		</TableRow>
-																	);
-																})
-															)}
-														</TableBody>
-													</Table>
+																						<Button
+																							size="sm"
+																							variant="ghost"
+																							className="h-7 w-7 p-0"
+																							onClick={() => {
+																								setItemForm({
+																									cost_code: item.cost_code,
+																									description: item.description,
+																									budgeted_amount:
+																										item.budgeted_amount.toString(),
+																									notes: item.notes || "",
+																								});
+																								setItemDialog({
+																									open: true,
+																									categoryId: item.category_id,
+																									editing: item,
+																								});
+																							}}
+																						>
+																							<Pencil className="h-3.5 w-3.5" />
+																						</Button>
+																						<Button
+																							size="sm"
+																							variant="ghost"
+																							className="text-destructive h-7 w-7 p-0"
+																							onClick={() => deleteItem(item.id)}
+																						>
+																							<Trash2 className="h-3.5 w-3.5" />
+																						</Button>
+																					</div>
+																				</TableCell>
+																			</TableRow>
+																		);
+																	})
+																)}
+															</TableBody>
+														</Table>
+													</div>
 													<div className="border-t px-4 py-2">
 														<Button
 															size="sm"
@@ -866,7 +998,7 @@ export default function ProjectBudgetTab({
 
 			{/* Unlinked costs */}
 			{unlinkedCosts.length > 0 && items.length > 0 && (
-				<Card>
+				<Card className="min-w-0">
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2 text-lg">
 							<LinkIcon className="h-5 w-5" />
@@ -877,52 +1009,87 @@ export default function ProjectBudgetTab({
 						</p>
 					</CardHeader>
 					<CardContent>
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Source</TableHead>
-									<TableHead>Description</TableHead>
-									<TableHead className="text-right">Amount</TableHead>
-									<TableHead className="w-[80px] text-right">Action</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{unlinkedCosts.slice(0, 20).map((cost) => (
-									<TableRow key={`${cost.source}-${cost.id}`}>
-										<TableCell>
-											<Badge
-												variant={sourceBadgeVariant(cost.source)}
-												className="text-xs"
-											>
-												{sourceLabel(cost.source)}
-											</Badge>
-										</TableCell>
-										<TableCell className="text-sm">
-											{cost.description}
-										</TableCell>
-										<TableCell className="text-right font-medium">
-											${cost.amount.toLocaleString()}
-										</TableCell>
-										<TableCell className="text-right">
-											<Button
-												size="sm"
-												variant="outline"
-												className="h-7 text-xs"
-												onClick={() => {
-													setLinkItemId(
-														cost.budget_item_id ?? "none",
-													);
-													setLinkDialog({ open: true, cost });
-												}}
-											>
-												<LinkIcon className="mr-1 h-3 w-3" />
-												Link
-											</Button>
-										</TableCell>
+						{/* Mobile: card list */}
+						<div className="space-y-2 md:hidden">
+							{unlinkedCosts.slice(0, 20).map((cost) => (
+								<div
+									key={`${cost.source}-${cost.id}`}
+									className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between"
+								>
+									<div className="min-w-0 flex-1">
+										<Badge
+											variant={sourceBadgeVariant(cost.source)}
+											className="text-xs"
+										>
+											{sourceLabel(cost.source)}
+										</Badge>
+										<p className="mt-1 text-sm">{cost.description}</p>
+										<p className="font-medium">${cost.amount.toLocaleString()}</p>
+									</div>
+									<Button
+										size="sm"
+										variant="outline"
+										className="h-7 shrink-0 text-xs"
+										onClick={() => {
+											setLinkItemId(cost.budget_item_id ?? "none");
+											setLinkDialog({ open: true, cost });
+										}}
+									>
+										<LinkIcon className="mr-1 h-3 w-3" />
+										Link
+									</Button>
+								</div>
+							))}
+						</div>
+						{/* Desktop: table */}
+						<div className="hidden md:block">
+							<Table>
+								<TableHeader>
+									<TableRow>
+										<TableHead>Source</TableHead>
+										<TableHead>Description</TableHead>
+										<TableHead className="text-right">Amount</TableHead>
+										<TableHead className="w-[80px] text-right">Action</TableHead>
 									</TableRow>
-								))}
-							</TableBody>
-						</Table>
+								</TableHeader>
+								<TableBody>
+									{unlinkedCosts.slice(0, 20).map((cost) => (
+										<TableRow key={`${cost.source}-${cost.id}`}>
+											<TableCell>
+												<Badge
+													variant={sourceBadgeVariant(cost.source)}
+													className="text-xs"
+												>
+													{sourceLabel(cost.source)}
+												</Badge>
+											</TableCell>
+											<TableCell className="text-sm">
+												{cost.description}
+											</TableCell>
+											<TableCell className="text-right font-medium">
+												${cost.amount.toLocaleString()}
+											</TableCell>
+											<TableCell className="text-right">
+												<Button
+													size="sm"
+													variant="outline"
+													className="h-7 text-xs"
+													onClick={() => {
+														setLinkItemId(
+															cost.budget_item_id ?? "none",
+														);
+														setLinkDialog({ open: true, cost });
+													}}
+												>
+													<LinkIcon className="mr-1 h-3 w-3" />
+													Link
+												</Button>
+											</TableCell>
+										</TableRow>
+									))}
+								</TableBody>
+							</Table>
+						</div>
 						{unlinkedCosts.length > 20 && (
 							<p className="text-muted-foreground mt-2 text-center text-sm">
 								Showing 20 of {unlinkedCosts.length} unlinked costs
@@ -934,7 +1101,7 @@ export default function ProjectBudgetTab({
 
 			{/* Job → budget item mappings */}
 			{items.length > 0 && jobMappings.length > 0 && (
-				<Card>
+				<Card className="min-w-0">
 					<CardHeader
 						className="cursor-pointer"
 						onClick={() => setShowJobMappings((p) => !p)}
@@ -955,66 +1122,108 @@ export default function ProjectBudgetTab({
 					</CardHeader>
 					{showJobMappings && (
 						<CardContent>
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Job</TableHead>
-										<TableHead>Trade</TableHead>
-										<TableHead>Default budget item</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{jobMappings.map((job) => (
-										<TableRow key={job.id}>
-											<TableCell className="font-medium">
-												{job.title}
-											</TableCell>
-											<TableCell className="text-muted-foreground text-sm">
-												{job.trade_type?.replace(/_/g, " ") || "—"}
-											</TableCell>
-											<TableCell>
-												<Select
-													value={
-														job.default_budget_item_id || "none"
-													}
-													onValueChange={(v) =>
-														saveJobMapping(
-															job.id,
-															v === "none" ? null : v,
-														)
-													}
-												>
-													<SelectTrigger className="max-w-xs w-full">
-														<SelectValue placeholder="Not mapped" />
-													</SelectTrigger>
-													<SelectContent>
-														<SelectItem value="none">
-															Not mapped
+							{/* Mobile: card list */}
+							<div className="space-y-3 md:hidden">
+								{jobMappings.map((job) => (
+									<div
+										key={job.id}
+										className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3"
+									>
+										<div className="font-medium">{job.title}</div>
+										<p className="text-muted-foreground text-sm">
+											{job.trade_type?.replace(/_/g, " ") || "—"}
+										</p>
+										<Select
+											value={job.default_budget_item_id || "none"}
+											onValueChange={(v) =>
+												saveJobMapping(job.id, v === "none" ? null : v)
+											}
+										>
+											<SelectTrigger className="w-full">
+												<SelectValue placeholder="Not mapped" />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="none">Not mapped</SelectItem>
+												{categories.map((cat) => {
+													const catItems = items.filter(
+														(i) => i.category_id === cat.id,
+													);
+													return catItems.map((item) => (
+														<SelectItem key={item.id} value={item.id}>
+															{cat.name} →{" "}
+															{item.cost_code ? `[${item.cost_code}] ` : ""}
+															{item.description}
 														</SelectItem>
-														{categories.map((cat) => {
-															const catItems = items.filter(
-																(i) => i.category_id === cat.id,
-															);
-															return catItems.map((item) => (
-																<SelectItem
-																	key={item.id}
-																	value={item.id}
-																>
-																	{cat.name} →{" "}
-																	{item.cost_code
-																		? `[${item.cost_code}] `
-																		: ""}
-																	{item.description}
-																</SelectItem>
-															));
-														})}
-													</SelectContent>
-												</Select>
-											</TableCell>
+													));
+												})}
+											</SelectContent>
+										</Select>
+									</div>
+								))}
+							</div>
+							{/* Desktop: table */}
+							<div className="hidden md:block">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Job</TableHead>
+											<TableHead>Trade</TableHead>
+											<TableHead>Default budget item</TableHead>
 										</TableRow>
-									))}
-								</TableBody>
-							</Table>
+									</TableHeader>
+									<TableBody>
+										{jobMappings.map((job) => (
+											<TableRow key={job.id}>
+												<TableCell className="font-medium">
+													{job.title}
+												</TableCell>
+												<TableCell className="text-muted-foreground text-sm">
+													{job.trade_type?.replace(/_/g, " ") || "—"}
+												</TableCell>
+												<TableCell>
+													<Select
+														value={
+															job.default_budget_item_id || "none"
+														}
+														onValueChange={(v) =>
+															saveJobMapping(
+																job.id,
+																v === "none" ? null : v,
+															)
+														}
+													>
+														<SelectTrigger className="max-w-xs w-full">
+															<SelectValue placeholder="Not mapped" />
+														</SelectTrigger>
+														<SelectContent>
+															<SelectItem value="none">
+																Not mapped
+															</SelectItem>
+															{categories.map((cat) => {
+																const catItems = items.filter(
+																	(i) => i.category_id === cat.id,
+																);
+																return catItems.map((item) => (
+																	<SelectItem
+																		key={item.id}
+																		value={item.id}
+																	>
+																		{cat.name} →{" "}
+																		{item.cost_code
+																			? `[${item.cost_code}] `
+																			: ""}
+																		{item.description}
+																	</SelectItem>
+																));
+															})}
+														</SelectContent>
+													</Select>
+												</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</div>
 						</CardContent>
 					)}
 				</Card>

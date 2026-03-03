@@ -36,7 +36,7 @@ interface SidebarProps {
 function PortalHeaderRow({ type }: { type: "builder" | "subcontractor" }) {
   const { profile, signOut, isAdmin } = useAuth()
   const { openMobile, setOpenMobile } = useSidebar()
-  const homeHref = type === "builder" ? "/builder/dashboard" : "/subcontractor/dashboard"
+  const homeHref = "/"
 
   return (
     <PortalHeader

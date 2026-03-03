@@ -30,6 +30,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { TRADE_TYPE_LABELS } from '@/lib/types';
 import type { SiteDiaryEntry, SiteDiaryAttendee } from '@/hooks/useCalendar';
 import SiteDiaryPhotoUploader from './SiteDiaryPhotoUploader';
+import SiteDiaryNoteTemplates from './SiteDiaryNoteTemplates';
 
 // Generate time options from 5am to 10pm in 15-minute increments
 const generateTimeOptions = () => {
@@ -412,13 +413,20 @@ export default function SiteDiaryDialog({
 
               {/* Notes */}
               <div className="space-y-2">
-                <Label htmlFor="diary-notes">Site Notes</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="diary-notes">Site Notes</Label>
+                  <SiteDiaryNoteTemplates
+                    type="builder"
+                    currentNotes={notes}
+                    onApplyTemplate={setNotes}
+                  />
+                </div>
                 <Textarea
                   id="diary-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Add notes about work completed, issues, delays, etc."
-                  rows={3}
+                  rows={6}
                 />
               </div>
 

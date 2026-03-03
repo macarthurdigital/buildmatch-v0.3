@@ -12,6 +12,7 @@ import {
 	DollarSign,
 	FileText,
 	FolderOpen,
+	Image,
 	MapPin,
 	Plus,
 	Receipt,
@@ -116,7 +117,9 @@ export default function ProjectDetail() {
 	const project = projectQuery.data ?? null;
 	const jobs = jobsQuery.data ?? [];
 	const invoiceCount = invoiceCountQuery.data ?? 0;
+	const [mainTab, setMainTab] = useState<string>("jobs");
 	const [contractsSubTab, setContractsSubTab] = useState<"invoicing" | "timesheets">("invoicing");
+	const [documentType, setDocumentType] = useState<"plans" | "schedules" | "photos">("plans");
 	const loading =
 		projectQuery.isLoading || jobsQuery.isLoading || invoiceCountQuery.isLoading;
 	const error = projectQuery.error || jobsQuery.error || invoiceCountQuery.error;
@@ -259,7 +262,7 @@ export default function ProjectDetail() {
 	const completedJobs = jobs.filter((j) => j.status === "completed");
 
 	return (
-		<div className="space-y-6 ">
+		<div className="space-y-6 min-w-0 max-w-full overflow-x-hidden">
 				{/* Header */}
 				<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 					<div className="flex items-start gap-4">
@@ -356,8 +359,28 @@ export default function ProjectDetail() {
 				)}
 
 				{/* Tabs for Jobs, Documents, Invoices, Defects, Reports, Budget */}
-				<Tabs defaultValue="jobs">
-					<TabsList className="flex-wrap">
+				<Tabs value={mainTab} onValueChange={setMainTab}>
+					{/* Mobile: dropdown for main tab */}
+					<div className="mb-4 w-full sm:hidden">
+						<Select value={mainTab} onValueChange={setMainTab}>
+							<SelectTrigger className="w-full">
+								<SelectValue placeholder="Section" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="jobs">Jobs ({jobs.length})</SelectItem>
+								<SelectItem value="site-diary">Site Diary</SelectItem>
+								<SelectItem value="documents">Documents & Photos</SelectItem>
+								<SelectItem value="invoices">
+									Contracts & Invoicing ({invoiceCount})
+								</SelectItem>
+								<SelectItem value="defects">Defects</SelectItem>
+								<SelectItem value="reports">Reports</SelectItem>
+								<SelectItem value="budget">$ Budget</SelectItem>
+							</SelectContent>
+						</Select>
+					</div>
+					{/* Desktop: tab list */}
+					<TabsList className="hidden sm:flex flex-wrap">
 						<TabsTrigger value="jobs">Jobs ({jobs.length})</TabsTrigger>
 						<TabsTrigger value="site-diary">
 							<Calendar className="mr-2 h-4 w-4" />
@@ -496,32 +519,70 @@ export default function ProjectDetail() {
 					</TabsContent>
 
 					<TabsContent value="documents" className="mt-6">
-						<div className="grid gap-6 md:grid-cols-3">
-							<ProjectDocumentSection
-								type="plans"
-								documents={project.plans}
-								onDocumentsChange={(docs) =>
-									updateProjectDocuments("plans", docs)
-								}
-								projectId={project.id}
-							/>
-							<ProjectDocumentSection
-								type="schedules"
-								documents={project.schedules}
-								onDocumentsChange={(docs) =>
-									updateProjectDocuments("schedules", docs)
-								}
-								projectId={project.id}
-							/>
-							<ProjectDocumentSection
-								type="photos"
-								documents={project.photos}
-								onDocumentsChange={(docs) =>
-									updateProjectDocuments("photos", docs)
-								}
-								projectId={project.id}
-							/>
-						</div>
+						<Tabs
+							value={documentType}
+							onValueChange={(v) =>
+								setDocumentType(
+									v === "schedules" ? "schedules" : v === "photos" ? "photos" : "plans",
+								)
+							}
+							className="w-full"
+						>
+							<div className="mb-4 w-full sm:hidden">
+								<Select
+									value={documentType}
+									onValueChange={(v) =>
+										setDocumentType(
+											v === "schedules"
+												? "schedules"
+												: v === "photos"
+													? "photos"
+													: "plans",
+										)
+									}
+								>
+									<SelectTrigger className="w-full">
+										<SelectValue placeholder="Document type" />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="plans">Plans</SelectItem>
+										<SelectItem value="schedules">Schedules</SelectItem>
+										<SelectItem value="photos">Photos</SelectItem>
+									</SelectContent>
+								</Select>
+							</div>
+							<TabsList className="mb-4 hidden sm:inline-flex">
+								<TabsTrigger value="plans">
+									<FileText className="mr-2 h-4 w-4" />
+									Plans
+								</TabsTrigger>
+								<TabsTrigger value="schedules">
+									<Calendar className="mr-2 h-4 w-4" />
+									Schedules
+								</TabsTrigger>
+								<TabsTrigger value="photos">
+									<Image className="mr-2 h-4 w-4" />
+									Photos
+								</TabsTrigger>
+							</TabsList>
+							<div className="mt-4 sm:mt-4">
+								<ProjectDocumentSection
+									type={documentType}
+									documents={
+										documentType === "plans"
+											? project.plans
+											: documentType === "schedules"
+												? project.schedules
+												: project.photos
+									}
+									onDocumentsChange={(docs) =>
+										updateProjectDocuments(documentType, docs)
+									}
+									projectId={project.id}
+									variant="fullWidth"
+								/>
+							</div>
+						</Tabs>
 					</TabsContent>
 
 					<TabsContent value="defects" className="mt-6">

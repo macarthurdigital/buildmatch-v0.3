@@ -55,12 +55,12 @@ export default function ProjectReportTab({ projectId, projectName }: ProjectRepo
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
+    <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground min-w-0">
           Generate professional status reports to share with your clients.
         </p>
-        <Button onClick={() => setGenerateOpen(true)}>
+        <Button onClick={() => setGenerateOpen(true)} className="shrink-0 w-full sm:w-auto">
           <Plus className="h-4 w-4 mr-2" />
           Generate Report
         </Button>
@@ -81,13 +81,13 @@ export default function ProjectReportTab({ projectId, projectName }: ProjectRepo
           {reports.map((report) => {
             const data = report.report_data as any;
             return (
-              <Card key={report.id} className="hover:shadow-md transition-shadow">
+              <Card key={report.id} className="hover:shadow-md transition-shadow min-w-0">
                 <CardContent className="p-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
+                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 flex min-w-0 flex-wrap items-center gap-2">
                         <FileText className="h-4 w-4 text-primary shrink-0" />
-                        <h3 className="font-semibold text-sm">
+                        <h3 className="font-semibold text-sm min-w-0 truncate">
                           {format(new Date(report.report_month), 'MMMM yyyy')} Report
                         </h3>
                         <Badge
@@ -100,11 +100,11 @@ export default function ProjectReportTab({ projectId, projectName }: ProjectRepo
                         >
                           {report.status}
                         </Badge>
-                        <Badge variant="outline" className="text-xs">
+                        <Badge variant="outline" className="text-xs shrink-0">
                           {report.generated_type}
                         </Badge>
                       </div>
-                      <div className="flex gap-3 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         {data?.totalBudget != null && (
                           <span>Budget: ${Number(data.totalBudget).toLocaleString()}</span>
                         )}
@@ -116,7 +116,7 @@ export default function ProjectReportTab({ projectId, projectName }: ProjectRepo
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {report.status === 'draft' && (
                         <Button size="sm" variant="outline" onClick={() => handlePublish(report.id)}>
                           Publish

@@ -15,6 +15,7 @@ import {
 import { useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -63,6 +64,14 @@ import {
 	getUserIdFromProfileId,
 } from "@/lib/notifications";
 import type { ProjectDocument } from "@/lib/projectTypes";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
 import AssignDocumentToJobsDialog from "@/components/projects/AssignDocumentToJobsDialog";
 import SendToDepositoryDialog from "@/components/projects/SendToDepositoryDialog";
 
@@ -71,6 +80,8 @@ interface ProjectDocumentSectionProps {
 	documents: ProjectDocument[];
 	onDocumentsChange: (documents: ProjectDocument[]) => void;
 	projectId: string;
+	/** "card" = wrapped in Card (e.g. accordion); "fullWidth" = no card, table list */
+	variant?: "card" | "fullWidth";
 }
 
 const sectionConfig = {
@@ -105,6 +116,7 @@ export default function ProjectDocumentSection({
 	documents,
 	onDocumentsChange,
 	projectId,
+	variant = "card",
 }: ProjectDocumentSectionProps) {
 	const { user, profile } = useAuth();
 	const [uploading, setUploading] = useState(false);
@@ -481,223 +493,444 @@ export default function ProjectDocumentSection({
 		}
 	};
 
-	return (
-		<Card className="min-w-0">
-			<CardHeader className="px-3 sm:px-6">
-				<CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-					<Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-					{config.title}
-				</CardTitle>
-				<CardDescription>
-					{currentDocuments.length} current document(s)
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="space-y-4 px-3 sm:px-6">
-				{/* Upload + New Revision */}
-				<div className="min-w-0 overflow-hidden rounded-lg border-2 border-dashed p-2 sm:p-4 text-center space-y-2">
-					<p className="mb-2 sm:mb-3 text-muted-foreground text-[10px] sm:text-xs wrap-break-word">
-						{getFileTypeDescription(config.category)}
-					</p>
-					<div className="flex flex-wrap items-center justify-center gap-2">
-						<Button variant="outline" size="sm" disabled={uploading} asChild className="w-full sm:w-auto">
+	const uploadArea = (
+		<div className="min-w-0 overflow-hidden rounded-lg border-2 border-dashed p-2 sm:p-4 text-center space-y-2">
+			<p className="mb-2 sm:mb-3 text-muted-foreground text-[10px] sm:text-xs wrap-break-word">
+				{getFileTypeDescription(config.category)}
+			</p>
+			<div className="flex flex-wrap items-center justify-center gap-2">
+				<Button variant="outline" size="sm" disabled={uploading} asChild className="w-full sm:w-auto">
+					<label className="cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto">
+						{uploading ? (
+							<Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+						) : (
+							<Upload className="h-4 w-4 shrink-0" />
+						)}
+						<span className="truncate">Upload {config.title}</span>
+						<input
+							type="file"
+							className="hidden"
+							accept={config.accept}
+							multiple
+							onChange={(e) => handleFileUpload(e.target.files)}
+						/>
+					</label>
+				</Button>
+				{(type === "plans" || type === "schedules") &&
+					currentDocuments.length > 0 && (
+						<Button variant="secondary" size="sm" disabled={uploading} asChild className="w-full sm:w-auto">
 							<label className="cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto">
-								{uploading ? (
-									<Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-								) : (
-									<Upload className="h-4 w-4 shrink-0" />
-								)}
-								<span className="truncate">Upload {config.title}</span>
+								<RotateCw className="h-4 w-4 shrink-0" />
+								New Revision
 								<input
 									type="file"
 									className="hidden"
 									accept={config.accept}
 									multiple
-									onChange={(e) => handleFileUpload(e.target.files)}
+									onChange={(e) =>
+										handleRevisionFileSelect(e.target.files)
+									}
 								/>
 							</label>
 						</Button>
-						{(type === "plans" || type === "schedules") &&
-							currentDocuments.length > 0 && (
-								<Button variant="secondary" size="sm" disabled={uploading} asChild className="w-full sm:w-auto">
-									<label className="cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto">
-										<RotateCw className="h-4 w-4 shrink-0" />
-										New Revision
-										<input
-											type="file"
-											className="hidden"
-											accept={config.accept}
-											multiple
-											onChange={(e) =>
-												handleRevisionFileSelect(e.target.files)
-											}
-										/>
-									</label>
-								</Button>
-							)}
-					</div>
-				</div>
+					)}
+			</div>
+		</div>
+	);
 
-				{/* Document list — current documents */}
-				<div className="space-y-2">
+	const renderDocActions = (
+		doc: ProjectDocument,
+		opts?: { deleteButtonClassName?: string }
+	) => {
+		const versionChain = getVersionChain(doc.id);
+		const hasHistory = versionChain.length > 0;
+		return (
+			<div className="flex shrink-0 items-center gap-1">
+				{hasHistory && (
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								variant="ghost"
+								size="sm"
+								className="h-7 w-7 p-0"
+								onClick={() =>
+									setExpandedVersionGroupId(
+										expandedVersionGroupId === doc.id ? null : doc.id,
+									)
+								}
+							>
+								<History className="h-4 w-4 text-muted-foreground" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							View version history ({versionChain.length} older)
+						</TooltipContent>
+					</Tooltip>
+				)}
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="h-7 w-7 p-0"
+							onClick={() => {
+								setSelectedDocForAssign(doc);
+								setAssignDialogOpen(true);
+							}}
+						>
+							<Link2 className="h-4 w-4 text-muted-foreground" />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Assign to specific jobs</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="h-7 w-7 p-0"
+							disabled={assigningAll === doc.id}
+							onClick={() => assignToAllJobs(doc)}
+						>
+							{assigningAll === doc.id ? (
+								<Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+							) : (
+								<ListChecks className="h-4 w-4 text-muted-foreground" />
+							)}
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Assign to all jobs</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="h-7 w-7 p-0"
+							onClick={() => {
+								setSelectedDocForDepot(doc);
+								setDepotDialogOpen(true);
+							}}
+						>
+							<FolderInput className="h-4 w-4 text-muted-foreground" />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Send to Depository</TooltipContent>
+				</Tooltip>
+				<a
+					href={doc.url}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="rounded p-1 hover:bg-muted"
+				>
+					<ExternalLink className="h-4 w-4 text-muted-foreground" />
+				</a>
+				<Button
+					variant="ghost"
+					size="sm"
+					className={cn("h-7 w-7 p-0", opts?.deleteButtonClassName)}
+					onClick={() => setDeleteConfirmDoc(doc)}
+				>
+					<X className="h-4 w-4 text-destructive" />
+				</Button>
+			</div>
+		);
+	};
+
+	const previousVersionsBlock = (doc: ProjectDocument) => {
+		const versionChain = getVersionChain(doc.id);
+		const hasHistory = versionChain.length > 0;
+		if (!hasHistory || expandedVersionGroupId !== doc.id) return null;
+		return (
+			<div key={doc.id} className="ml-4 sm:ml-6 space-y-1 border-l-2 border-muted pl-3 mt-2">
+				<p className="text-muted-foreground text-xs font-medium mb-1">
+					Previous versions
+				</p>
+				{versionChain.map((oldDoc) => (
+					<div
+						key={oldDoc.id}
+						className="flex items-center gap-2 sm:gap-3 p-2 rounded-md bg-muted/30 text-muted-foreground"
+					>
+						<Icon className="h-4 w-4 shrink-0" />
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<a
+									href={oldDoc.url}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="text-xs truncate flex-1 hover:underline min-w-0"
+								>
+									{oldDoc.name}
+								</a>
+							</TooltipTrigger>
+							<TooltipContent>{oldDoc.name}</TooltipContent>
+						</Tooltip>
+						<Badge variant="outline" className="text-[10px] shrink-0">
+							v{oldDoc.version ?? 1}
+						</Badge>
+						<span className="text-[10px] shrink-0">
+							{format(new Date(oldDoc.uploaded_at), "dd MMM yyyy")}
+						</span>
+						<a
+							href={oldDoc.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="p-0.5 hover:bg-muted rounded shrink-0"
+						>
+							<ExternalLink className="h-3 w-3" />
+						</a>
+					</div>
+				))}
+			</div>
+		);
+	};
+
+	return (
+		<>
+			{variant === "fullWidth" ? (
+				<div className="space-y-4 min-w-0 w-full max-w-full">
+					<div className="flex items-center gap-2">
+						<Icon className="h-5 w-5 text-primary" />
+						<h3 className="font-semibold text-lg">{config.title}</h3>
+						<span className="text-muted-foreground text-sm">
+							{currentDocuments.length} current document(s)
+						</span>
+					</div>
+					{uploadArea}
 					{currentDocuments.length === 0 ? (
 						<p className="text-muted-foreground text-sm">No {type} uploaded</p>
 					) : (
-						currentDocuments.map((doc) => {
-							const versionChain = getVersionChain(doc.id);
-							const hasHistory = versionChain.length > 0;
-							return (
-								<div key={doc.id} className="space-y-1">
-									<div className="group flex min-w-0 items-center gap-2 sm:gap-3 rounded-lg border p-2 sm:p-3 transition-colors hover:bg-muted/50">
-										<Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
-										<a
-											href={doc.url}
-											target="_blank"
-											rel="noopener noreferrer"
-											className="flex-1 truncate text-sm hover:underline"
-										>
-											{doc.name}
-										</a>
-										{(doc.version ?? 0) > 1 && (
-											<Badge variant="secondary" className="text-xs shrink-0">
-												v{doc.version}
-											</Badge>
-										)}
-										<div className="flex shrink-0 items-center gap-1">
-											{hasHistory && (
+						<>
+							{/* Mobile: stacked list (no table) to avoid overflow */}
+							<div className="space-y-2 md:hidden">
+								{currentDocuments.map((doc) => {
+									const versionChain = getVersionChain(doc.id);
+									const hasHistory = versionChain.length > 0;
+									return (
+										<div key={doc.id} className="space-y-1">
+											<div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border p-3 transition-colors hover:bg-muted/50">
+												<Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
 												<Tooltip>
 													<TooltipTrigger asChild>
-														<Button
-															variant="ghost"
-															size="sm"
-															className="h-7 w-7 p-0"
-															onClick={() =>
-																setExpandedVersionGroupId(
-																	expandedVersionGroupId === doc.id ? null : doc.id,
-																)
-															}
+														<a
+															href={doc.url}
+															target="_blank"
+															rel="noopener noreferrer"
+															className="min-w-0 flex-1 truncate text-sm hover:underline"
 														>
-															<History className="h-4 w-4 text-muted-foreground" />
-														</Button>
+															{doc.name}
+														</a>
 													</TooltipTrigger>
-													<TooltipContent>
-														View version history ({versionChain.length} older)
-													</TooltipContent>
+													<TooltipContent>{doc.name}</TooltipContent>
 												</Tooltip>
-											)}
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<Button
-														variant="ghost"
-														size="sm"
-														className="h-7 w-7 p-0"
-														title="Assign to specific jobs"
-														onClick={() => {
-															setSelectedDocForAssign(doc);
-															setAssignDialogOpen(true);
-														}}
-													>
-														<Link2 className="h-4 w-4 text-muted-foreground" />
-													</Button>
-												</TooltipTrigger>
-												<TooltipContent>Assign to specific jobs</TooltipContent>
-											</Tooltip>
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<Button
-														variant="ghost"
-														size="sm"
-														className="h-7 w-7 p-0"
-														disabled={assigningAll === doc.id}
-														onClick={() => assignToAllJobs(doc)}
-													>
-														{assigningAll === doc.id ? (
-															<Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-														) : (
-															<ListChecks className="h-4 w-4 text-muted-foreground" />
-														)}
-													</Button>
-												</TooltipTrigger>
-												<TooltipContent>Assign to all jobs</TooltipContent>
-											</Tooltip>
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<Button
-														variant="ghost"
-														size="sm"
-														className="h-7 w-7 p-0"
-														onClick={() => {
-															setSelectedDocForDepot(doc);
-															setDepotDialogOpen(true);
-														}}
-													>
-														<FolderInput className="h-4 w-4 text-muted-foreground" />
-													</Button>
-												</TooltipTrigger>
-												<TooltipContent>Send to Depository</TooltipContent>
-											</Tooltip>
-											<a
-												href={doc.url}
-												target="_blank"
-												rel="noopener noreferrer"
-												className="rounded p-1 hover:bg-muted"
-											>
-												<ExternalLink className="h-4 w-4 text-muted-foreground" />
-											</a>
-											<Button
-												variant="ghost"
-												size="sm"
-												className="h-7 w-7 p-0 opacity-0 transition-opacity group-hover:opacity-100"
-												onClick={() => setDeleteConfirmDoc(doc)}
-											>
-												<X className="h-4 w-4 text-destructive" />
-											</Button>
-										</div>
-									</div>
-
-									{/* Version history expansion */}
-									{hasHistory && expandedVersionGroupId === doc.id && (
-										<div className="ml-4 sm:ml-6 space-y-1 border-l-2 border-muted pl-3">
-											<p className="text-muted-foreground text-xs font-medium mb-1">
-												Previous versions
-											</p>
-											{versionChain.map((oldDoc) => (
-												<div
-													key={oldDoc.id}
-													className="flex items-center gap-2 sm:gap-3 p-2 rounded-md bg-muted/30 text-muted-foreground"
-												>
-													<Icon className="h-4 w-4 shrink-0" />
-													<a
-														href={oldDoc.url}
-														target="_blank"
-														rel="noopener noreferrer"
-														className="text-xs truncate flex-1 hover:underline"
-													>
-														{oldDoc.name}
-													</a>
-													<Badge variant="outline" className="text-[10px] shrink-0">
-														v{oldDoc.version ?? 1}
+												{(doc.version ?? 0) > 1 && (
+													<Badge variant="secondary" className="text-xs shrink-0">
+														v{doc.version}
 													</Badge>
-													<span className="text-[10px] shrink-0">
-														{format(new Date(oldDoc.uploaded_at), "dd MMM yyyy")}
-													</span>
-													<a
-														href={oldDoc.url}
-														target="_blank"
-														rel="noopener noreferrer"
-														className="p-0.5 hover:bg-muted rounded shrink-0"
-													>
-														<ExternalLink className="h-3 w-3" />
-													</a>
+												)}
+												<span className="w-full shrink-0 text-muted-foreground text-xs sm:w-auto">
+													{format(new Date(doc.uploaded_at), "dd MMM yyyy")}
+												</span>
+												<div className="flex w-full shrink-0 flex-wrap items-center gap-1 sm:w-auto">
+													{renderDocActions(doc)}
 												</div>
-											))}
+											</div>
+											{hasHistory && expandedVersionGroupId === doc.id && (
+												<div className="ml-4 space-y-1 border-l-2 border-muted pl-3">
+													<p className="text-muted-foreground text-xs font-medium mb-1">
+														Previous versions
+													</p>
+													{versionChain.map((oldDoc) => (
+														<div
+															key={oldDoc.id}
+															className="flex flex-wrap items-center gap-2 p-2 rounded-md bg-muted/30 text-muted-foreground"
+														>
+															<Icon className="h-4 w-4 shrink-0" />
+															<Tooltip>
+																<TooltipTrigger asChild>
+																	<a
+																		href={oldDoc.url}
+																		target="_blank"
+																		rel="noopener noreferrer"
+																		className="text-xs truncate min-w-0 flex-1 hover:underline"
+																	>
+																		{oldDoc.name}
+																	</a>
+																</TooltipTrigger>
+																<TooltipContent>{oldDoc.name}</TooltipContent>
+															</Tooltip>
+															<Badge variant="outline" className="text-[10px] shrink-0">
+																v{oldDoc.version ?? 1}
+															</Badge>
+															<span className="text-[10px] shrink-0">
+																{format(new Date(oldDoc.uploaded_at), "dd MMM yyyy")}
+															</span>
+															<a
+																href={oldDoc.url}
+																target="_blank"
+																rel="noopener noreferrer"
+																className="p-0.5 hover:bg-muted rounded shrink-0"
+															>
+																<ExternalLink className="h-3 w-3" />
+															</a>
+														</div>
+													))}
+												</div>
+											)}
 										</div>
-									)}
-								</div>
-							);
-						})
+									);
+								})}
+							</div>
+
+							{/* Desktop: table */}
+							<div className="hidden md:block">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Name</TableHead>
+											<TableHead className="w-[90px]">Version</TableHead>
+											<TableHead className="w-[110px]">Date</TableHead>
+											<TableHead className="w-[1%]">Actions</TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
+										{currentDocuments.map((doc) => (
+											<TableRow key={doc.id}>
+												<TableCell className="min-w-0 max-w-[320px]">
+													<Tooltip>
+														<TooltipTrigger asChild>
+															<a
+																href={doc.url}
+																target="_blank"
+																rel="noopener noreferrer"
+																className="truncate block text-sm hover:underline"
+															>
+																{doc.name}
+															</a>
+														</TooltipTrigger>
+														<TooltipContent>{doc.name}</TooltipContent>
+													</Tooltip>
+												</TableCell>
+												<TableCell>
+													{(doc.version ?? 0) > 1 ? (
+														<Badge variant="secondary" className="text-xs">
+															v{doc.version}
+														</Badge>
+													) : (
+														"—"
+													)}
+												</TableCell>
+												<TableCell className="text-muted-foreground text-sm">
+													{format(new Date(doc.uploaded_at), "dd MMM yyyy")}
+												</TableCell>
+												<TableCell>{renderDocActions(doc)}</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+								{currentDocuments.map((doc) => previousVersionsBlock(doc))}
+							</div>
+						</>
 					)}
 				</div>
-			</CardContent>
+			) : (
+				<Card className="min-w-0">
+					<CardHeader className="px-3 sm:px-6">
+						<CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+							<Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+							{config.title}
+						</CardTitle>
+						<CardDescription>
+							{currentDocuments.length} current document(s)
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-4 px-3 sm:px-6">
+						{uploadArea}
+
+						<div className="space-y-2">
+							{currentDocuments.length === 0 ? (
+								<p className="text-muted-foreground text-sm">No {type} uploaded</p>
+							) : (
+								currentDocuments.map((doc) => {
+									const versionChain = getVersionChain(doc.id);
+									const hasHistory = versionChain.length > 0;
+									return (
+										<div key={doc.id} className="space-y-1">
+											<div className="group flex min-w-0 items-center gap-2 sm:gap-3 rounded-lg border p-2 sm:p-3 transition-colors hover:bg-muted/50">
+												<Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
+												<Tooltip>
+													<TooltipTrigger asChild>
+														<a
+															href={doc.url}
+															target="_blank"
+															rel="noopener noreferrer"
+															className="flex-1 truncate text-sm hover:underline min-w-0"
+														>
+															{doc.name}
+														</a>
+													</TooltipTrigger>
+													<TooltipContent>{doc.name}</TooltipContent>
+												</Tooltip>
+												{(doc.version ?? 0) > 1 && (
+													<Badge variant="secondary" className="text-xs shrink-0">
+														v{doc.version}
+													</Badge>
+												)}
+												{renderDocActions(doc, {
+													deleteButtonClassName: "opacity-0 transition-opacity group-hover:opacity-100",
+												})}
+											</div>
+
+											{hasHistory && expandedVersionGroupId === doc.id && (
+												<div className="ml-4 sm:ml-6 space-y-1 border-l-2 border-muted pl-3">
+													<p className="text-muted-foreground text-xs font-medium mb-1">
+														Previous versions
+													</p>
+													{versionChain.map((oldDoc) => (
+														<div
+															key={oldDoc.id}
+															className="flex items-center gap-2 sm:gap-3 p-2 rounded-md bg-muted/30 text-muted-foreground"
+														>
+															<Icon className="h-4 w-4 shrink-0" />
+															<Tooltip>
+																<TooltipTrigger asChild>
+																	<a
+																		href={oldDoc.url}
+																		target="_blank"
+																		rel="noopener noreferrer"
+																		className="text-xs truncate flex-1 hover:underline min-w-0"
+																	>
+																		{oldDoc.name}
+																	</a>
+																</TooltipTrigger>
+																<TooltipContent>{oldDoc.name}</TooltipContent>
+															</Tooltip>
+															<Badge variant="outline" className="text-[10px] shrink-0">
+																v{oldDoc.version ?? 1}
+															</Badge>
+															<span className="text-[10px] shrink-0">
+																{format(new Date(oldDoc.uploaded_at), "dd MMM yyyy")}
+															</span>
+															<a
+																href={oldDoc.url}
+																target="_blank"
+																rel="noopener noreferrer"
+																className="p-0.5 hover:bg-muted rounded shrink-0"
+															>
+																<ExternalLink className="h-3 w-3" />
+															</a>
+														</div>
+													))}
+												</div>
+											)}
+										</div>
+									);
+								})
+							)}
+						</div>
+					</CardContent>
+				</Card>
+			)}
 
 			{/* Revision dialog */}
 			<Dialog
@@ -822,6 +1055,6 @@ export default function ProjectDocumentSection({
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
-		</Card>
+		</>
 	);
 }
