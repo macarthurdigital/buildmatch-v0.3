@@ -45,7 +45,8 @@ export function PdfPlanViewer({
 			}
 
 			try {
-				const pdfjsLib = await import("pdfjs-dist");
+				const pdfjsModule = await import("pdfjs-dist");
+				const pdfjsLib = pdfjsModule.default ?? pdfjsModule;
 				// Use CDN so we don't ship the large worker in public/ or deployment
 				pdfjsLib.GlobalWorkerOptions.workerSrc =
 					"https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/build/pdf.worker.min.mjs";
