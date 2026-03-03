@@ -23,6 +23,7 @@ import {
 } from "@/lib/notifications";
 import { canSubcontractorReceivePayments } from "@/lib/stripe-account";
 import type { Bid, Job, Review } from "@/lib/types";
+import type { PricingType } from "@/lib/types";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
 import type { ProposedMilestone } from "@/components/milestones/ProposedMilestonesForm";
 import type { SiteVisitRequest } from "@/components/site-visits/SiteVisitStatus";
@@ -45,6 +46,7 @@ export type ExistingBid = Bid & {
 	pricing_type?: string;
 	hourly_rate?: number;
 	estimated_hours?: number;
+	margin_percent?: number | null;
 };
 
 export function useSubcontractorJobDetail(id: string | undefined) {
@@ -85,11 +87,13 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	const [processingMilestone, setProcessingMilestone] = useState(false);
 	const [signedImageUrls, setSignedImageUrls] = useState<string[]>([]);
 
-	const [pricingType, setPricingType] = useState<"fixed" | "hourly">("fixed");
+	const [pricingType, setPricingType] = useState<PricingType>("fixed");
 	const [hourlyRate, setHourlyRate] = useState("");
 	const [estimatedHours, setEstimatedHours] = useState("");
 	const [estimatedWorkers, setEstimatedWorkers] = useState("1");
 	const [durationType, setDurationType] = useState<"hours" | "days" | "weeks">("hours");
+	const [marginPercent, setMarginPercent] = useState("");
+	const [rateItems, setRateItems] = useState<Array<{ description: string; unit: string; unit_rate: number; estimated_quantity: number }>>([]);
 	const [isGstInclusive, setIsGstInclusive] = useState(true);
 	const [quoteValidityDays, setQuoteValidityDays] = useState("30");
 	const [isGstRegistered, setIsGstRegistered] = useState(false);
@@ -139,8 +143,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	const [previewingContract, setPreviewingContract] = useState(false);
 	const [hasPreviewedContract, setHasPreviewedContract] = useState(false);
 	const [termsAccepted, setTermsAccepted] = useState(false);
+	const [contractPreviewPdfUrl, setContractPreviewPdfUrl] = useState<string | null>(null);
+	const [contractPreviewOpen, setContractPreviewOpen] = useState(false);
 
-	/** Once initial load has applied server data to insurance toggles, don't overwrite on refetch (e.g. when returning from contract preview tab). */
+	/** Once initial load has applied server data to insurance toggles, don't overwrite on refetch (e.g. when closing contract preview). */
 	const hasInitializedInsuranceFromServer = useRef(false);
 
 	const fetchJobDetails = useCallback(async () => {
@@ -228,9 +234,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					setExclusions((bid.exclusions as string) ?? "");
 					setEstimatedDays(bid.estimated_days != null ? String(bid.estimated_days) : "");
 					setSwmsUrl((bid.swms_url as string) || null);
-					setPricingType((bid.pricing_type as "fixed" | "hourly") || "fixed");
+					setPricingType((bid.pricing_type as PricingType) || "fixed");
 					setHourlyRate(bid.hourly_rate != null ? String(bid.hourly_rate) : "");
 					setEstimatedHours(bid.estimated_hours != null ? String(bid.estimated_hours) : "");
+					setMarginPercent(bid.margin_percent != null ? String(bid.margin_percent) : "");
 					setIsGstInclusive((bid.is_gst_inclusive as boolean) ?? true);
 					setQuoteValidityDays(
 						bid.quote_validity_days != null
@@ -260,6 +267,24 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 						);
 					}
 
+					if ((bid.pricing_type as string) === "schedule_of_rates") {
+						const { data: rateItemsData } = await supabase
+							.from("bid_rate_items")
+							.select("description, unit, unit_rate, estimated_quantity")
+							.eq("bid_id", bid.id as string)
+							.order("order_index", { ascending: true });
+						if (rateItemsData && rateItemsData.length > 0) {
+							setRateItems(
+								rateItemsData.map((r: Record<string, unknown>) => ({
+									description: (r.description as string) || "",
+									unit: (r.unit as string) || "each",
+									unit_rate: Number(r.unit_rate) || 0,
+									estimated_quantity: Number(r.estimated_quantity) || 0,
+								})),
+							);
+						}
+					}
+
 					if (bidData.status === "accepted") {
 						const { data: milestonesData } = await supabase
 							.from("job_milestones")
@@ -268,7 +293,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 							.order("order_index", { ascending: true });
 						if (milestonesData) setMilestones(milestonesData as JobMilestone[]);
 
-						if (bid.pricing_type === "hourly") {
+						if (bid.pricing_type === "hourly" || bid.pricing_type === "cost_plus") {
 							const { data: timeLogsData } = await supabase
 								.from("time_logs")
 								.select("*")
@@ -336,7 +361,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 
 	const handleRequestHourlyJobCompletion = useCallback(async () => {
 		if (!profile || !id || !job) return;
-		if (!existingBid || existingBid.status !== "accepted" || existingBid.pricing_type !== "hourly") return;
+		if (!existingBid || existingBid.status !== "accepted" || (existingBid.pricing_type !== "hourly" && existingBid.pricing_type !== "cost_plus")) return;
 		setRequestingCompletion(true);
 		try {
 			const { data, error } = await supabase
@@ -389,10 +414,16 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	const totalEstimatedHours = estimatedHoursNum * durationMultiplier;
 	const totalEstimatedAmount =
 		hourlyRateNum * totalEstimatedHours * estimatedWorkersNum;
+	const scheduleOfRatesTotal = rateItems.reduce(
+		(sum, item) => sum + item.unit_rate * item.estimated_quantity,
+		0,
+	);
 	const bidAmountNum =
 		pricingType === "hourly"
 			? totalEstimatedAmount
-			: Number.parseFloat(bidAmount) || 0;
+			: pricingType === "schedule_of_rates"
+				? scheduleOfRatesTotal
+				: Number.parseFloat(bidAmount) || 0;
 
 	const gstBreakdown = useMemo(
 		() => calculateGST(bidAmountNum, isGstInclusive, isGstRegistered),
@@ -493,8 +524,12 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			if (existingBid) {
 				body = { bid_id: existingBid.id, draft: true };
 			} else {
-				const amount =
-					pricingType === "hourly" ? totalEstimatedAmount : Number.parseFloat(bidAmount) || 0;
+			const amount =
+					pricingType === "hourly"
+						? totalEstimatedAmount
+						: pricingType === "schedule_of_rates"
+							? scheduleOfRatesTotal
+							: Number.parseFloat(bidAmount) || 0;
 				if (amount <= 0) {
 					toast({
 						title: "Enter a price",
@@ -515,6 +550,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 						estimated_hours: pricingType === "hourly" ? totalEstimatedHours : null,
 						estimated_workers: pricingType === "hourly" ? estimatedWorkersNum : null,
 						duration_type: pricingType === "hourly" ? durationType : null,
+						margin_percent:
+							pricingType === "cost_plus" && marginPercent.trim()
+								? Number.parseFloat(marginPercent)
+								: null,
 						is_gst_inclusive: isGstInclusive,
 						quote_validity_days: Number.parseInt(quoteValidityDays, 10) || 30,
 						inclusions: inclusions.trim() || null,
@@ -528,6 +567,15 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 										title: m.title,
 										description: m.description,
 										amount: m.amount,
+									}))
+								: [],
+						rate_items:
+							pricingType === "schedule_of_rates"
+								? rateItems.map((r) => ({
+										description: r.description,
+										unit: r.unit,
+										unit_rate: r.unit_rate,
+										estimated_quantity: r.estimated_quantity,
 									}))
 								: [],
 					},
@@ -558,13 +606,8 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			} else {
 				throw new Error("No document returned");
 			}
-			const link = document.createElement("a");
-			link.href = pdfUrl;
-			link.target = "_blank";
-			link.rel = "noopener noreferrer";
-			document.body.appendChild(link);
-			link.click();
-			document.body.removeChild(link);
+			setContractPreviewPdfUrl(pdfUrl);
+			setContractPreviewOpen(true);
 			setHasPreviewedContract(true);
 		} catch (err: unknown) {
 			toast({
@@ -582,10 +625,13 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		pricingType,
 		bidAmount,
 		totalEstimatedAmount,
+		scheduleOfRatesTotal,
 		hourlyRateNum,
 		totalEstimatedHours,
 		estimatedWorkersNum,
 		durationType,
+		marginPercent,
+		rateItems,
 		isGstInclusive,
 		quoteValidityDays,
 		inclusions,
@@ -662,6 +708,42 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				return;
 			}
 		}
+		if (pricingType === "cost_plus") {
+			const amount = Number.parseFloat(bidAmount) || 0;
+			const margin = Number.parseFloat(marginPercent) || 0;
+			if (amount <= 0) {
+				toast({
+					title: "Invalid amount",
+					description: "Enter an estimated cost amount for cost plus.",
+					variant: "destructive",
+				});
+				return;
+			}
+			if (margin < 0 || margin > 100) {
+				toast({
+					title: "Invalid margin",
+					description: "Margin must be between 0 and 100%.",
+					variant: "destructive",
+				});
+				return;
+			}
+		}
+		if (pricingType === "schedule_of_rates") {
+			const validItems = rateItems.filter(
+				(item) =>
+					item.description.trim() &&
+					item.unit_rate > 0 &&
+					item.estimated_quantity > 0,
+			);
+			if (validItems.length === 0) {
+				toast({
+					title: "Invalid rate schedule",
+					description: "Add at least one rate item with description, rate and quantity.",
+					variant: "destructive",
+				});
+				return;
+			}
+		}
 		setSubmitting(true);
 		try {
 			let finalSwmsUrl = swmsUrl;
@@ -673,7 +755,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				amount:
 					pricingType === "hourly"
 						? totalEstimatedAmount
-						: Number.parseFloat(bidAmount),
+						: pricingType === "schedule_of_rates"
+							? scheduleOfRatesTotal
+							: Number.parseFloat(bidAmount),
 				message: bidMessage || null,
 				inclusions: inclusions.trim() || null,
 				exclusions: exclusions.trim() || null,
@@ -684,6 +768,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				estimated_hours: pricingType === "hourly" ? totalEstimatedHours : null,
 				estimated_workers: pricingType === "hourly" ? estimatedWorkersNum : null,
 				duration_type: pricingType === "hourly" ? durationType : null,
+				margin_percent:
+					pricingType === "cost_plus" && marginPercent.trim()
+						? Number.parseFloat(marginPercent)
+						: null,
 				is_gst_inclusive: isGstInclusive,
 				quote_validity_days: Number.parseInt(quoteValidityDays, 10) || 30,
 				bid_insurance_public_liability: bidInsurancePL,
@@ -748,6 +836,28 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					.from("bid_milestones")
 					.insert(milestonesToInsert);
 				if (milestoneError) throw milestoneError;
+			}
+			if (pricingType === "schedule_of_rates" && bidId) {
+				await supabase.from("bid_rate_items").delete().eq("bid_id", bidId);
+				const validItems = rateItems.filter(
+					(item) =>
+						item.description.trim() &&
+						(item.unit_rate > 0 || item.estimated_quantity > 0),
+				);
+				if (validItems.length > 0) {
+					const itemsToInsert = validItems.map((item, index) => ({
+						bid_id: bidId,
+						description: item.description.trim(),
+						unit: item.unit || "each",
+						unit_rate: item.unit_rate,
+						estimated_quantity: item.estimated_quantity,
+						order_index: index,
+					}));
+					const { error: rateError } = await supabase
+						.from("bid_rate_items")
+						.insert(itemsToInsert);
+					if (rateError) throw rateError;
+				}
 			}
 			toast({
 				title: "Success",
@@ -1116,6 +1226,14 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		fetchJobDetails();
 	}, [refetchDisputes, fetchJobDetails, invalidateJobsList]);
 
+	const closeContractPreview = useCallback(() => {
+		if (contractPreviewPdfUrl?.startsWith("blob:")) {
+			URL.revokeObjectURL(contractPreviewPdfUrl);
+		}
+		setContractPreviewPdfUrl(null);
+		setContractPreviewOpen(false);
+	}, [contractPreviewPdfUrl]);
+
 	const bidAccepted = existingBid?.status === "accepted";
 
 	const hasExpiredInsurance = useMemo((): boolean => {
@@ -1171,6 +1289,11 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		setEstimatedWorkers,
 		durationType,
 		setDurationType,
+		marginPercent,
+		setMarginPercent,
+		rateItems,
+		setRateItems,
+		scheduleOfRatesTotal,
 		isGstInclusive,
 		setIsGstInclusive,
 		quoteValidityDays,
@@ -1248,5 +1371,8 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		openDisputeResponse,
 		closeDisputeResponseDialog,
 		onDisputeResponseSuccess,
+		contractPreviewPdfUrl,
+		contractPreviewOpen,
+		closeContractPreview,
 	};
 }

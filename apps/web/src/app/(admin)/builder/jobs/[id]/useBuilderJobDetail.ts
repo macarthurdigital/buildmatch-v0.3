@@ -21,7 +21,6 @@ import type {
 	Review,
 } from "@/lib/types";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
-import type { Milestone } from "@/components/milestones/MilestoneSetupDialog";
 import type { TimeLog } from "@/components/time-tracking/TimeLogList";
 import type { JobVariation } from "@/components/variations/VariationList";
 import type {
@@ -80,11 +79,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 		Map<string, { avgRating: number; totalReviews: number }>
 	>(new Map());
 	const [loading, setLoading] = useState(true);
-	const [milestoneDialogOpen, setMilestoneDialogOpen] = useState(false);
 	const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
-	const [selectedBid, setSelectedBid] = useState<BidWithSubcontractor | null>(
-		null,
-	);
 	const [processingMilestone, setProcessingMilestone] = useState(false);
 	const [processingSiteVisit, setProcessingSiteVisit] = useState(false);
 	const [processingTimeLog, setProcessingTimeLog] = useState(false);
@@ -138,7 +133,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 			const { data: bidsData } = await supabase
 				.from("bids")
 				.select(
-					"*, subcontractor:profiles!bids_subcontractor_id_fkey(id, full_name, company_name, role, subcontractor_profile:subcontractor_profiles(id, trades, years_experience, hourly_rate, bio, service_areas, is_gst_registered)), bid_milestones(*)",
+					"*, subcontractor:profiles!bids_subcontractor_id_fkey(id, full_name, company_name, role, subcontractor_profile:subcontractor_profiles(id, trades, years_experience, hourly_rate, bio, service_areas, is_gst_registered)), bid_milestones(*), bid_rate_items(*)",
 				)
 				.eq("job_id", id)
 				.order("created_at", { ascending: false });
@@ -299,6 +294,152 @@ export function useBuilderJobDetail(id: string | undefined) {
 		if (id && profile) fetchPendingRefundRequests();
 	}, [id, profile?.id, fetchPendingRefundRequests]);
 
+	/** Accept non-hourly bid and create job_milestones from subcontractor's proposed milestones. */
+	const acceptBidWithProposedMilestones = useCallback(
+		async (bid: BidWithSubcontractor) => {
+			if (!id) return;
+			const proposedMilestones = bid.bid_milestones ?? [];
+			if (proposedMilestones.length === 0) return;
+			try {
+				const { data, error } = await supabase.rpc("accept_bid", {
+					_bid_id: bid.id,
+					_job_id: id,
+				});
+				if (error) throw error;
+				const result = data as { success: boolean; error?: string };
+				if (!result.success) {
+					throw new Error(result.error || "Failed to accept bid");
+				}
+
+				const finalMilestones = proposedMilestones.map((m, i) => ({
+					job_id: id,
+					title: m.title,
+					description: m.description ?? null,
+					amount: m.amount,
+					order_index: m.order_index ?? i,
+					status: "pending",
+				}));
+
+				const { error: milestoneError } = await supabase
+					.from("job_milestones")
+					.insert(finalMilestones);
+				if (milestoneError) throw milestoneError;
+
+				triggerContractGenerationAfterAccept(
+					id,
+					bid.id,
+					async () =>
+						(await supabase.auth.getSession()).data.session?.access_token ??
+						null,
+				).catch(() => {});
+
+				const subUserId = await getUserIdFromProfileId(bid.subcontractor_id);
+				if (subUserId && job) {
+					await createNotification({
+						userId: subUserId,
+						type: "bid_accepted",
+						title: "Bid Accepted! 🎉",
+						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
+						link: `/subcontractor/jobs/${id}`,
+						jobId: id,
+					});
+				}
+
+				toast({
+					title: "Bid Accepted",
+					description: `Payment milestones created. ${finalMilestones.length} milestones set up.`,
+				});
+				fetchJobDetails();
+			} catch (error: any) {
+				logger.error("Error accepting bid:", error);
+				const msg = error?.message ?? "";
+				if (
+					msg.includes("awaiting review") || msg.includes("leave a review")
+				) {
+					setPendingReviewsRequiredOpen(true);
+				} else {
+					toast({
+						title: "Error",
+						description: msg || "Something went wrong",
+						variant: "destructive",
+					});
+				}
+			}
+		},
+		[id, job, profile?.id, fetchJobDetails],
+	);
+
+	/** Accept cost_plus or schedule_of_rates bid and create one job_milestone for full amount. */
+	const acceptBidWithSingleMilestone = useCallback(
+		async (bid: BidWithSubcontractor) => {
+			if (!id) return;
+			try {
+				const { data, error } = await supabase.rpc("accept_bid", {
+					_bid_id: bid.id,
+					_job_id: id,
+				});
+				if (error) throw error;
+				const result = data as { success: boolean; error?: string };
+				if (!result.success) {
+					throw new Error(result.error || "Failed to accept bid");
+				}
+
+				const { error: milestoneError } = await supabase
+					.from("job_milestones")
+					.insert({
+						job_id: id,
+						title: "Payment on completion",
+						description: null,
+						amount: bid.amount,
+						order_index: 0,
+						status: "pending",
+					});
+				if (milestoneError) throw milestoneError;
+
+				triggerContractGenerationAfterAccept(
+					id,
+					bid.id,
+					async () =>
+						(await supabase.auth.getSession()).data.session?.access_token ??
+						null,
+				).catch(() => {});
+
+				const subUserId = await getUserIdFromProfileId(bid.subcontractor_id);
+				if (subUserId && job) {
+					await createNotification({
+						userId: subUserId,
+						type: "bid_accepted",
+						title: "Bid Accepted! 🎉",
+						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
+						link: `/subcontractor/jobs/${id}`,
+						jobId: id,
+					});
+				}
+
+				toast({
+					title: "Bid Accepted",
+					description: "Payment milestone created. One milestone set up.",
+				});
+				fetchJobDetails();
+			} catch (error: any) {
+				logger.error("Error accepting bid:", error);
+				const msg = error?.message ?? "";
+				if (
+					msg.includes("awaiting review") || msg.includes("leave a review")
+				) {
+					setPendingReviewsRequiredOpen(true);
+				} else {
+					toast({
+						title: "Error",
+						description: msg || "Something went wrong",
+						variant: "destructive",
+					});
+				}
+			}
+		},
+		[id, job, profile?.id, fetchJobDetails],
+	);
+
 	/** Performs the actual accept (no payment-method gate). Used by handleAcceptBid and after payment method added. */
 	const doAcceptBid = useCallback(
 		(bid: BidWithSubcontractor) => {
@@ -362,11 +503,41 @@ export function useBuilderJobDetail(id: string | undefined) {
 					}
 				})();
 			} else {
-				setSelectedBid(bid);
-				setMilestoneDialogOpen(true);
+				// Non-hourly: fixed (use sub's milestones) or cost_plus/schedule_of_rates (one auto milestone)
+				const pricingType = bid.pricing_type ?? "fixed";
+				const proposedMilestones = bid.bid_milestones ?? [];
+
+				if (pricingType === "fixed" && proposedMilestones.length === 0) {
+					toast({
+						title: "Milestones required",
+						description:
+							"The subcontractor must propose payment milestones before you can accept this bid.",
+						variant: "destructive",
+					});
+					return;
+				}
+
+				if (pricingType === "fixed" && proposedMilestones.length > 0) {
+					acceptBidWithProposedMilestones(bid);
+					return;
+				}
+
+				if (
+					pricingType === "cost_plus" ||
+					pricingType === "schedule_of_rates"
+				) {
+					acceptBidWithSingleMilestone(bid);
+				}
 			}
 		},
-		[id, job, profile?.id, fetchJobDetails],
+		[
+			id,
+			job,
+			profile?.id,
+			fetchJobDetails,
+			acceptBidWithProposedMilestones,
+			acceptBidWithSingleMilestone,
+		],
 	);
 
 	const handleAcceptBid = useCallback(
@@ -395,104 +566,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 		setPendingAcceptBid(null);
 		setPaymentMethodRequiredOpen(false);
 	}, []);
-
-
-	const handleCreateMilestones = useCallback(
-		async (milestonesToCreate: Milestone[]) => {
-			if (!selectedBid || !id) return;
-
-			try {
-				// First accept the bid
-				const { data, error } = await supabase.rpc("accept_bid", {
-					_bid_id: selectedBid.id,
-					_job_id: id,
-				});
-
-				if (error) throw error;
-
-				const result = data as { success: boolean; error?: string };
-				if (!result.success) {
-					throw new Error(result.error || "Failed to accept bid");
-				}
-
-				// Use proposed milestones from bid if available, otherwise use dialog milestones
-				const proposedMilestones = selectedBid.bid_milestones || [];
-				const finalMilestones =
-					proposedMilestones.length > 0
-						? proposedMilestones.map((m, i) => ({
-								job_id: id,
-								title: m.title,
-								description: m.description || null,
-								amount: m.amount,
-								order_index: m.order_index ?? i,
-								status: "pending",
-							}))
-						: milestonesToCreate.map((m) => ({
-								job_id: id,
-								title: m.title,
-								description: m.description || null,
-								amount: m.amount,
-								order_index: m.order_index,
-								status: "pending",
-							}));
-
-				const { error: milestoneError } = await supabase
-					.from("job_milestones")
-					.insert(finalMilestones);
-
-				if (milestoneError) throw milestoneError;
-
-				triggerContractGenerationAfterAccept(
-					id,
-					selectedBid.id,
-					async () =>
-						(await supabase.auth.getSession()).data.session?.access_token ??
-						null,
-				).catch(() => {});
-
-				// Notify subcontractor their bid was accepted
-				const subUserId = await getUserIdFromProfileId(
-					selectedBid.subcontractor_id,
-				);
-				if (subUserId && job) {
-					await createNotification({
-						userId: subUserId,
-						type: "bid_accepted",
-						title: "Bid Accepted! 🎉",
-						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
-						link: `/subcontractor/jobs/${id}`,
-						jobId: id,
-					});
-				}
-
-				toast({
-					title: "Bid Accepted",
-					description: `Payment milestones created. ${finalMilestones.length} milestones set up.`,
-				});
-
-				setMilestoneDialogOpen(false);
-				setSelectedBid(null);
-				fetchJobDetails();
-			} catch (error: any) {
-				logger.error("Error accepting bid:", error);
-				const msg = error?.message ?? "";
-				if (
-					msg.includes("awaiting review") ||
-					msg.includes("leave a review")
-				) {
-					setPendingReviewsRequiredOpen(true);
-				} else {
-					toast({
-						title: "Error",
-						description: msg || "Something went wrong",
-						variant: "destructive",
-					});
-				}
-				throw error;
-			}
-		},
-		[selectedBid, id, job, profile?.id, fetchJobDetails],
-	);
 
 	const handleRejectBid = useCallback(
 		async (bidId: string) => {
@@ -1313,8 +1386,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 		approvingCompletion,
 		subcontractorRatings,
 		loading,
-		milestoneDialogOpen,
-		selectedBid,
 		processingMilestone,
 		processingSiteVisit,
 		processingTimeLog,
@@ -1339,7 +1410,6 @@ export function useBuilderJobDetail(id: string | undefined) {
 		fetchPendingRefundRequests,
 		// Handlers
 		handleAcceptBid,
-		handleCreateMilestones,
 		handleRejectBid,
 		handleApproveMilestone,
 		handleDisputeMilestone,
@@ -1359,9 +1429,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 		rejectingLog,
 		handleApproveHourlyJobCompletion,
 		// Dialog setters
-		setMilestoneDialogOpen,
 		setInviteDialogOpen,
-		setSelectedBid,
 		setVariationDialogOpen,
 		setCompareDialogOpen,
 		setRefundConfirm,

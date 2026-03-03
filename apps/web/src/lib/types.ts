@@ -4,6 +4,23 @@ export type JobStatus = 'open' | 'in_progress' | 'completed' | 'cancelled';
 
 export type BidStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';
 
+/** Bid pricing models: fixed fee, timesheet (hourly), cost plus, or schedule of rates */
+export type PricingType = 'fixed' | 'hourly' | 'cost_plus' | 'schedule_of_rates';
+
+export const PRICING_TYPE_LABELS: Record<PricingType, string> = {
+  fixed: 'Fixed Fee',
+  hourly: 'Timesheet',
+  cost_plus: 'Cost Plus',
+  schedule_of_rates: 'Schedule of Rates',
+};
+
+export const PRICING_TYPE_DESCRIPTIONS: Record<PricingType, string> = {
+  fixed: 'Lump sum with milestones',
+  hourly: 'Hourly rate - billed on actuals',
+  cost_plus: 'Actual costs + margin - billed on actuals',
+  schedule_of_rates: 'Unit rates x actual quantities',
+};
+
 export type TradeType = 
   | 'venetian_plaster'
   | 'silicone'
@@ -205,6 +222,22 @@ export interface Bid {
   updated_at: string;
   job?: Job;
   subcontractor?: Profile & { subcontractor_profile?: SubcontractorProfile };
+  pricing_type?: PricingType;
+  margin_percent?: number | null;
+  bid_rate_items?: BidRateItem[];
+}
+
+/** Rate line item for schedule_of_rates bids */
+export interface BidRateItem {
+  id: string;
+  bid_id: string;
+  description: string;
+  unit: string;
+  unit_rate: number;
+  estimated_quantity: number;
+  line_total?: number;
+  order_index: number;
+  created_at: string;
 }
 
 export interface Review {

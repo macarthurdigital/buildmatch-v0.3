@@ -15,6 +15,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SiteVisitRequest } from "./SiteVisitStatus";
+import { toDateKey } from "./utils";
 
 // Helper to format time slot string (e.g., "09:00-12:00" -> "9am - 12pm")
 const formatTimeSlot = (slot: string): string => {
@@ -138,7 +139,7 @@ export default function BuilderSiteVisitCard({
 						</p>
 						<div className="flex flex-wrap gap-2">
 							{request.proposed_dates.map((date) => {
-								const timeSlot = request.time_slots?.[date];
+								const timeSlot = request.time_slots?.[toDateKey(date)];
 								const timeDisplay = timeSlot ? formatTimeSlot(timeSlot) : null;
 								return (
 									<Badge
@@ -202,7 +203,7 @@ export default function BuilderSiteVisitCard({
 							<Label>Select Visit Date & Time</Label>
 							<div className="grid gap-2">
 								{request.proposed_dates.map((date) => {
-									const timeSlot = request.time_slots?.[date];
+									const timeSlot = request.time_slots?.[toDateKey(date)];
 									const timeDisplay = timeSlot
 										? formatTimeSlot(timeSlot)
 										: null;

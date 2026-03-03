@@ -3,6 +3,7 @@ import { Calendar, CheckCircle2, Clock, MapPin, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { toDateKey } from "./utils";
 
 export interface SiteVisitRequest {
 	id: string;
@@ -97,10 +98,10 @@ export default function SiteVisitStatus({
 						<p className="font-bold text-green-900 text-lg dark:text-green-100">
 							{format(new Date(request.accepted_date), "EEEE, MMMM d, yyyy")}
 						</p>
-						{request.time_slots?.[request.accepted_date] && (
+						{request.time_slots?.[toDateKey(request.accepted_date)] && (
 							<p className="mt-1 text-green-700 text-sm dark:text-green-400">
 								Time:{" "}
-								{formatTimeSlot(request.time_slots[request.accepted_date])}
+								{formatTimeSlot(request.time_slots[toDateKey(request.accepted_date)])}
 							</p>
 						)}
 						{request.builder_notes && (
@@ -123,7 +124,7 @@ export default function SiteVisitStatus({
 						</p>
 						<div className="space-y-2">
 							{request.proposed_dates.map((date) => {
-								const timeSlot = request.time_slots?.[date];
+								const timeSlot = request.time_slots?.[toDateKey(date)];
 								return (
 									<div key={date} className="flex flex-wrap items-center gap-2">
 										<Badge

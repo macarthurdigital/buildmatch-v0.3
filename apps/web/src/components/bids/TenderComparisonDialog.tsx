@@ -14,6 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Star, Clock, Shield, AlertTriangle, CheckCircle, User } from 'lucide-react';
 import { calculateGST, formatCurrency } from '@/lib/gst';
 import { format } from 'date-fns';
+import { PRICING_TYPE_LABELS } from '@/lib/types';
 
 interface ComparisonBid {
   id: string;
@@ -34,6 +35,7 @@ interface ComparisonBid {
   pricing_type?: string;
   hourly_rate?: number;
   estimated_hours?: number;
+  margin_percent?: number | null;
   is_gst_inclusive?: boolean;
   status: string;
   created_at: string;
@@ -174,10 +176,13 @@ export default function TenderComparisonDialog({
                     {selectedBids.map(bid => (
                       <td key={bid.id} className="p-3">
                         <Badge variant="outline" className="text-xs">
-                          {bid.pricing_type === 'hourly' ? 'Hourly' : 'Fixed Price'}
+                          {PRICING_TYPE_LABELS[bid.pricing_type as keyof typeof PRICING_TYPE_LABELS] ?? bid.pricing_type ?? 'Fixed Fee'}
                         </Badge>
-                        {bid.pricing_type === 'hourly' && bid.hourly_rate && (
+                        {bid.pricing_type === 'hourly' && bid.hourly_rate != null && (
                           <p className="text-xs text-muted-foreground mt-1">${bid.hourly_rate}/hr</p>
+                        )}
+                        {bid.pricing_type === 'cost_plus' && bid.margin_percent != null && (
+                          <p className="text-xs text-muted-foreground mt-1">+ {bid.margin_percent}% margin</p>
                         )}
                       </td>
                     ))}

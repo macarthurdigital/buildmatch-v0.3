@@ -156,9 +156,10 @@ export async function POST(req: NextRequest) {
 				.eq("job_id", job_id)
 				.eq("status", "accepted")
 				.maybeSingle();
-			if (!bid || (bid as { pricing_type?: string }).pricing_type !== "hourly") {
+			const pt = (bid as { pricing_type?: string })?.pricing_type;
+			if (!bid || (pt !== "hourly" && pt !== "cost_plus")) {
 				return NextResponse.json(
-					{ error: "No accepted hourly bid found for this job" },
+					{ error: "No accepted hourly or cost-plus bid found for this job" },
 					{ status: 400 },
 				);
 			}

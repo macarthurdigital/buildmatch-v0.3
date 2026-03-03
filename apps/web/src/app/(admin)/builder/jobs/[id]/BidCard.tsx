@@ -30,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ContractPreviewDialog } from "@/components/contracts/ContractPreviewDialog";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { calculateGST, formatCurrency } from "@/lib/gst";
@@ -64,6 +65,16 @@ export function BidCard({
 	const subProfile = bid.subcontractor.subcontractor_profile?.[0];
 	const [expanded, setExpanded] = useState(false);
 	const [previewingContract, setPreviewingContract] = useState(false);
+	const [contractPreviewOpen, setContractPreviewOpen] = useState(false);
+	const [contractPreviewPdfUrl, setContractPreviewPdfUrl] = useState<string | null>(null);
+
+	const closeContractPreview = () => {
+		if (contractPreviewPdfUrl?.startsWith("blob:")) {
+			URL.revokeObjectURL(contractPreviewPdfUrl);
+		}
+		setContractPreviewPdfUrl(null);
+		setContractPreviewOpen(false);
+	};
 
 	const handlePreviewContract = async () => {
 		if (!jobId) return;
@@ -92,16 +103,19 @@ export function BidCard({
 			if (!res.ok) {
 				throw new Error((data as { error?: string }).error || "Failed to preview contract");
 			}
+			let pdfUrl: string;
 			if ((data as { document_url?: string }).document_url) {
-				window.open((data as { document_url: string }).document_url, "_blank");
+				pdfUrl = (data as { document_url: string }).document_url;
 			} else if ((data as { pdf_base64?: string }).pdf_base64) {
 				const base64 = (data as { pdf_base64: string }).pdf_base64;
 				const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 				const blob = new Blob([bytes], { type: "application/pdf" });
-				window.open(URL.createObjectURL(blob), "_blank");
+				pdfUrl = URL.createObjectURL(blob);
 			} else {
 				throw new Error("No document returned");
 			}
+			setContractPreviewPdfUrl(pdfUrl);
+			setContractPreviewOpen(true);
 		} catch (err: unknown) {
 			toast({
 				title: "Error",
@@ -126,6 +140,7 @@ export function BidCard({
 	};
 
 	return (
+		<>
 		<Card
 			className={`border-border p-3 transition-all sm:p-4 ${isRejected || isWithdrawn ? "opacity-60" : ""} ${isAccepted ? "bg-accent/5 ring-2 ring-accent/50" : ""}`}
 		>
@@ -181,28 +196,45 @@ export function BidCard({
 					)}
 
 					{/* Price & Days - Compact Row */}
-					<div className="flex items-center gap-3 text-xs sm:gap-4 sm:text-sm">
-						{subProfile?.is_gst_registered ? (
-							<span className="font-semibold text-foreground">
-								{formatCurrency(
-									calculateGST(bid.amount, bid.is_gst_inclusive ?? true, true)
-										.incGst,
-								)}
-								<span className="ml-1 font-normal text-muted-foreground">
-									(inc GST)
+					<div className="flex flex-col gap-0.5">
+						<div className="flex items-center gap-3 text-xs sm:gap-4 sm:text-sm">
+							{subProfile?.is_gst_registered ? (
+								<span className="font-semibold text-foreground">
+									{formatCurrency(
+										calculateGST(bid.amount, bid.is_gst_inclusive ?? true, true)
+											.incGst,
+									)}
+									<span className="ml-1 font-normal text-muted-foreground">
+										(inc GST)
+									</span>
 								</span>
-							</span>
-						) : (
-							<span className="font-semibold text-foreground">
-								{formatCurrency(bid.amount)}
-							</span>
-						)}
-						{bid.estimated_days && (
-							<span className="flex items-center gap-1 text-muted-foreground">
-								<Clock className="h-3 w-3" />
-								{bid.estimated_days} days
-							</span>
-						)}
+							) : (
+								<span className="font-semibold text-foreground">
+									{formatCurrency(bid.amount)}
+								</span>
+							)}
+							{bid.estimated_days && (
+								<span className="flex items-center gap-1 text-muted-foreground">
+									<Clock className="h-3 w-3" />
+									{bid.estimated_days} days
+								</span>
+							)}
+						</div>
+						{bid.pricing_type === "cost_plus" &&
+							bid.margin_percent != null && (
+								<p className="text-muted-foreground text-xs">
+									Cost + {bid.margin_percent}% margin
+								</p>
+							)}
+						{bid.pricing_type === "schedule_of_rates" &&
+							Array.isArray(bid.bid_rate_items) &&
+							bid.bid_rate_items.length > 0 && (
+								<p className="text-muted-foreground text-xs">
+									{bid.bid_rate_items.length} rate item
+									{bid.bid_rate_items.length !== 1 ? "s" : ""}, est. total{" "}
+									{formatCurrency(bid.amount)}
+								</p>
+							)}
 					</div>
 				</div>
 
@@ -359,6 +391,8 @@ export function BidCard({
 
 					{/* Proposed Milestones - Fixed Price */}
 					{bid.pricing_type !== "hourly" &&
+						bid.pricing_type !== "cost_plus" &&
+						bid.pricing_type !== "schedule_of_rates" &&
 						bid.bid_milestones &&
 						bid.bid_milestones.length > 0 && (
 							<div className="border-border/50 border-t pt-2">
@@ -370,7 +404,7 @@ export function BidCard({
 						)}
 
 					{/* Hourly Rate Info */}
-					{bid.pricing_type === "hourly" && bid.hourly_rate && (
+					{bid.pricing_type === "hourly" && bid.hourly_rate != null && (
 						<div className="space-y-1 rounded-lg bg-secondary/50 p-3 text-sm">
 							<div className="flex items-center gap-2">
 								<Clock className="h-4 w-4 text-muted-foreground" />
@@ -400,6 +434,80 @@ export function BidCard({
 							</div>
 						</div>
 					)}
+
+					{/* Cost Plus: estimated cost + margin */}
+					{bid.pricing_type === "cost_plus" && (
+						<div className="space-y-1 rounded-lg bg-secondary/50 p-3 text-sm">
+							<div className="font-medium">
+								Est. cost {formatCurrency(bid.amount)}
+								{bid.margin_percent != null && (
+									<span className="ml-2 text-muted-foreground">
+										+ {bid.margin_percent}% margin
+									</span>
+								)}
+							</div>
+						</div>
+					)}
+
+					{/* Schedule of Rates: rate items table */}
+					{bid.pricing_type === "schedule_of_rates" &&
+						Array.isArray(bid.bid_rate_items) &&
+						bid.bid_rate_items.length > 0 && (
+							<div className="border-border/50 space-y-2 border-t pt-2">
+								<p className="font-medium text-sm">Rate schedule</p>
+								<div className="overflow-x-auto rounded-md border text-xs">
+									<table className="w-full border-collapse">
+										<thead>
+											<tr className="bg-muted/50">
+												<th className="border-border p-2 text-left font-medium">
+													Description
+												</th>
+												<th className="border-border p-2 text-left font-medium">
+													Unit
+												</th>
+												<th className="border-border p-2 text-right font-medium">
+													Rate
+												</th>
+												<th className="border-border p-2 text-right font-medium">
+													Qty
+												</th>
+												<th className="border-border p-2 text-right font-medium">
+													Total
+												</th>
+											</tr>
+										</thead>
+										<tbody>
+											{bid.bid_rate_items
+												.sort(
+													(a, b) =>
+														(a.order_index ?? 0) - (b.order_index ?? 0),
+												)
+												.map((item) => (
+													<tr key={item.id} className="border-border border-t">
+														<td className="p-2">{item.description}</td>
+														<td className="p-2">{item.unit}</td>
+														<td className="p-2 text-right">
+															{formatCurrency(item.unit_rate)}
+														</td>
+														<td className="p-2 text-right">
+															{item.estimated_quantity}
+														</td>
+														<td className="p-2 text-right font-medium">
+															{formatCurrency(
+																item.line_total ??
+																	item.unit_rate * item.estimated_quantity,
+															)}
+														</td>
+													</tr>
+												))}
+										</tbody>
+									</table>
+								</div>
+								<div className="text-right font-medium text-sm">
+									Est. total {formatCurrency(bid.amount)}
+								</div>
+							</div>
+						)}
 
 					{/* Experience Badges */}
 					{subProfile && (
@@ -464,5 +572,14 @@ export function BidCard({
 				</div>
 			)}
 		</Card>
+		<ContractPreviewDialog
+			open={contractPreviewOpen}
+			onOpenChange={(open) => {
+				if (!open) closeContractPreview();
+			}}
+			pdfUrl={contractPreviewPdfUrl}
+			title="Draft contract preview"
+		/>
+		</>
 	);
 }

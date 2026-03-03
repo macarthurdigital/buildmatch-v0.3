@@ -10,7 +10,6 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import MilestoneSetupDialog from "@/components/milestones/MilestoneSetupDialog";
 import TenderComparisonDialog from "@/components/bids/TenderComparisonDialog";
 import { RefundRequestsDialog } from "@/components/refunds/RefundRequestsDialog";
 import ReviewPromptCard from "@/components/reviews/ReviewPromptCard";
@@ -255,19 +254,6 @@ export default function BuilderJobDetail() {
 					</TabsContent>
 				</Tabs>
 			</div>
-
-			{data.selectedBid && (
-				<MilestoneSetupDialog
-					open={data.milestoneDialogOpen}
-					onOpenChange={(open) => {
-						data.setMilestoneDialogOpen(open);
-						if (!open) data.setSelectedBid(null);
-					}}
-					totalAmount={data.selectedBid.amount}
-					onConfirm={data.handleCreateMilestones}
-					subcontractorName={data.selectedBid.subcontractor.full_name}
-				/>
-			)}
 
 			{data.acceptedBid && profile && (
 				<VariationRequestDialog

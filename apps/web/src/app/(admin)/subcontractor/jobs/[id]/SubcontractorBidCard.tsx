@@ -29,7 +29,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PRICING_TYPE_LABELS, PRICING_TYPE_DESCRIPTIONS } from "@/lib/types";
+import type { PricingType } from "@/lib/types";
 import ProposedMilestonesForm from "@/components/milestones/ProposedMilestonesForm";
+import RateScheduleForm from "@/components/bids/RateScheduleForm";
 import type { SubcontractorBidCardProps } from "./types";
 
 /**
@@ -64,6 +67,11 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 		setEstimatedWorkers,
 		durationType,
 		setDurationType,
+		marginPercent,
+		setMarginPercent,
+		rateItems,
+		setRateItems,
+		scheduleOfRatesTotal,
 		isGstInclusive,
 		setIsGstInclusive,
 		quoteValidityDays,
@@ -161,23 +169,25 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 							<Label>Pricing Type</Label>
 							<RadioGroup
 								value={pricingType}
-								onValueChange={(v) =>
-									setPricingType(v as "fixed" | "hourly")
-								}
-								className="flex gap-4"
+								onValueChange={(v) => setPricingType(v as PricingType)}
+								className="grid grid-cols-2 gap-3"
 							>
-								<div className="flex items-center space-x-2">
-									<RadioGroupItem value="fixed" id="fixed" />
-									<Label htmlFor="fixed" className="cursor-pointer">
-										Fixed Price
-									</Label>
-								</div>
-								<div className="flex items-center space-x-2">
-									<RadioGroupItem value="hourly" id="hourly" />
-									<Label htmlFor="hourly" className="cursor-pointer">
-										Hourly Rate
-									</Label>
-								</div>
+								{(["fixed", "hourly", "cost_plus", "schedule_of_rates"] as const).map((value) => (
+									<label
+										key={value}
+										className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+									>
+										<RadioGroupItem value={value} id={value} className="mt-0.5" />
+										<div className="min-w-0 flex-1">
+											<div className="font-medium text-foreground">
+												{PRICING_TYPE_LABELS[value]}
+											</div>
+											<div className="text-xs text-muted-foreground">
+												{PRICING_TYPE_DESCRIPTIONS[value]}
+											</div>
+										</div>
+									</label>
+								))}
 							</RadioGroup>
 						</div>
 
@@ -194,7 +204,7 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 									min={1}
 								/>
 							</div>
-						) : (
+						) : pricingType === "hourly" ? (
 							<div className="space-y-4">
 								<div className="space-y-2">
 									<Label htmlFor="hourlyRate">
@@ -283,6 +293,40 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 									</div>
 								)}
 							</div>
+						) : pricingType === "cost_plus" ? (
+							<div className="space-y-4">
+								<div className="space-y-2">
+									<Label htmlFor="cost-plus-amount">Estimated Cost ($)</Label>
+									<Input
+										id="cost-plus-amount"
+										type="number"
+										placeholder="e.g. 50000"
+										value={bidAmount}
+										onChange={(e) => setBidAmount(e.target.value)}
+										required
+										min={1}
+									/>
+									<p className="text-xs text-muted-foreground">
+										Your estimated cost base. Final amount = cost + margin%.
+									</p>
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="marginPercent">Margin (%)</Label>
+									<Input
+										id="marginPercent"
+										type="number"
+										placeholder="e.g. 15"
+										value={marginPercent}
+										onChange={(e) => setMarginPercent(e.target.value)}
+										required
+										min={0}
+										max={100}
+										step="0.5"
+									/>
+								</div>
+							</div>
+						) : (
+							<RateScheduleForm items={rateItems} onChange={setRateItems} />
 						)}
 
 						{bidAmountNum > 0 && (
@@ -765,14 +809,11 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 									<div className="rounded-md border bg-muted/50 space-y-1 p-3">
 										<p className="text-sm font-medium text-foreground">
 											Total Bid Amount:{" "}
-											{formatCurrency(
-												pricingType === "hourly"
-													? totalEstimatedAmount
-													: Number.parseFloat(bidAmount) || 0,
-											)}
+											{formatCurrency(bidAmountNum)}
 											{commissionRule.finalRate > 0 && isGstRegistered ? " (inc. GST)" : ""}
 											{!isGstRegistered && " (ex. GST)"}
 											{pricingType === "hourly" && " (estimated)"}
+											{pricingType === "schedule_of_rates" && " (estimated)"}
 										</p>
 										<p className="text-xs text-muted-foreground">
 											Quote valid for {quoteValidityDays} days from submission.

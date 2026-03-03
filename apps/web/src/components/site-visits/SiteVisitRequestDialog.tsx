@@ -161,10 +161,10 @@ export default function SiteVisitRequestDialog({
 	const handleSubmit = async () => {
 		if (selectedSlots.length === 0) return;
 
-		// Create a mapping of date strings to time ranges
+		// Create a mapping of date strings (YYYY-MM-DD, local) to time ranges
 		const timeSlots: Record<string, string> = {};
 		selectedSlots.forEach((slot) => {
-			timeSlots[slot.date.toISOString().split("T")[0]] =
+			timeSlots[format(slot.date, "yyyy-MM-dd")] =
 				`${slot.startTime}-${slot.endTime}`;
 		});
 

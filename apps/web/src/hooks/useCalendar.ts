@@ -6,6 +6,7 @@ import { useAuth } from "./useAuth";
 import { useSiteManager } from "./useSiteManager";
 import { useToast } from "./use-toast";
 import { calendarKeys } from "@/lib/query-keys";
+import { toDateKey } from "@/components/site-visits/utils";
 
 export interface CalendarEvent {
 	id: string;
@@ -440,9 +441,9 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 				});
 
 			siteVisits
-				.filter((v) => v.accepted_date === dateStr)
+				.filter((v) => toDateKey(v.accepted_date) === dateStr)
 				.forEach((v) => {
-					const timeSlot = v.time_slots?.[dateStr];
+					const timeSlot = v.time_slots?.[toDateKey(v.accepted_date)];
 					events.push({
 						id: v.id,
 						type: "site_visit",

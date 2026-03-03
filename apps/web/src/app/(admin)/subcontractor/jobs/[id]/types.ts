@@ -4,6 +4,7 @@
  */
 
 import type { Job } from "@/lib/types";
+import type { PricingType } from "@/lib/types";
 import type { ExistingBid } from "./useSubcontractorJobDetail";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
 import type { ProposedMilestone } from "@/components/milestones/ProposedMilestonesForm";
@@ -13,6 +14,7 @@ import type { SiteVisitRequest } from "@/components/site-visits/SiteVisitStatus"
 import type { DisputeDetails } from "@/components/disputes/DisputeStatusCard";
 import type { PayoutSummaryBreakdownItem } from "@/components/ui/payout-summary";
 import type { Database } from "@/integrations/supabase/types";
+import type { RateItem } from "@/components/bids/RateScheduleForm";
 
 export type JobCompletionRequestRow =
 	Database["public"]["Tables"]["job_completion_requests"]["Row"];
@@ -101,8 +103,8 @@ export interface SubcontractorBidCardProps {
 	setExclusions: (v: string) => void;
 	estimatedDays: string;
 	setEstimatedDays: (v: string) => void;
-	pricingType: "fixed" | "hourly";
-	setPricingType: (v: "fixed" | "hourly") => void;
+	pricingType: PricingType;
+	setPricingType: (v: PricingType) => void;
 	hourlyRate: string;
 	setHourlyRate: (v: string) => void;
 	estimatedHours: string;
@@ -111,6 +113,11 @@ export interface SubcontractorBidCardProps {
 	setEstimatedWorkers: (v: string) => void;
 	durationType: "hours" | "days" | "weeks";
 	setDurationType: (v: "hours" | "days" | "weeks") => void;
+	marginPercent: string;
+	setMarginPercent: (v: string) => void;
+	rateItems: RateItem[];
+	setRateItems: (v: RateItem[]) => void;
+	scheduleOfRatesTotal?: number;
 	isGstInclusive: boolean;
 	setIsGstInclusive: (v: boolean) => void;
 	quoteValidityDays: string;

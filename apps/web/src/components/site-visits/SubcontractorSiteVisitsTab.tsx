@@ -11,6 +11,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import { TRADE_TYPE_LABELS } from '@/lib/types';
 import { logger } from '@/lib/logger';
+import { toDateKey } from '@/components/site-visits/utils';
 
 interface SiteVisitWithJob {
   id: string;
@@ -178,9 +179,9 @@ export default function SubcontractorSiteVisitsTab() {
                   <p className="text-sm text-green-800 dark:text-green-300 font-medium">
                     Confirmed: {format(new Date(visit.accepted_date), 'EEEE, MMMM d, yyyy')}
                   </p>
-                  {visit.time_slots?.[visit.accepted_date] && (
+                  {visit.time_slots?.[toDateKey(visit.accepted_date)] && (
                     <p className="text-xs text-green-700 dark:text-green-400 mt-1">
-                      Time: {formatTimeSlot(visit.time_slots[visit.accepted_date])}
+                      Time: {formatTimeSlot(visit.time_slots[toDateKey(visit.accepted_date)])}
                     </p>
                   )}
                   {visit.builder_notes && (
@@ -192,7 +193,7 @@ export default function SubcontractorSiteVisitsTab() {
               ) : visit.status === 'pending' ? (
                 <div className="flex flex-wrap gap-2">
                   {visit.proposed_dates.map(date => {
-                    const timeSlot = visit.time_slots?.[date];
+                    const timeSlot = visit.time_slots?.[toDateKey(date)];
                     return (
                       <Badge key={date} variant="outline" className="flex items-center gap-1 py-1.5">
                         <Calendar className="h-3 w-3" />

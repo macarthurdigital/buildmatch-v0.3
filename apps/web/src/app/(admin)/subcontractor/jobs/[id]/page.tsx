@@ -32,6 +32,7 @@ import { SubcontractorPostedByCard } from "./SubcontractorPostedByCard";
 import { SubcontractorDocumentsTabContent } from "./SubcontractorDocumentsTabContent";
 import { SubcontractorJobHistoryTabContent } from "./SubcontractorJobHistoryTabContent";
 import { SubcontractorJobDialogs } from "./SubcontractorJobDialogs";
+import { ContractPreviewDialog } from "@/components/contracts/ContractPreviewDialog";
 import { formatCurrency } from "@/lib/gst";
 
 export default function SubcontractorJobDetail() {
@@ -84,6 +85,11 @@ export default function SubcontractorJobDetail() {
 		setEstimatedWorkers,
 		durationType,
 		setDurationType,
+		marginPercent,
+		setMarginPercent,
+		rateItems,
+		setRateItems,
+		scheduleOfRatesTotal,
 		isGstInclusive,
 		setIsGstInclusive,
 		quoteValidityDays,
@@ -155,6 +161,9 @@ export default function SubcontractorJobDetail() {
 		openDisputeResponse,
 		closeDisputeResponseDialog,
 		onDisputeResponseSuccess,
+		contractPreviewPdfUrl,
+		contractPreviewOpen,
+		closeContractPreview,
 	} = detail;
 
 	if (loading) {
@@ -352,6 +361,11 @@ export default function SubcontractorJobDetail() {
 							setEstimatedWorkers={setEstimatedWorkers}
 							durationType={durationType}
 							setDurationType={setDurationType}
+							marginPercent={marginPercent}
+							setMarginPercent={setMarginPercent}
+							rateItems={rateItems}
+							setRateItems={setRateItems}
+							scheduleOfRatesTotal={scheduleOfRatesTotal}
 							isGstInclusive={isGstInclusive}
 							setIsGstInclusive={setIsGstInclusive}
 							quoteValidityDays={quoteValidityDays}
@@ -448,6 +462,14 @@ export default function SubcontractorJobDetail() {
 					existingBid ? existingBid.amount + (job.variation_total || 0) : 0
 				}
 				onVariationSuccess={fetchJobDetails}
+			/>
+			<ContractPreviewDialog
+				open={contractPreviewOpen}
+				onOpenChange={(open) => {
+					if (!open) closeContractPreview();
+				}}
+				pdfUrl={contractPreviewPdfUrl}
+				title="Draft contract preview"
 			/>
 		</>
 	);
