@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import PageHeader from "@/components/portal/PageHeader";
 import { OverduePaymentBanner } from "@/components/trust-safety/OverduePaymentBanner";
+import { PendingApprovalsBanner } from "@/components/trust-safety/PendingApprovalsBanner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useBuilderDashboard } from "@/hooks/useBuilderDashboard";
+import { useBuilderPendingApprovals } from "@/hooks/useBuilderPendingApprovals";
 import { useBuilderPaymentStatus } from "@/hooks/useBuilderPaymentStatus";
 import { useBuilderSubscription } from "@/hooks/useBuilderSubscription";
 import { useProfileRating } from "@/hooks/useProfileRating";
@@ -31,6 +33,7 @@ export default function BuilderDashboard() {
 	const { jobs, recentBids, pendingReviews, stats, loading } =
 		useBuilderDashboard(profile?.id);
 	const paymentStatus = useBuilderPaymentStatus(profile?.id);
+	const pendingApprovals = useBuilderPendingApprovals(profile?.id);
 	const { status: subscriptionStatus } = useBuilderSubscription();
 
 	const isBlocked =
@@ -44,6 +47,15 @@ export default function BuilderDashboard() {
 					overdueTimeLogsCount={paymentStatus.overdueTimeLogsCount}
 					overdueMilestonesCount={paymentStatus.overdueMilestonesCount}
 					overdueJobs={paymentStatus.overdueJobs}
+				/>
+
+				{/* Pending timesheets/milestones awaiting builder approval */}
+				<PendingApprovalsBanner
+					pendingTimeLogsCount={pendingApprovals.pendingTimeLogsCount}
+					pendingMilestonesCount={pendingApprovals.pendingMilestonesCount}
+					pendingTimeLogsAmount={pendingApprovals.pendingTimeLogsAmount}
+					pendingMilestonesAmount={pendingApprovals.pendingMilestonesAmount}
+					pendingJobIds={pendingApprovals.pendingJobIds}
 				/>
 
 				{/* Pending Reviews Warning */}

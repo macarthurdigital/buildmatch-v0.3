@@ -41,6 +41,16 @@ export function SupportChatWidget() {
 		}
 	}, [messages, isOpen, isMinimized]);
 
+	// Open widget when "Contact Support" is triggered from elsewhere (e.g. EscalationBanner on job pages)
+	useEffect(() => {
+		const openChat = () => {
+			setIsOpen(true);
+			setIsMinimized(false);
+		};
+		window.addEventListener("open-support-chat", openChat);
+		return () => window.removeEventListener("open-support-chat", openChat);
+	}, []);
+
 	const handleSendMessage = async () => {
 		if (!newMessage.trim()) return;
 		await sendMessage(newMessage);
