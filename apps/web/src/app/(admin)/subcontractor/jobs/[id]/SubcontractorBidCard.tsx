@@ -409,7 +409,7 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 						)}
 						<div className="space-y-2">
 							<Label htmlFor="inclusions">
-								What&apos;s included in your quote (optional)
+								Inclusions (optional)
 							</Label>
 							<Textarea
 								id="inclusions"
@@ -424,7 +424,7 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 							</p>
 						</div>
 						<div className="space-y-2">
-							<Label htmlFor="exclusions">What&apos;s excluded (optional)</Label>
+							<Label htmlFor="exclusions">Exclusions (optional)</Label>
 							<Textarea
 								id="exclusions"
 								placeholder="e.g. materials supplied by builder, council permits"
