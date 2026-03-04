@@ -2,7 +2,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, CheckCircle, KeyRound } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -24,10 +25,12 @@ const forgotPasswordSchema = z.object({
 
 type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
 
-export default function ForgotPassword() {
+function ForgotPasswordContent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [emailSent, setEmailSent] = useState(false);
 	const { toast } = useToast();
+	const searchParams = useSearchParams();
+	const isExpired = searchParams.get("expired") === "1";
 
 	const form = useForm<ForgotPasswordFormData>({
 		resolver: zodResolver(forgotPasswordSchema),
@@ -122,6 +125,13 @@ export default function ForgotPassword() {
 					</Link>
 
 					<div className="rounded-xl border border-border bg-card p-8 shadow-soft">
+						{isExpired && (
+							<div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+								<p className="text-sm font-medium">
+									That link has expired. Request a new one below.
+								</p>
+							</div>
+						)}
 						<div className="mb-6 flex items-center gap-3">
 							<div className="rounded-lg bg-primary/10 p-2">
 								<KeyRound className="h-6 w-6 text-primary" />
@@ -180,5 +190,13 @@ export default function ForgotPassword() {
 				</div>
 			</main>
 		</div>
+	);
+}
+
+export default function ForgotPassword() {
+	return (
+		<Suspense fallback={null}>
+			<ForgotPasswordContent />
+		</Suspense>
 	);
 }

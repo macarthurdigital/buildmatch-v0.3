@@ -77,6 +77,15 @@ export default function ResetPassword() {
 				throw error;
 			}
 
+			// Fire-and-forget: send password-updated confirmation email
+			const { data: { session } } = await supabase.auth.getSession();
+			if (session?.access_token) {
+				fetch("/api/auth/password-changed", {
+					method: "POST",
+					headers: { Authorization: `Bearer ${session.access_token}` },
+				}).catch((err) => logger.error("Password-changed email request failed:", err));
+			}
+
 			setIsSuccess(true);
 			toast({
 				title: "Password updated",

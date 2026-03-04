@@ -4,6 +4,7 @@ import ApplicationApproved from "@/emails/ApplicationApproved";
 import ApplicationRejected from "@/emails/ApplicationRejected";
 import ConfirmEmail from "@/emails/ConfirmEmail";
 import PasswordReset from "@/emails/PasswordReset";
+import PasswordUpdated from "@/emails/PasswordUpdated";
 import { renderEmail } from "@/emails/render";
 import Welcome from "@/emails/Welcome";
 import { fetchWithRetry } from "@/lib/fetch-with-retry";
@@ -14,14 +15,15 @@ const RESEND_FROM_EMAIL =
 	process.env.RESEND_FROM_EMAIL || "BuildMatch <noreply@buildmatch.au>";
 
 /**
- * Priority: Custom domain > VERCEL_URL > localhost.
- * For custom domains, set NEXT_PUBLIC_SITE_URL or SITE_URL in Vercel.
+ * Base URL for auth redirects and links in emails.
+ * Dev: use http://localhost:3001 (web app port). Prod: set NEXT_PUBLIC_SITE_URL or SITE_URL to https://buildmatch.au.
+ * Priority: NEXT_PUBLIC_SITE_URL > SITE_URL > VERCEL_URL > localhost:3001.
  */
 export function getSiteUrl(): string {
 	if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
 	if (process.env.SITE_URL) return process.env.SITE_URL;
 	if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-	return "http://localhost:3000";
+	return "http://localhost:3001";
 }
 
 const SUBJECTS: Record<EmailType, string> = {
@@ -29,6 +31,7 @@ const SUBJECTS: Record<EmailType, string> = {
 	application_approved: "Congratulations! Your application is approved",
 	application_rejected: "Application update - BuildMatch",
 	password_reset: "Reset your password - BuildMatch",
+	password_updated: "Your BuildMatch password was updated",
 	admin_application_submitted: "New BuildMatch application",
 	site_diary_report: "Site Diary Report",
 	confirm_email: "Confirm your BuildMatch email",
@@ -90,6 +93,11 @@ async function buildEmailContent(
 						resetLink: opts.resetLink ?? "#",
 					}),
 				),
+			};
+		case "password_updated":
+			return {
+				subject,
+				html: await renderEmail(createElement(PasswordUpdated, { name, siteUrl })),
 			};
 		case "admin_application_submitted":
 			if (!opts.role || !opts.applicantEmail) {

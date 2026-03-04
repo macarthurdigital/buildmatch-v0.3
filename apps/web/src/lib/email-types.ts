@@ -6,6 +6,7 @@ export type EmailType =
 	| "application_approved"
 	| "application_rejected"
 	| "password_reset"
+	| "password_updated"
 	| "admin_application_submitted"
 	| "site_diary_report"
 	| "confirm_email";

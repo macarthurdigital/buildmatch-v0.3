@@ -59,8 +59,9 @@ export function isTransactionalEmailType(
 }
 
 /**
- * Site URL for absolute links in emails.
- * Priority: NEXT_PUBLIC_SITE_URL > SITE_URL > VERCEL_URL > localhost.
+ * Base URL for absolute links in emails.
+ * Dev: http://localhost:3001. Prod: set NEXT_PUBLIC_SITE_URL or SITE_URL to https://buildmatch.au.
+ * Priority: NEXT_PUBLIC_SITE_URL > SITE_URL > VERCEL_URL > localhost:3001.
  */
 export function getSiteUrl(): string {
 	if (process.env.NEXT_PUBLIC_SITE_URL) {
@@ -72,7 +73,7 @@ export function getSiteUrl(): string {
 	if (process.env.VERCEL_URL) {
 		return `https://${process.env.VERCEL_URL}`;
 	}
-	return "http://localhost:3000";
+	return "http://localhost:3001";
 }
 
 interface Recipient {
