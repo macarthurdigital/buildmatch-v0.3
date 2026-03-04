@@ -180,6 +180,27 @@ export default function VariationList({
 					: "The variation has been approved and will be reflected in the job.",
 			});
 
+			// Generate addendum PDF and log in Contracts tab (non-blocking)
+			try {
+				const { error: addendumError } = await supabase.functions.invoke(
+					"generate-variation-pdf",
+					{
+						body: {
+							variation_id: variation.id,
+							job_id: variation.job_id,
+						},
+					},
+				);
+				if (addendumError) throw addendumError;
+			} catch (_) {
+				toast({
+					title: "Addendum document",
+					description:
+						"Addendum could not be generated. You can try again from the job's Contracts tab.",
+					variant: "destructive",
+				});
+			}
+
 			onRefresh();
 		} catch (error: any) {
 			logger.error("Error approving variation:", error);

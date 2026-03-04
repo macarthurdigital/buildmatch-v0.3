@@ -54,6 +54,13 @@ Deno.serve(async (req) => {
       .single();
     if (varError || !variation) throw new Error("Variation not found");
 
+    if (variation.status !== "approved") {
+      return new Response(
+        JSON.stringify({ error: "Variation must be approved before generating addendum" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     // Fetch job details
     const { data: job, error: jobError } = await supabase
       .from("jobs")
@@ -61,6 +68,34 @@ Deno.serve(async (req) => {
       .eq("id", job_id)
       .single();
     if (jobError || !job) throw new Error("Job not found");
+
+    // Idempotency: if addendum already logged for this variation, return existing
+    const contractDocId = `variation-${variation_id}`;
+    const { data: existingAssignment } = await supabase
+      .from("job_document_assignments")
+      .select("document_url")
+      .eq("job_id", job_id)
+      .eq("document_id", contractDocId)
+      .maybeSingle();
+    if (existingAssignment) {
+      const { data: approvedForLabel } = await supabase
+        .from("job_variations")
+        .select("id, reviewed_at")
+        .eq("job_id", job_id)
+        .eq("status", "approved")
+        .order("reviewed_at", { ascending: true });
+      const idx = (approvedForLabel || []).findIndex((v: { id: string }) => v.id === variation_id);
+      const num = idx >= 0 ? idx + 1 : (approvedForLabel?.length || 1);
+      const addendumLabel = `Contract Addendum ${String(num).padStart(2, "0")}`;
+      return new Response(
+        JSON.stringify({
+          success: true,
+          document_url: existingAssignment.document_url,
+          addendum_label: addendumLabel,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     // Get accepted bid for context
     const { data: bid } = await supabase
@@ -563,7 +598,6 @@ Deno.serve(async (req) => {
     // Create document assignment in Contracts tab with clear naming
     const executedDateShort = new Date(variation.reviewed_at || Date.now()).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
     const contractDocName = `${addendumLabel} – ${variation.title} (${executedDateShort})`;
-    const contractDocId = `variation-${variation_id}`;
 
     await supabase.from("job_document_assignments").insert({
       job_id,
