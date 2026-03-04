@@ -3,8 +3,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, CheckCircle, KeyRound } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +17,6 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 
 const forgotPasswordSchema = z.object({
@@ -28,7 +28,6 @@ type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
 function ForgotPasswordContent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [emailSent, setEmailSent] = useState(false);
-	const { toast } = useToast();
 	const searchParams = useSearchParams();
 	const isExpired = searchParams.get("expired") === "1";
 
@@ -38,6 +37,14 @@ function ForgotPasswordContent() {
 			email: "",
 		},
 	});
+
+	useEffect(() => {
+		if (isExpired) {
+			toast.error("Link expired", {
+				description: "Request a new password reset link below.",
+			});
+		}
+	}, [isExpired]);
 
 	const onSubmit = async (data: ForgotPasswordFormData) => {
 		setIsLoading(true);
@@ -56,16 +63,13 @@ function ForgotPasswordContent() {
 			}
 
 			setEmailSent(true);
-			toast({
-				title: "Check your email",
+			toast.success("Check your email", {
 				description: "We sent you a password reset link.",
 			});
 		} catch (error: any) {
 			logger.error("Password reset error:", error);
-			toast({
-				title: "Error",
+			toast.error("Error", {
 				description: error.message || "Failed to send reset email.",
-				variant: "destructive",
 			});
 		} finally {
 			setIsLoading(false);

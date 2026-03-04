@@ -130,6 +130,20 @@ export default function SubcontractorLayout({
 		);
 	}
 
+	// Do not render dashboard until approval status is known (prevents flash)
+	if (
+		profile.role === "subcontractor" &&
+		(checkingApproval || subcontractorApprovalStatus === null)
+	) {
+		return (
+			<div className="flex min-h-screen items-center justify-center bg-background">
+				<div className="animate-pulse text-muted-foreground">
+					Checking access...
+				</div>
+			</div>
+		);
+	}
+
 	// Check subcontractor approval status - pending
 	if (
 		profile.role === "subcontractor" &&

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +17,6 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 
 const signupSchema = z
@@ -44,7 +44,6 @@ type SignupFormData = z.infer<typeof signupSchema>;
 function BuilderSignupContent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [applicationSubmitted, setApplicationSubmitted] = useState(false);
-	const { toast } = useToast();
 	const searchParams = useSearchParams();
 	const referralCode = searchParams.get("ref");
 
@@ -86,12 +85,13 @@ function BuilderSignupContent() {
 			}
 
 			setApplicationSubmitted(true);
+			toast.success("Application submitted", {
+				description: "Check your email to verify and for next steps.",
+			});
 		} catch (error: any) {
 			logger.error("Signup error:", error);
-			toast({
-				title: "Signup failed",
+			toast.error("Signup failed", {
 				description: error.message || "An error occurred during signup.",
-				variant: "destructive",
 			});
 		} finally {
 			setIsLoading(false);

@@ -115,6 +115,20 @@ export default function BuilderLayout({ children }: { children: ReactNode }) {
 		);
 	}
 
+	// Do not render dashboard until approval status is known (prevents flash)
+	if (
+		profile.role === "builder" &&
+		(checkingApproval || builderApprovalStatus === null)
+	) {
+		return (
+			<div className="flex min-h-screen items-center justify-center bg-background">
+				<div className="animate-pulse text-muted-foreground">
+					Checking access...
+				</div>
+			</div>
+		);
+	}
+
 	// Check builder approval status - pending
 	if (profile.role === "builder" && builderApprovalStatus === "pending") {
 		return (

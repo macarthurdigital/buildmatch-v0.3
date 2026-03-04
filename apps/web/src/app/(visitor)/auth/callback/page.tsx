@@ -2,6 +2,7 @@
 import { CheckCircle, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -19,13 +20,25 @@ export default function AuthCallback() {
 				if (event === "SIGNED_IN" && session) {
 					await supabase.auth.signOut();
 					setStatus("confirmed");
+					toast.success("Email confirmed", {
+						description:
+							"Our team will review your application and email you once approved.",
+					});
 				}
 			},
 		);
 
 		// Fallback: if no auth event fires within 5s, show an error
 		const timeout = setTimeout(() => {
-			setStatus((current) => (current === "loading" ? "error" : current));
+			setStatus((current) => {
+				if (current === "loading") {
+					toast.error("Invalid or expired link", {
+						description: "Please sign up again or contact support.",
+					});
+					return "error";
+				}
+				return current;
+			});
 		}, 5000);
 
 		return () => {

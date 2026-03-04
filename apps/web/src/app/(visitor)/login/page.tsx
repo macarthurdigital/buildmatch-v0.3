@@ -54,6 +54,13 @@ export default function Login() {
 					toast.error("Invalid credentials", {
 						description: "Please check your email and password.",
 					});
+				} else if (
+					authError.message.toLowerCase().includes("email not confirmed")
+				) {
+					toast.error("Email not confirmed", {
+						description:
+							"Please check your inbox and click the confirmation link we sent you.",
+					});
 				} else {
 					throw authError;
 				}
@@ -79,6 +86,30 @@ export default function Login() {
 							.maybeSingle();
 						status = subProfile?.application_status ?? null;
 					}
+
+					if (status === "pending") {
+						await supabase.auth.signOut();
+						toast.error("Application Pending", {
+							description:
+								"Your application is still under review. We'll email you once approved.",
+						});
+						return;
+					}
+
+					if (status === "rejected") {
+						await supabase.auth.signOut();
+						toast.error("Application Not Approved", {
+							description:
+								"Unfortunately your application was not approved. Contact support for more info.",
+						});
+						return;
+					}
+				}
+
+				// Check application status for builders (profiles.application_status)
+				if (profileData?.role === "builder") {
+					const status: string | null =
+						profileData.application_status ?? null;
 
 					if (status === "pending") {
 						await supabase.auth.signOut();

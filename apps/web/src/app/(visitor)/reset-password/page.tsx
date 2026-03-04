@@ -3,8 +3,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, KeyRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +17,6 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
@@ -36,8 +36,9 @@ export default function ResetPassword() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSuccess, setIsSuccess] = useState(false);
 	const [isValidSession, setIsValidSession] = useState(false);
+	const [sessionCheckComplete, setSessionCheckComplete] = useState(false);
 	const router = useRouter();
-	const { toast } = useToast();
+	const hasShownInvalidLinkToast = useRef(false);
 
 	const form = useForm<ResetPasswordFormData>({
 		resolver: zodResolver(resetPasswordSchema),
@@ -59,11 +60,19 @@ export default function ResetPassword() {
 
 		// Also check current session
 		supabase.auth.getSession().then(({ data: { session } }) => {
-			if (session) {
-				setIsValidSession(true);
-			}
+			setIsValidSession(!!session);
+			setSessionCheckComplete(true);
 		});
 	}, []);
+
+	useEffect(() => {
+		if (sessionCheckComplete && !isValidSession && !hasShownInvalidLinkToast.current) {
+			hasShownInvalidLinkToast.current = true;
+			toast.error("Invalid or expired link", {
+				description: "Request a new password reset link.",
+			});
+		}
+	}, [sessionCheckComplete, isValidSession]);
 
 	const onSubmit = async (data: ResetPasswordFormData) => {
 		setIsLoading(true);
@@ -87,8 +96,7 @@ export default function ResetPassword() {
 			}
 
 			setIsSuccess(true);
-			toast({
-				title: "Password updated",
+			toast.success("Password updated", {
 				description: "Your password has been reset successfully.",
 			});
 
@@ -98,10 +106,8 @@ export default function ResetPassword() {
 			}, 3000);
 		} catch (error: any) {
 			logger.error("Password update error:", error);
-			toast({
-				title: "Error",
+			toast.error("Error", {
 				description: error.message || "Failed to update password.",
-				variant: "destructive",
 			});
 		} finally {
 			setIsLoading(false);

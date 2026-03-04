@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { toast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import { Building2, CheckCircle2, Loader2 } from 'lucide-react';
 
 function ClaimCompanyInviteContent() {
@@ -25,10 +25,8 @@ function ClaimCompanyInviteContent() {
 
   useEffect(() => {
     if (!token) {
-      toast({
-        title: 'Invalid invite link',
+      toast.error('Invalid invite link', {
         description: 'This invite link is missing required parameters.',
-        variant: 'destructive'
       });
     }
   }, [token]);
@@ -37,17 +35,23 @@ function ClaimCompanyInviteContent() {
     e.preventDefault();
 
     if (!token) {
-      toast({ title: 'Invalid invite link', variant: 'destructive' });
+      toast.error('Invalid invite link', {
+        description: 'This invite link is missing required parameters.',
+      });
       return;
     }
 
     if (password !== confirmPassword) {
-      toast({ title: 'Passwords do not match', variant: 'destructive' });
+      toast.error('Passwords do not match', {
+        description: 'Please make sure your passwords match.',
+      });
       return;
     }
 
     if (password.length < 8) {
-      toast({ title: 'Password must be at least 8 characters', variant: 'destructive' });
+      toast.error('Password too short', {
+        description: 'Password must be at least 8 characters.',
+      });
       return;
     }
 
@@ -70,15 +74,12 @@ function ClaimCompanyInviteContent() {
 
       setCreatedEmail(data.email);
       setSuccess(true);
-      toast({
-        title: 'Account created!',
-        description: 'You can now log in with your new credentials.'
+      toast.success('Account created!', {
+        description: 'You can now log in with your new credentials.',
       });
     } catch (e: any) {
-      toast({
-        title: 'Error',
+      toast.error('Error', {
         description: e.message || 'Failed to create account',
-        variant: 'destructive'
       });
     } finally {
       setSubmitting(false);
