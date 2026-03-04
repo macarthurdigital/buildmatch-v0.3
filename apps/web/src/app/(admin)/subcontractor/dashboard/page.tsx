@@ -35,6 +35,7 @@ import {
 	type Review,
 	TRADE_TYPE_LABELS,
 } from "@/lib/types";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 
 interface CompletedJobForReview {
 	job: Job;
@@ -341,7 +342,7 @@ export default function SubcontractorDashboard() {
 														</p>
 													</div>
 													<p className="font-bold text-primary">
-														${bid.amount.toLocaleString()}
+														${getBidTotalAmount(bid).toLocaleString()}
 													</p>
 												</div>
 
@@ -479,7 +480,7 @@ export default function SubcontractorDashboard() {
 										>
 											<div className="flex justify-between">
 												<p className="font-medium">
-													${bid.amount.toLocaleString()}
+													${getBidTotalAmount(bid).toLocaleString()}
 												</p>
 												<span className="text-muted-foreground text-xs">
 													{formatDistanceToNow(new Date(bid.created_at), {

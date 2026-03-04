@@ -31,7 +31,7 @@ export function ContractPreviewDialog({
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
-				className="max-w-4xl w-[calc(100%-2rem)] max-h-[90vh] flex flex-col gap-4 p-0"
+				className="w-[calc(100%-2rem)] max-w-[95vw] sm:max-w-[95vw] max-h-[90vh] flex flex-col gap-4 p-0"
 				showCloseButton={true}
 			>
 				<DialogHeader className="px-6 pt-6 pb-0">

@@ -6,6 +6,7 @@ import { useSendEmail } from "@/hooks/useEmail";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import { adminKeys } from "@/lib/query-keys";
 import type {
 	AdminStats,
@@ -60,6 +61,7 @@ async function fetchAdminBids(): Promise<BidData[]> {
 		job_title: (b.job as any)?.title ?? "Unknown",
 		amount: b.amount,
 		pricing_type: b.pricing_type,
+		margin_percent: b.margin_percent ?? undefined,
 		status: b.status,
 		created_at: b.created_at,
 	}));
@@ -193,7 +195,7 @@ export function useAdminDashboard() {
 			profilesData.filter((p: any) => p.role === "subcontractor").length;
 		const completedJobs = jobsData.filter((j) => j.status === "completed").length;
 		const totalJobValue =
-			bidsData.filter((b) => b.status === "accepted").reduce((s, b) => s + b.amount, 0) ?? 0;
+			bidsData.filter((b) => b.status === "accepted").reduce((s, b) => s + getBidTotalAmount(b), 0) ?? 0;
 		return {
 			users: profilesData.length,
 			jobs: jobsData.length,

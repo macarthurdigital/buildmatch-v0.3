@@ -3,9 +3,8 @@ import type { EmailType } from "@/lib/email-types";
 import { sendTransactionalEmail } from "@/lib/email-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-/** Admin notification recipient. Optional; defaults to joshua.dicello@macarthurdigital.com.au */
 const ADMIN_EMAIL =
-	process.env.ADMIN_EMAIL || "joshua.dicello@macarthurdigital.com.au";
+	process.env.ADMIN_EMAIL || "contact@buildmatch.au";
 export type { EmailType } from "@/lib/email-types";
 
 interface EmailRequest {

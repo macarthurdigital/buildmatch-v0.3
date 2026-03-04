@@ -30,6 +30,7 @@ export interface ContractPdfBid {
   subcontractor_id: string;
   amount: number;
   pricing_type?: string | null;
+  margin_percent?: number | null;
   hourly_rate?: number | null;
   estimated_hours?: number | null;
   estimated_workers?: number | null;

@@ -11,7 +11,7 @@ import { fetchWithRetry } from "@/lib/fetch-with-retry";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL =
-	process.env.RESEND_FROM_EMAIL || "BuilderConnect <onboarding@resend.dev>";
+	process.env.RESEND_FROM_EMAIL || "BuildMatch <noreply@buildmatch.au>";
 
 /** Notification types that trigger a transactional email (whitelist). */
 export const TRANSACTIONAL_EMAIL_TYPES = [

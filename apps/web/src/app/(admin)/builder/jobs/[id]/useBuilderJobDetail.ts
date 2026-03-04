@@ -16,6 +16,7 @@ import {
 	createNotification,
 	getUserIdFromProfileId,
 } from "@/lib/notifications";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import type {
 	Job,
 	Review,
@@ -390,7 +391,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 						job_id: id,
 						title: "Payment on completion",
 						description: null,
-						amount: bid.amount,
+						amount: getBidTotalAmount(bid),
 						order_index: 0,
 						status: "pending",
 					});

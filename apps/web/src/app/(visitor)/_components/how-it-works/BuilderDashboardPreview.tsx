@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 
 const mockBids = [
 	{
@@ -142,7 +143,7 @@ export function BuilderDashboardPreview() {
 										</p>
 										<div className="flex items-center gap-3 text-xs sm:gap-4 sm:text-sm">
 											<span className="font-semibold text-foreground">
-												${bid.amount.toLocaleString()}
+												${getBidTotalAmount(bid).toLocaleString()}
 											</span>
 											<span className="flex items-center gap-1 text-muted-foreground">
 												<Clock className="h-3 w-3" />

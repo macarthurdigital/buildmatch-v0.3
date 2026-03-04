@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import VariationList from "@/components/variations/VariationList";
 import VariationSummary from "@/components/variations/VariationSummary";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import type { SubcontractorVariationsCardProps } from "./types";
 
 /**
@@ -50,9 +51,9 @@ export function SubcontractorVariationsCard({
 				{variations.length > 0 && (
 					<VariationSummary
 						variations={variations}
-						originalTotal={existingBid.amount}
+						originalTotal={getBidTotalAmount(existingBid)}
 						currentTotal={
-							existingBid.amount + (job.variation_total || 0)
+							getBidTotalAmount(existingBid) + (job.variation_total || 0)
 						}
 					/>
 				)}

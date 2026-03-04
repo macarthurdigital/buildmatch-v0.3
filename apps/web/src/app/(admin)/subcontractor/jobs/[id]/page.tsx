@@ -22,6 +22,7 @@ import { useJobHistory } from "@/hooks/useJobHistory";
 import { useStartConversation } from "@/hooks/useChat";
 import { useProfileRating } from "@/hooks/useProfileRating";
 import { useSubcontractorJobDetail } from "./useSubcontractorJobDetail";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import { SubcontractorJobOverviewCard } from "./SubcontractorJobOverviewCard";
 import { SubcontractorBidCard } from "./SubcontractorBidCard";
 import { SubcontractorMilestonesCard } from "./SubcontractorMilestonesCard";
@@ -459,7 +460,7 @@ export default function SubcontractorJobDetail() {
 				variationDialogOpen={variationDialogOpen}
 				setVariationDialogOpen={setVariationDialogOpen}
 				variationCurrentTotal={
-					existingBid ? existingBid.amount + (job.variation_total || 0) : 0
+					existingBid ? getBidTotalAmount(existingBid) + (job.variation_total || 0) : 0
 				}
 				onVariationSuccess={fetchJobDetails}
 			/>

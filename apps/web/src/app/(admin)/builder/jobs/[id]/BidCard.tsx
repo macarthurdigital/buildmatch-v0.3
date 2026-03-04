@@ -34,6 +34,7 @@ import { ContractPreviewDialog } from "@/components/contracts/ContractPreviewDia
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { calculateGST, formatCurrency } from "@/lib/gst";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import { useStartConversation } from "@/hooks/useChat";
 import type { BidWithSubcontractor } from "./types";
 
@@ -201,7 +202,7 @@ export function BidCard({
 							{subProfile?.is_gst_registered ? (
 								<span className="font-semibold text-foreground">
 									{formatCurrency(
-										calculateGST(bid.amount, bid.is_gst_inclusive ?? true, true)
+										calculateGST(getBidTotalAmount(bid), bid.is_gst_inclusive ?? true, true)
 											.incGst,
 									)}
 									<span className="ml-1 font-normal text-muted-foreground">
@@ -210,7 +211,7 @@ export function BidCard({
 								</span>
 							) : (
 								<span className="font-semibold text-foreground">
-									{formatCurrency(bid.amount)}
+									{formatCurrency(getBidTotalAmount(bid))}
 								</span>
 							)}
 							{bid.estimated_days && (
@@ -276,7 +277,7 @@ export function BidCard({
 												const isGstReg =
 													subProfile?.is_gst_registered ?? false;
 												const gst = calculateGST(
-													bid.amount,
+													getBidTotalAmount(bid),
 													bid.is_gst_inclusive ?? true,
 													isGstReg,
 												);
@@ -379,7 +380,7 @@ export function BidCard({
 						<div className="flex items-center gap-2">
 							<GSTBreakdownDisplay
 								breakdown={calculateGST(
-									bid.amount,
+									getBidTotalAmount(bid),
 									bid.is_gst_inclusive ?? true,
 									true,
 								)}
@@ -398,7 +399,7 @@ export function BidCard({
 							<div className="border-border/50 border-t pt-2">
 								<ProposedMilestonesList
 									milestones={bid.bid_milestones}
-									totalAmount={bid.amount}
+									totalAmount={getBidTotalAmount(bid)}
 								/>
 							</div>
 						)}
@@ -445,6 +446,9 @@ export function BidCard({
 										+ {bid.margin_percent}% margin
 									</span>
 								)}
+							</div>
+							<div className="border-border/50 border-t pt-1 text-muted-foreground text-xs">
+								Est. total {formatCurrency(getBidTotalAmount(bid))}
 							</div>
 						</div>
 					)}
@@ -504,7 +508,7 @@ export function BidCard({
 									</table>
 								</div>
 								<div className="text-right font-medium text-sm">
-									Est. total {formatCurrency(bid.amount)}
+									Est. total {formatCurrency(getBidTotalAmount(bid))}
 								</div>
 							</div>
 						)}

@@ -13,6 +13,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Star, Clock, Shield, AlertTriangle, CheckCircle, User } from 'lucide-react';
 import { calculateGST, formatCurrency } from '@/lib/gst';
+import { getBidTotalAmount } from '@/lib/bid-utils';
 import { format } from 'date-fns';
 import { PRICING_TYPE_LABELS } from '@/lib/types';
 
@@ -72,11 +73,12 @@ export default function TenderComparisonDialog({
   };
 
   const getPrice = (bid: ComparisonBid) => {
+    const total = getBidTotalAmount(bid);
     const subProfile = bid.subcontractor.subcontractor_profile?.[0];
     if (subProfile?.is_gst_registered) {
-      return calculateGST(bid.amount, bid.is_gst_inclusive ?? true, true).incGst;
+      return calculateGST(total, bid.is_gst_inclusive ?? true, true).incGst;
     }
-    return bid.amount;
+    return total;
   };
 
   const lowestPrice = selectedBids.length > 0

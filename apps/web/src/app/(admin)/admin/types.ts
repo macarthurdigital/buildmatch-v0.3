@@ -26,6 +26,7 @@ export interface BidData {
 	job_title: string;
 	amount: number;
 	pricing_type: string;
+	margin_percent?: number | null;
 	status: string;
 	created_at: string;
 }

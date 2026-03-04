@@ -139,7 +139,11 @@ Deno.serve(async (req) => {
     }
 
     // Calculate cumulative financial snapshot with GST
-    const originalTotal = bid?.amount || 0;
+    const originalTotal = bid
+      ? bid.pricing_type === "cost_plus" && bid.margin_percent != null
+        ? (bid.amount ?? 0) * (1 + ((bid.margin_percent ?? 0) / 100))
+        : (bid.amount ?? 0)
+      : 0;
     const originalGst = calcGst(originalTotal);
     const previousVariationTotal = (job.variation_total || 0) - (variation.amount_change || 0);
     const previousVarGst = calcGst(previousVariationTotal);

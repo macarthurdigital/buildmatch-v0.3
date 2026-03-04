@@ -418,14 +418,20 @@ Deno.serve(async (req) => {
     // ═══════════════════════════════════════════
     drawSectionHeader("4. FINANCIAL BREAKDOWN");
 
-    const bidAmount = Number(bid.amount);
+    const bidAmount =
+      bid.pricing_type === "cost_plus" && bid.margin_percent != null
+        ? Math.round(Number(bid.amount) * (1 + Number(bid.margin_percent) / 100) * 100) / 100
+        : Number(bid.amount);
     const isHourly = bid.pricing_type === "hourly";
+    const isCostPlus = bid.pricing_type === "cost_plus";
 
     if (isHourly) {
       drawFieldPair("Pricing Type", "Hourly Rate");
       drawFieldPair("Hourly Rate", `$${Number(bid.hourly_rate || 0).toFixed(2)}/hr`);
       if (bid.estimated_hours) drawFieldPair("Est. Hours", `${bid.estimated_hours}`);
       if (bid.estimated_workers && bid.estimated_workers > 1) drawFieldPair("Workers", `${bid.estimated_workers}`);
+    } else if (isCostPlus) {
+      drawFieldPair("Pricing Type", "Cost Plus");
     } else {
       drawFieldPair("Pricing Type", "Fixed Price");
     }

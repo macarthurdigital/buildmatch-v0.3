@@ -37,6 +37,7 @@ import {
 	calculateGST,
 } from "@/lib/gst";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 
 function getStatusColor(status: string) {
 	switch (status) {
@@ -70,8 +71,9 @@ export function MyBidsTab() {
 
 	function getCommissionBreakdown(bid: BidWithJob) {
 		const isGstInclusive = (bid as BidWithJob & { is_gst_inclusive?: boolean }).is_gst_inclusive ?? true;
+		const totalAmount = getBidTotalAmount(bid);
 		const gstBreakdown = calculateGST(
-			bid.amount,
+			totalAmount,
 			isGstInclusive,
 			isGstRegistered,
 		);
@@ -86,7 +88,7 @@ export function MyBidsTab() {
 			rule.finalRate,
 		);
 		return {
-			bidAmount: bid.amount,
+			bidAmount: totalAmount,
 			exGst: gstBreakdown.exGst,
 			gstAmount: gstBreakdown.gstAmount,
 			incGst: gstBreakdown.incGst,
@@ -218,7 +220,7 @@ export function MyBidsTab() {
 										<div className="flex items-center gap-2 text-sm">
 											<DollarSign className="h-4 w-4 text-muted-foreground" />
 											<span className="font-medium text-foreground">
-												${bid.amount.toLocaleString()}
+												${getBidTotalAmount(bid).toLocaleString()}
 											</span>
 										</div>
 										{bid.estimated_days && (

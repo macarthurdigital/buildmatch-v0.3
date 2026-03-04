@@ -24,6 +24,7 @@ import { useBuilderPendingApprovals } from "@/hooks/useBuilderPendingApprovals";
 import { useBuilderPaymentStatus } from "@/hooks/useBuilderPaymentStatus";
 import { useBuilderSubscription } from "@/hooks/useBuilderSubscription";
 import { useProfileRating } from "@/hooks/useProfileRating";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import { TRADE_TYPE_LABELS } from "@/lib/types";
 import UpcomingCapacityPanel from "@/components/builder/UpcomingCapacityPanel";
 
@@ -298,7 +299,7 @@ export default function BuilderDashboard() {
 											<div className="flex items-start justify-between">
 												<div>
 													<p className="font-medium text-foreground">
-														${bid.amount.toLocaleString()}
+														${getBidTotalAmount(bid).toLocaleString()}
 													</p>
 													<p className="text-muted-foreground text-sm">
 														{bid.job?.title}

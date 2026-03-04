@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getCommissionRate } from "@/lib/commission";
 import { calculateCommissionWithGST, calculateGST } from "@/lib/gst";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import { logger } from "@/lib/logger";
 
 interface NetEarningsResult {
@@ -55,6 +56,8 @@ export function useNetEarnings(
 				.select(`
           id,
           amount,
+          pricing_type,
+          margin_percent,
           is_gst_inclusive,
           job:jobs!inner(id, builder_id, status)
         `)
@@ -159,7 +162,7 @@ export function useNetEarnings(
 						isGstRegistered,
 					);
 					const bidGst = calculateGST(
-						Number(bid.amount ?? 0),
+						getBidTotalAmount(bid),
 						isGstInclusive,
 						isGstRegistered,
 					);

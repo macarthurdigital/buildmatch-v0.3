@@ -16,6 +16,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import type { BidData } from "@/app/(admin)/admin/types";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 
 interface AdminBidsTabProps {
 	bids: BidData[];
@@ -45,7 +46,7 @@ export function AdminBidsTab({ bids }: AdminBidsTabProps) {
 													{bid.subcontractor_name}
 												</span>
 												<span className="shrink-0 font-medium">
-													${bid.amount.toLocaleString()}
+													${getBidTotalAmount(bid).toLocaleString()}
 												</span>
 											</div>
 										</AccordionTrigger>
@@ -108,7 +109,7 @@ export function AdminBidsTab({ bids }: AdminBidsTabProps) {
 											<TableCell>
 												<div className="truncate">{bid.job_title}</div>
 											</TableCell>
-											<TableCell>${bid.amount.toLocaleString()}</TableCell>
+											<TableCell>${getBidTotalAmount(bid).toLocaleString()}</TableCell>
 											<TableCell>
 												<Badge variant="outline" className="capitalize">
 													{bid.pricing_type}

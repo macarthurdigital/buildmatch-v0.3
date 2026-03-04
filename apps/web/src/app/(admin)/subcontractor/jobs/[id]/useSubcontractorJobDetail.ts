@@ -423,7 +423,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			? totalEstimatedAmount
 			: pricingType === "schedule_of_rates"
 				? scheduleOfRatesTotal
-				: Number.parseFloat(bidAmount) || 0;
+				: pricingType === "cost_plus"
+					? (Number.parseFloat(bidAmount) || 0) *
+						(1 + (Number.parseFloat(marginPercent) || 0) / 100)
+					: Number.parseFloat(bidAmount) || 0;
 
 	const gstBreakdown = useMemo(
 		() => calculateGST(bidAmountNum, isGstInclusive, isGstRegistered),
@@ -524,12 +527,15 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			if (existingBid) {
 				body = { bid_id: existingBid.id, draft: true };
 			} else {
+			const costBase = Number.parseFloat(bidAmount) || 0;
 			const amount =
 					pricingType === "hourly"
 						? totalEstimatedAmount
 						: pricingType === "schedule_of_rates"
 							? scheduleOfRatesTotal
-							: Number.parseFloat(bidAmount) || 0;
+							: pricingType === "cost_plus"
+								? costBase * (1 + (Number.parseFloat(marginPercent) || 0) / 100)
+								: costBase;
 				if (amount <= 0) {
 					toast({
 						title: "Enter a price",
@@ -812,11 +818,17 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				if (job?.builder_id) {
 					const builderUserId = await getUserIdFromProfileId(job.builder_id);
 					if (builderUserId) {
+						const storedAmount = (bidData as { amount: number }).amount;
+						const displayAmount =
+							pricingType === "cost_plus" && marginPercent.trim()
+								? storedAmount *
+									(1 + (Number.parseFloat(marginPercent) || 0) / 100)
+								: storedAmount;
 						await createNotification({
 							userId: builderUserId,
 							type: "bid_received",
 							title: "New Bid Received! 💰",
-							message: `You received a new bid of $${(bidData as { amount: number }).amount.toLocaleString()} for "${job.title}"`,
+							message: `You received a new bid of $${displayAmount.toLocaleString()} for "${job.title}"`,
 							link: `/builder/jobs/${id}`,
 							jobId: id,
 						});

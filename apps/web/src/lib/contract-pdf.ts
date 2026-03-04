@@ -13,6 +13,7 @@ import {
   RGB,
 } from "pdf-lib";
 import type { ContractPdfParams } from "./contract-pdf-types";
+import { getBidTotalAmount } from "./bid-utils";
 
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
@@ -390,7 +391,7 @@ export async function generateContractPdf(
 
   // ── 4. FINANCIAL BREAKDOWN ──
   drawSectionHeader("4. FINANCIAL BREAKDOWN");
-  const bidAmount = Number(bid.amount);
+  const bidAmount = getBidTotalAmount(bid);
   const isHourly = bid.pricing_type === "hourly";
 
   if (isHourly) {

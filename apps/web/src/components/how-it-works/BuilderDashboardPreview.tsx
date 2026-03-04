@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import { 
   MapPin, 
   DollarSign, 
@@ -118,7 +119,7 @@ export function BuilderDashboardPreview() {
                     </div>
                     <p className="text-xs sm:text-sm text-muted-foreground mb-2 line-clamp-1">{bid.message}</p>
                     <div className="flex items-center gap-3 sm:gap-4 text-xs sm:text-sm">
-                      <span className="font-semibold text-foreground">${bid.amount.toLocaleString()}</span>
+                      <span className="font-semibold text-foreground">${getBidTotalAmount(bid).toLocaleString()}</span>
                       <span className="flex items-center gap-1 text-muted-foreground">
                         <Clock className="w-3 h-3" />
                         {bid.days} days
