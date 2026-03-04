@@ -83,12 +83,45 @@ export interface SiteDiaryAttendee {
 	subcontractor?: { full_name: string; company_name: string | null };
 }
 
+/** Job option for subcontractor calendar filter (BuildMatch + external) */
+export interface CalendarJobOption {
+	id: string;
+	title: string;
+	source: "buildmatch" | "external";
+}
+
+/** @deprecated Use selectedJobIds filter instead */
+export type CalendarJobSource = "all" | "buildmatch" | "external";
+
+/** External job start (for calendar display) */
+export interface ExternalJobStartEvent {
+	id: string;
+	title: string;
+	start_date: string;
+	location: string | null;
+	client_name?: string | null;
+	trade_type?: string | null;
+}
+
+/** External time log (for calendar display) */
+export interface ExternalTimeLogEvent {
+	id: string;
+	external_job_id: string;
+	work_date: string;
+	hours_worked: number;
+	job_title?: string;
+}
+
 interface CalendarData {
 	customEvents: CalendarEvent[];
 	siteVisits: SiteVisitEvent[];
 	pendingSiteVisits: PendingSiteVisitEvent[];
 	jobStarts: JobStartEvent[];
 	siteDiaryEntries: SiteDiaryEntry[];
+	externalJobStarts: ExternalJobStartEvent[];
+	externalTimeLogs: ExternalTimeLogEvent[];
+	/** Subcontractor only: all jobs for filter combobox */
+	calendarJobOptions: CalendarJobOption[];
 }
 
 interface UseCalendarOptions {
@@ -101,6 +134,8 @@ interface UseCalendarOptions {
 	month?: Date;
 	projectId?: string;
 	viewingAs?: "builder" | "subcontractor";
+	/** Subcontractor only: filter by selected job ids (empty = show all) */
+	selectedJobIds?: string[];
 }
 
 async function fetchCalendarData(params: {
@@ -268,6 +303,9 @@ async function fetchCalendarData(params: {
 			pendingSiteVisits,
 			jobStarts: jobsWithSubs,
 			siteDiaryEntries: entriesWithAttendees,
+			externalJobStarts: [],
+			externalTimeLogs: [],
+			calendarJobOptions: [],
 		};
 	}
 
@@ -345,12 +383,125 @@ async function fetchCalendarData(params: {
 			trade_type: bid.job!.trade_type,
 		}));
 
+	// External jobs: start dates in range (subcontractor only)
+	const externalJobStarts: ExternalJobStartEvent[] = [];
+	if (profileIds.length > 0) {
+		const { data: externalJobs, error: externalJobsError } = await supabase
+			.from("external_jobs")
+			.select("id, title, start_date, location, client_name, trade_type")
+			.in("subcontractor_id", profileIds)
+			.not("start_date", "is", null)
+			.gte("start_date", monthStart)
+			.lte("start_date", monthEnd);
+
+		if (!externalJobsError && externalJobs?.length) {
+			externalJobStarts.push(
+				...(externalJobs as Array<{
+					id: string;
+					title: string;
+					start_date: string;
+					location: string | null;
+					client_name: string | null;
+					trade_type: string | null;
+				}>),
+			);
+		}
+	}
+
+	// External time logs: work dates in range (subcontractor only)
+	const externalTimeLogs: ExternalTimeLogEvent[] = [];
+	if (profileIds.length > 0) {
+		const { data: timeLogsRaw, error: timeLogsError } = await supabase
+			.from("external_time_logs")
+			.select(
+				`
+				id,
+				external_job_id,
+				work_date,
+				hours_worked,
+				external_jobs(title)
+			`,
+			)
+			.in("subcontractor_id", profileIds)
+			.gte("work_date", monthStart)
+			.lte("work_date", monthEnd);
+
+		if (!timeLogsError && timeLogsRaw?.length) {
+			externalTimeLogs.push(
+				...(timeLogsRaw as Array<{
+					id: string;
+					external_job_id: string;
+					work_date: string;
+					hours_worked: number;
+					external_jobs: { title: string } | null;
+				}>).map((row) => ({
+					id: row.id,
+					external_job_id: row.external_job_id,
+					work_date: row.work_date,
+					hours_worked: row.hours_worked,
+					job_title: row.external_jobs?.title,
+				})),
+			);
+			}
+	}
+
+	// All jobs for filter combobox (BuildMatch + external)
+	const calendarJobOptions: CalendarJobOption[] = [];
+	const { data: acceptedBidsForJobs } = await supabase
+		.from("bids")
+		.select("job:jobs(id, title)")
+		.eq("subcontractor_id", profileId)
+		.eq("status", "accepted");
+	const buildMatchFromBids = (acceptedBidsForJobs || [])
+		.filter((b: { job: { id: string; title: string } | null }) => b.job?.id)
+		.map((b: { job: { id: string; title: string } }) => ({
+			id: b.job.id,
+			title: b.job.title,
+			source: "buildmatch" as const,
+		}));
+	const { data: siteVisitJobs } = await supabase
+		.from("site_visit_requests")
+		.select("job:jobs(id, title)")
+		.eq("subcontractor_id", profileId);
+	const buildMatchFromVisits = (siteVisitJobs || [])
+		.filter((v: { job: { id: string; title: string } | null }) => v.job?.id)
+		.map((v: { job: { id: string; title: string } }) => ({
+			id: v.job.id,
+			title: v.job.title,
+			source: "buildmatch" as const,
+		}));
+	const buildMatchIds = new Set<string>();
+	for (const j of [...buildMatchFromBids, ...buildMatchFromVisits]) {
+		if (!buildMatchIds.has(j.id)) {
+			buildMatchIds.add(j.id);
+			calendarJobOptions.push(j);
+		}
+	}
+	if (profileIds.length > 0) {
+		const { data: externalJobsList } = await supabase
+			.from("external_jobs")
+			.select("id, title")
+			.in("subcontractor_id", profileIds);
+		if (externalJobsList?.length) {
+			for (const row of externalJobsList as Array<{ id: string; title: string }>) {
+				calendarJobOptions.push({
+					id: row.id,
+					title: row.title,
+					source: "external",
+				});
+			}
+		}
+	}
+
 	return {
 		customEvents,
 		siteVisits,
 		pendingSiteVisits,
 		jobStarts,
 		siteDiaryEntries: [],
+		externalJobStarts,
+		externalTimeLogs,
+		calendarJobOptions,
 	};
 }
 
@@ -363,6 +514,9 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 	const viewingAs = options.viewingAs ?? profile?.role ?? "subcontractor";
 	const profileIds = [profile?.id].filter(Boolean) as string[];
 	if (isSiteManager && ownerProfileId) profileIds.push(ownerProfileId);
+
+	const selectedJobIds =
+		viewingAs === "subcontractor" ? (options.selectedJobIds ?? []) : undefined;
 
 	// Compute date range: explicit range > month > date-based month
 	const monthStart = options.startDate
@@ -378,7 +532,14 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 				"yyyy-MM-dd",
 			);
 
-	const queryKey = calendarKeys.all(monthStart, monthEnd, options.projectId, viewingAs);
+	// Query key: no selectedJobIds so cache is shared (filter is client-only)
+	const queryKey = calendarKeys.all(
+		monthStart,
+		monthEnd,
+		options.projectId,
+		viewingAs,
+		"",
+	);
 
 	const query = useQuery({
 		queryKey,
@@ -400,6 +561,9 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 	const pendingSiteVisits = query.data?.pendingSiteVisits ?? [];
 	const jobStarts = query.data?.jobStarts ?? [];
 	const siteDiaryEntries = query.data?.siteDiaryEntries ?? [];
+	const externalJobStarts = query.data?.externalJobStarts ?? [];
+	const externalTimeLogs = query.data?.externalTimeLogs ?? [];
+	const calendarJobOptions = query.data?.calendarJobOptions ?? [];
 
 	const invalidateCalendar = useCallback(() => {
 		queryClient.invalidateQueries({ queryKey });
@@ -494,14 +658,29 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 	const getEventsForDate = useCallback(
 		(date: Date) => {
 			const dateStr = format(date, "yyyy-MM-dd");
-			const events: Array<{
+			type CalendarEventItem = {
 				id: string;
-				type: "custom" | "site_visit" | "job_start" | "diary" | "delivery";
+				type:
+					| "custom"
+					| "site_visit"
+					| "job_start"
+					| "diary"
+					| "delivery"
+					| "external_job_start"
+					| "external_time_log";
 				title: string;
 				time?: string;
 				location?: string;
-				data: CalendarEvent | SiteVisitEvent | JobStartEvent | SiteDiaryEntry;
-			}> = [];
+				data:
+					| CalendarEvent
+					| SiteVisitEvent
+					| JobStartEvent
+					| SiteDiaryEntry
+					| ExternalJobStartEvent
+					| ExternalTimeLogEvent
+					| (PendingSiteVisitEvent & { _pending?: boolean; _displayDate?: string });
+			};
+			const events: CalendarEventItem[] = [];
 
 			customEvents
 				.filter((e) => e.event_date === dateStr)
@@ -575,14 +754,70 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 					});
 				});
 
-			return events.sort((a, b) => {
+			// External job starts (subcontractor)
+			externalJobStarts
+				.filter((j) => j.start_date === dateStr)
+				.forEach((j) => {
+					events.push({
+						id: j.id,
+						type: "external_job_start",
+						title: `External: ${j.title}`,
+						location: j.location ?? undefined,
+						data: j,
+					});
+				});
+
+			// External time logs (subcontractor)
+			externalTimeLogs
+				.filter((t) => toDateKey(t.work_date) === dateStr)
+				.forEach((t) => {
+					events.push({
+						id: t.id,
+						type: "external_time_log",
+						title: `${t.hours_worked}h${t.job_title ? ` – ${t.job_title}` : ""}`,
+						data: t,
+					});
+				});
+
+			// Apply job filter (subcontractor only): when selectedJobIds is non-empty, show only events for those jobs
+			let filtered = events;
+			if (viewingAs === "subcontractor" && selectedJobIds && selectedJobIds.length > 0) {
+				const set = new Set(selectedJobIds);
+				filtered = events.filter((e) => {
+					const jobId =
+						e.type === "custom" || e.type === "delivery"
+							? (e.data as CalendarEvent).job_id
+							: e.type === "site_visit"
+								? (e.data as SiteVisitEvent).job_id
+								: e.type === "job_start"
+									? (e.data as JobStartEvent).id
+									: e.type === "external_job_start"
+										? (e.data as ExternalJobStartEvent).id
+										: e.type === "external_time_log"
+											? (e.data as ExternalTimeLogEvent).external_job_id
+											: null;
+					return jobId !== null && set.has(jobId);
+				});
+			}
+
+			return filtered.sort((a, b) => {
 				if (!a.time && !b.time) return 0;
 				if (!a.time) return 1;
 				if (!b.time) return -1;
 				return a.time.localeCompare(b.time);
 			});
 		},
-		[customEvents, siteVisits, pendingSiteVisits, jobStarts, siteDiaryEntries],
+		[
+			customEvents,
+			siteVisits,
+			pendingSiteVisits,
+			jobStarts,
+			siteDiaryEntries,
+			externalJobStarts,
+			externalTimeLogs,
+			viewingAs,
+			selectedJobIds,
+		],
 	);
 
 	return {
@@ -591,6 +826,9 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 		siteVisits,
 		jobStarts,
 		siteDiaryEntries,
+		externalJobStarts,
+		externalTimeLogs,
+		calendarJobOptions,
 		getEventsForDate,
 		createEvent,
 		updateEvent,

@@ -244,13 +244,16 @@ function ComboboxChip({
 	className,
 	children,
 	showRemove = true,
+	value,
 	...props
 }: ComboboxPrimitive.Chip.Props & {
 	showRemove?: boolean;
+	value?: string;
 }) {
 	return (
 		<ComboboxPrimitive.Chip
 			data-slot="combobox-chip"
+			value={value}
 			className={cn(
 				"flex h-[calc(--spacing(5.5))] w-fit items-center justify-center gap-1 whitespace-nowrap rounded-sm bg-muted px-1.5 font-medium text-foreground text-xs has-disabled:pointer-events-none has-disabled:cursor-not-allowed has-data-[slot=combobox-chip-remove]:pr-0 has-disabled:opacity-50",
 				className,

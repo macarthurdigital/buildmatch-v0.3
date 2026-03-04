@@ -20,10 +20,24 @@ import { cn } from '@/lib/utils';
 import { useCalendar } from '@/hooks/useCalendar';
 import EventDialog from './EventDialog';
 import EventDetailSheet from './EventDetailSheet';
+import {
+	Combobox,
+	ComboboxChips,
+	ComboboxChip,
+	ComboboxChipsInput,
+	ComboboxContent,
+	ComboboxList,
+	ComboboxItem,
+	ComboboxEmpty,
+	useComboboxAnchor,
+} from '@/components/ui/combobox';
 
 interface CalendarViewProps {
   userRole: 'builder' | 'subcontractor';
   onOpenSiteDiary?: (date: Date) => void;
+  /** Subcontractor only: filter by selected job ids (empty = all jobs) */
+  selectedJobIds?: string[];
+  onSelectedJobIdsChange?: (ids: string[]) => void;
 }
 
 const eventTypeColors: Record<string, string> = {
@@ -32,6 +46,8 @@ const eventTypeColors: Record<string, string> = {
   job_start: 'bg-green-100 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300',
   diary: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300',
   delivery: 'bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300',
+  external_job_start: 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-300',
+  external_time_log: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300',
 };
 
 const eventTypeDotColors: Record<string, string> = {
@@ -40,17 +56,20 @@ const eventTypeDotColors: Record<string, string> = {
   job_start: 'bg-green-500',
   diary: 'bg-amber-500',
   delivery: 'bg-purple-500',
+  external_job_start: 'bg-orange-500',
+  external_time_log: 'bg-slate-500',
 };
 
 export type CalendarViewMode = 'day' | 'month';
 
-export default function CalendarView({ userRole, onOpenSiteDiary }: CalendarViewProps) {
+export default function CalendarView({ userRole, onOpenSiteDiary, selectedJobIds = [], onSelectedJobIdsChange }: CalendarViewProps) {
   const [viewMode, setViewMode] = useState<CalendarViewMode>('month');
   const [focusDate, setFocusDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showEventDialog, setShowEventDialog] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [editingEvent, setEditingEvent] = useState<any>(null);
+  const comboboxAnchor = useComboboxAnchor();
 
   // Compute date range for the current view to pass to useCalendar
   const { startDate, endDate, headerTitle } = useMemo(() => {
@@ -71,10 +90,11 @@ export default function CalendarView({ userRole, onOpenSiteDiary }: CalendarView
     };
   }, [viewMode, focusDate]);
 
-  const { getEventsForDate, createEvent, updateEvent, deleteEvent } = useCalendar({
+  const { getEventsForDate, createEvent, updateEvent, deleteEvent, calendarJobOptions } = useCalendar({
     startDate,
     endDate,
     viewingAs: userRole,
+    selectedJobIds: userRole === 'subcontractor' ? selectedJobIds : undefined,
   });
 
   const monthStart = startOfMonth(focusDate);
@@ -183,15 +203,55 @@ export default function CalendarView({ userRole, onOpenSiteDiary }: CalendarView
         </div>
 
         {/* View selector */}
-        <ToggleGroup
-          type="single"
-          value={viewMode}
-          onValueChange={(v) => v && setViewMode(v as CalendarViewMode)}
-          className="justify-start"
-        >
-          <ToggleGroupItem value="day" size="sm" aria-label="Day view">Day</ToggleGroupItem>
-          <ToggleGroupItem value="month" size="sm" aria-label="Month view">Month</ToggleGroupItem>
-        </ToggleGroup>
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup
+            type="single"
+            value={viewMode}
+            onValueChange={(v) => v && setViewMode(v as CalendarViewMode)}
+            className="justify-start"
+          >
+            <ToggleGroupItem value="day" size="sm" aria-label="Day view">Day</ToggleGroupItem>
+            <ToggleGroupItem value="month" size="sm" aria-label="Month view">Month</ToggleGroupItem>
+          </ToggleGroup>
+          {userRole === 'subcontractor' && onSelectedJobIdsChange && calendarJobOptions.length > 0 && (() => {
+            const jobIds = calendarJobOptions.map((j) => j.id);
+            const jobMap = new Map(calendarJobOptions.map((j) => [j.id, j]));
+            const getLabel = (id: string) => {
+              const j = jobMap.get(id);
+              return j ? `${j.title}${j.source === 'external' ? ' (External)' : ''}` : id;
+            };
+            return (
+              <div ref={comboboxAnchor} className="w-[280px] min-w-[280px]">
+                <Combobox
+                  multiple
+                  value={selectedJobIds}
+                  onValueChange={(newValue) => onSelectedJobIdsChange(Array.isArray(newValue) ? newValue : [])}
+                  items={jobIds}
+                  filter={(itemValue, query) => getLabel(itemValue).toLowerCase().includes(query.toLowerCase())}
+                >
+                  <ComboboxChips className="min-w-0 w-full max-w-full">
+                    {selectedJobIds.map((id) => (
+                      <ComboboxChip key={id} value={id}>
+                        {getLabel(id)}
+                      </ComboboxChip>
+                    ))}
+                    <ComboboxChipsInput placeholder="Filter by job..." />
+                  </ComboboxChips>
+                  <ComboboxContent anchor={comboboxAnchor}>
+                    <ComboboxList>
+                      {jobIds.map((id) => (
+                        <ComboboxItem key={id} value={id}>
+                          {getLabel(id)}
+                        </ComboboxItem>
+                      ))}
+                    </ComboboxList>
+                    <ComboboxEmpty>No jobs found</ComboboxEmpty>
+                  </ComboboxContent>
+                </Combobox>
+              </div>
+            );
+          })()}
+        </div>
       </div>
 
       {/* Legend */}
@@ -212,6 +272,18 @@ export default function CalendarView({ userRole, onOpenSiteDiary }: CalendarView
           <div className="w-3 h-3 rounded bg-green-100 border border-green-200" />
           <span className="text-muted-foreground">Job Starts</span>
         </div>
+        {userRole === 'subcontractor' && (
+          <>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded bg-orange-100 border border-orange-200 dark:bg-orange-950 dark:border-orange-800" />
+              <span className="text-muted-foreground">External job start</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:border-slate-700" />
+              <span className="text-muted-foreground">External time (hrs)</span>
+            </div>
+          </>
+        )}
         {userRole === 'builder' && (
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded bg-amber-100 border border-amber-200" />

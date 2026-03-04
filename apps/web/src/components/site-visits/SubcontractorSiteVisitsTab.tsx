@@ -140,7 +140,7 @@ export default function SubcontractorSiteVisitsTab() {
             <div className="space-y-2 flex-1">
               <div className="flex items-center gap-3 flex-wrap">
                 <Link
-                  href={`/subcontractor/projects/${visit.job_id}`}
+                  href={`/subcontractor/jobs/${visit.job_id}`}
                   className="text-lg font-semibold text-foreground hover:text-primary transition-colors"
                 >
                   {visit.job?.title || 'Unknown Job'}
@@ -212,7 +212,7 @@ export default function SubcontractorSiteVisitsTab() {
 
             <div className="flex md:flex-col gap-2">
               <Button asChild size="sm" variant="outline">
-                <Link href={`/subcontractor/projects/${visit.job_id}`}>View Job</Link>
+                <Link href={`/subcontractor/jobs/${visit.job_id}`}>View Job</Link>
               </Button>
               {visit.status === 'pending' && (
                 <Button

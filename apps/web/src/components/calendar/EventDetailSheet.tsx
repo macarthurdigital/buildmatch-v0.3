@@ -26,7 +26,7 @@ import {
 interface EventDetailSheetProps {
   event: {
     id: string;
-    type: 'custom' | 'site_visit' | 'job_start' | 'diary' | 'delivery';
+    type: 'custom' | 'site_visit' | 'job_start' | 'diary' | 'delivery' | 'external_job_start' | 'external_time_log';
     title: string;
     time?: string;
     location?: string;
@@ -44,6 +44,8 @@ const eventTypeBadge: Record<string, { label: string; variant: 'default' | 'seco
   job_start: { label: 'Job Start', variant: 'default' },
   diary: { label: 'Site Diary', variant: 'outline' },
   delivery: { label: 'Delivery', variant: 'default' },
+  external_job_start: { label: 'External job', variant: 'outline' },
+  external_time_log: { label: 'External time', variant: 'outline' },
 };
 
 export default function EventDetailSheet({
@@ -58,6 +60,7 @@ export default function EventDetailSheet({
   if (!event) return null;
 
   const isEditable = event.type === 'custom' || event.type === 'delivery';
+  const isExternal = event.type === 'external_job_start' || event.type === 'external_time_log';
   const badge = eventTypeBadge[event.type] || eventTypeBadge.custom;
   const data = event.data;
 
@@ -65,12 +68,18 @@ export default function EventDetailSheet({
   const getJobId = (): string | null => {
     if (event.type === 'job_start') return data.id;
     if (event.type === 'site_visit') return data.job_id;
+    if (event.type === 'external_job_start') return data.id;
+    if (event.type === 'external_time_log') return data.external_job_id;
     if ((event.type === 'custom' || event.type === 'delivery') && data.job_id) return data.job_id;
     return null;
   };
 
   const jobId = getJobId();
-  const jobPath = userRole === 'builder' ? `/builder/jobs/${jobId}` : `/subcontractor/projects/${jobId}`;
+  const jobPath = isExternal
+    ? `/subcontractor/external-jobs/${jobId}`
+    : userRole === 'builder'
+      ? `/builder/jobs/${jobId}`
+      : `/subcontractor/jobs/${jobId}`;
 
   // Truncate description for preview
   const truncateText = (text: string, maxLength: number = 150) => {
@@ -83,6 +92,8 @@ export default function EventDetailSheet({
     if (event.type === 'site_visit') return data._pending ? data._displayDate : data.accepted_date;
     if (event.type === 'job_start') return data.start_date;
     if (event.type === 'diary') return data.entry_date;
+    if (event.type === 'external_job_start') return data.start_date;
+    if (event.type === 'external_time_log') return data.work_date;
     return null;
   };
 
@@ -232,6 +243,46 @@ export default function EventDetailSheet({
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {event.type === 'external_job_start' && (
+            <>
+              {data.location && (
+                <div className={detailRow}>
+                  <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 wrap-break-word">{data.location}</span>
+                </div>
+              )}
+              {data.client_name && (
+                <div className={detailRow}>
+                  <User className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span>{data.client_name}</span>
+                </div>
+              )}
+              {data.trade_type && (
+                <div className={detailRow}>
+                  <Briefcase className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <Badge variant="outline" className="capitalize">
+                    {String(data.trade_type).replace(/_/g, ' ')}
+                  </Badge>
+                </div>
+              )}
+            </>
+          )}
+
+          {event.type === 'external_time_log' && (
+            <>
+              <div className={detailRow}>
+                <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span>{data.hours_worked}h worked</span>
+              </div>
+              {data.job_title && (
+                <div className={detailRow}>
+                  <Briefcase className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="font-medium">{data.job_title}</span>
                 </div>
               )}
             </>

@@ -1,7 +1,10 @@
 'use client';
 import CalendarView from '@/components/calendar/CalendarView';
+import { useState } from 'react';
 
 export default function SubcontractorCalendar() {
+  const [selectedJobIds, setSelectedJobIds] = useState<string[]>([]);
+
   return (
       <div className="space-y-6">
         <div>
@@ -11,7 +14,11 @@ export default function SubcontractorCalendar() {
           </p>
         </div>
 
-        <CalendarView userRole="subcontractor" />
+        <CalendarView
+          userRole="subcontractor"
+          selectedJobIds={selectedJobIds}
+          onSelectedJobIdsChange={setSelectedJobIds}
+        />
       </div>
   );
 }

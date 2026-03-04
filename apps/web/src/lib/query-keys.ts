@@ -59,8 +59,21 @@ export const subCompanyKeys = {
 };
 
 export const calendarKeys = {
-	all: (start: string, end: string, projectId?: string, viewingAs?: string) =>
-		["calendar", start, end, projectId ?? "", viewingAs ?? ""] as const,
+	all: (
+		start: string,
+		end: string,
+		projectId?: string,
+		viewingAs?: string,
+		jobSource?: string,
+	) =>
+		[
+			"calendar",
+			start,
+			end,
+			projectId ?? "",
+			viewingAs ?? "",
+			jobSource ?? "",
+		] as const,
 };
 
 /** Use for job detail cache when migrating useBuilderJobDetail / useSubcontractorJobDetail to React Query. */

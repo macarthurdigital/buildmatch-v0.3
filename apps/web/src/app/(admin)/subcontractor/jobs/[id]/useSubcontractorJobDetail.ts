@@ -697,19 +697,15 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			);
 			const bidTotal = Number.parseFloat(bidAmount) || 0;
 			if (Math.abs(milestoneTotal - bidTotal) >= 0.01) {
-				toast({
-					title: "Invalid Milestones",
+				sonnerToast.error("Invalid Milestones", {
 					description: "Milestone amounts must equal your bid total.",
-					variant: "destructive",
 				});
 				return;
 			}
 			const emptyTitles = proposedMilestones.some((m) => !m.title.trim());
 			if (emptyTitles) {
-				toast({
-					title: "Missing Milestone Titles",
+				sonnerToast.error("Missing Milestone Titles", {
 					description: "All milestones must have a title.",
-					variant: "destructive",
 				});
 				return;
 			}
@@ -718,18 +714,14 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			const amount = Number.parseFloat(bidAmount) || 0;
 			const margin = Number.parseFloat(marginPercent) || 0;
 			if (amount <= 0) {
-				toast({
-					title: "Invalid amount",
+				sonnerToast.error("Invalid amount", {
 					description: "Enter an estimated cost amount for cost plus.",
-					variant: "destructive",
 				});
 				return;
 			}
 			if (margin < 0 || margin > 100) {
-				toast({
-					title: "Invalid margin",
+				sonnerToast.error("Invalid margin", {
 					description: "Margin must be between 0 and 100%.",
-					variant: "destructive",
 				});
 				return;
 			}
@@ -742,10 +734,8 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					item.estimated_quantity > 0,
 			);
 			if (validItems.length === 0) {
-				toast({
-					title: "Invalid rate schedule",
+				sonnerToast.error("Invalid rate schedule", {
 					description: "Add at least one rate item with description, rate and quantity.",
-					variant: "destructive",
 				});
 				return;
 			}
@@ -871,18 +861,17 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					if (rateError) throw rateError;
 				}
 			}
-			toast({
-				title: "Success",
-				description: existingBid ? "Your bid has been updated" : "Your bid has been submitted",
+			sonnerToast.success(existingBid ? "Bid updated" : "Bid submitted", {
+				description: existingBid
+					? "Your bid has been updated."
+					: "Your bid has been submitted. The builder will be notified.",
 			});
 			setSwmsFile(null);
 			invalidateJobsList();
 			fetchJobDetails();
 		} catch (error: unknown) {
-			toast({
-				title: "Error",
-				description: (error as Error).message || "Failed to submit bid",
-				variant: "destructive",
+			sonnerToast.error("Failed to submit bid", {
+				description: (error as Error)?.message || "Something went wrong. Please try again.",
 			});
 		} finally {
 			setSubmitting(false);
