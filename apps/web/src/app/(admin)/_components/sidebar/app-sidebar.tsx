@@ -159,13 +159,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: 0,
       group: "Jobs",
     },
-    {
-      href: "/subcontractor/documents",
-      label: "Documents",
-      icon: FileText,
-      badge: 0,
-      group: "Admin",
-    },
+    
     {
       href: "/subcontractor/calendar",
       label: "Calendar",
