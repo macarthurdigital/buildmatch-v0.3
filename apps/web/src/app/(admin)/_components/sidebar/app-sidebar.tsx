@@ -131,6 +131,13 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
       badge: 0,
     },
     {
+      href: "/subcontractor/projects",
+      label: "Projects",
+      icon: FolderOpen,
+      badge: 0,
+      group: "Jobs",
+    },
+    {
       href: "/subcontractor/my-jobs",
       label: "My Jobs",
       icon: Briefcase,

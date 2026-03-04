@@ -15,7 +15,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SiteVisitRequest } from "./SiteVisitStatus";
-import { toDateKey } from "./utils";
+import { toDateKey, parseLocalDateString } from "./utils";
 
 // Helper to format time slot string (e.g., "09:00-12:00" -> "9am - 12pm")
 const formatTimeSlot = (slot: string): string => {
@@ -88,7 +88,7 @@ export default function BuilderSiteVisitCard({
 								</p>
 								<p className="text-muted-foreground text-sm">
 									{request.status === "accepted"
-										? `Visit: ${format(new Date(request.accepted_date!), "MMM d, yyyy")}`
+										? `Visit: ${format(parseLocalDateString(request.accepted_date!), "MMM d, yyyy")}`
 										: "Request rejected"}
 								</p>
 							</div>
@@ -141,6 +141,10 @@ export default function BuilderSiteVisitCard({
 							{request.proposed_dates.map((date) => {
 								const timeSlot = request.time_slots?.[toDateKey(date)];
 								const timeDisplay = timeSlot ? formatTimeSlot(timeSlot) : null;
+								// #region agent log
+								const _d = new Date(date);
+								fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'BuilderSiteVisitCard.tsx:proposed_dates',message:'Display proposed date (builder)',data:{raw:date,formatted:format(_d,'EEE, MMM d'),localD:_d.getDate(),tzOffsetMin:_d.getTimezoneOffset()},timestamp:Date.now(),hypothesisId:'H5'})}).catch(()=>{});
+								// #endregion
 								return (
 									<Badge
 										key={date}
@@ -148,7 +152,7 @@ export default function BuilderSiteVisitCard({
 										className="flex items-center gap-1 py-1.5"
 									>
 										<Calendar className="h-3 w-3" />
-										<span>{format(new Date(date), "EEE, MMM d")}</span>
+										<span>{format(parseLocalDateString(date), "EEE, MMM d")}</span>
 										{timeDisplay && (
 											<span className="ml-1 text-muted-foreground">
 												({timeDisplay})
@@ -216,7 +220,7 @@ export default function BuilderSiteVisitCard({
 										>
 											<Calendar className="mr-2 h-4 w-4 shrink-0" />
 											<span>
-												{format(new Date(date), "EEEE, MMMM d, yyyy")}
+												{format(parseLocalDateString(date), "EEEE, MMMM d, yyyy")}
 											</span>
 											{timeDisplay && (
 												<span className="ml-2 text-sm opacity-80">

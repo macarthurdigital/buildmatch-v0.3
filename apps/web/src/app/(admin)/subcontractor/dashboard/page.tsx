@@ -331,7 +331,7 @@ export default function SubcontractorDashboard() {
 											className="rounded-lg border border-border bg-background p-4 transition-colors hover:border-primary/50"
 										>
 											<Link
-												href={`/subcontractor/jobs/${bid.job_id}`}
+												href={`/subcontractor/projects/${bid.job_id}`}
 												className="block"
 											>
 												<div className="mb-3 flex items-start justify-between">
@@ -441,7 +441,7 @@ export default function SubcontractorDashboard() {
 									{availableJobs.map((job) => (
 										<Link
 											key={job.id}
-											href={`/subcontractor/jobs/${job.id}`}
+											href={`/subcontractor/projects/${job.id}`}
 											className="block rounded-lg border border-border p-3 transition-colors hover:bg-secondary/50"
 										>
 											<p className="font-medium text-foreground">{job.title}</p>

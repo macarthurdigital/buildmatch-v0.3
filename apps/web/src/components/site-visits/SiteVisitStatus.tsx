@@ -3,7 +3,7 @@ import { Calendar, CheckCircle2, Clock, MapPin, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { toDateKey } from "./utils";
+import { toDateKey, parseLocalDateString } from "./utils";
 
 export interface SiteVisitRequest {
 	id: string;
@@ -96,7 +96,7 @@ export default function SiteVisitStatus({
 							Confirmed Visit Date
 						</p>
 						<p className="font-bold text-green-900 text-lg dark:text-green-100">
-							{format(new Date(request.accepted_date), "EEEE, MMMM d, yyyy")}
+							{format(parseLocalDateString(request.accepted_date), "EEEE, MMMM d, yyyy")}
 						</p>
 						{request.time_slots?.[toDateKey(request.accepted_date)] && (
 							<p className="mt-1 text-green-700 text-sm dark:text-green-400">
@@ -125,6 +125,10 @@ export default function SiteVisitStatus({
 						<div className="space-y-2">
 							{request.proposed_dates.map((date) => {
 								const timeSlot = request.time_slots?.[toDateKey(date)];
+								// #region agent log
+								const d = new Date(date);
+								fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'SiteVisitStatus.tsx:proposed_dates',message:'Display proposed date',data:{raw:date,formatted:format(d,'EEE, MMM d'),localD:d.getDate(),tzOffsetMin:d.getTimezoneOffset()},timestamp:Date.now(),hypothesisId:'H1'})}).catch(()=>{});
+								// #endregion
 								return (
 									<div key={date} className="flex flex-wrap items-center gap-2">
 										<Badge
@@ -132,7 +136,7 @@ export default function SiteVisitStatus({
 											className="flex items-center gap-1"
 										>
 											<Calendar className="h-3 w-3" />
-											{format(new Date(date), "EEE, MMM d")}
+											{format(parseLocalDateString(date), "EEE, MMM d")}
 										</Badge>
 										{timeSlot && (
 											<span className="flex items-center gap-1 text-muted-foreground text-sm">

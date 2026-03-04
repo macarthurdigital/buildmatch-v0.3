@@ -262,7 +262,7 @@ async function handlePaymentIntentSucceeded(
 				.eq("id", acceptedBid.subcontractor_id)
 				.maybeSingle();
 			if (subProfile?.user_id) {
-				const link = `/subcontractor/jobs/${piRow.job_id}`;
+				const link = `/subcontractor/projects/${piRow.job_id}`;
 				const isHourly = !milestoneId;
 				const message = isHourly
 					? "Your timesheet payment for this job has been received."
@@ -381,7 +381,7 @@ async function notifyDisputeParties(
 	message: string,
 ) {
 	const link = `/builder/jobs/${jobId}`;
-	const subLink = `/subcontractor/jobs/${jobId}`;
+	const subLink = `/subcontractor/projects/${jobId}`;
 	const { data: job } = await admin
 		.from("jobs")
 		.select("builder_id")

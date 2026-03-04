@@ -5,6 +5,7 @@ import DisputeResponseDialog from "@/components/disputes/DisputeResponseDialog";
 import { RefundRequestDialog } from "@/components/refunds/RefundRequestDialog";
 import SiteVisitRequestDialog from "@/components/site-visits/SiteVisitRequestDialog";
 import VariationRequestDialog from "@/components/variations/VariationRequestDialog";
+import { parseLocalDateString } from "@/components/site-visits/utils";
 import type { SubcontractorJobDialogsProps } from "./types";
 
 /**
@@ -49,9 +50,18 @@ export function SubcontractorJobDialogs({
 					onSubmit={handleSubmitSiteVisit}
 					jobTitle={jobTitle}
 					jobLocation={jobLocation}
-					existingDates={siteVisitRequest?.proposed_dates?.map(
-						(d: string) => new Date(d)
-					)}
+					existingDates={(() => {
+						const proposed = siteVisitRequest?.proposed_dates;
+						if (!proposed?.length) return undefined;
+						// #region agent log
+						const parsed = proposed.map((d: string) => {
+							const dt = new Date(d);
+							return { raw: d, localY: dt.getFullYear(), localM: dt.getMonth(), localD: dt.getDate() };
+						});
+						fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'SubcontractorJobDialogs.tsx:existingDates',message:'Load proposed_dates as Date',data:{proposed_dates:proposed,parsedLocal:parsed},timestamp:Date.now(),hypothesisId:'H3'})}).catch(()=>{});
+						// #endregion
+						return proposed.map((d: string) => parseLocalDateString(d));
+					})()}
 					loading={submittingSiteVisit}
 				/>
 			)}

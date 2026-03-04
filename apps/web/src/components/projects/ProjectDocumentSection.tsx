@@ -415,7 +415,7 @@ export default function ProjectDocumentSection({
 					type: "document_revision",
 					title: "Document updated",
 					message: `A revised ${docLabel} "${newDoc.name}" (v${version}) has been uploaded for "${jobTitle}".`,
-					link: `/subcontractor/jobs/${bid.job_id}`,
+					link: `/subcontractor/projects/${bid.job_id}`,
 					jobId: bid.job_id,
 				});
 			} catch (err) {

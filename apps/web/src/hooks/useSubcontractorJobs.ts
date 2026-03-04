@@ -20,6 +20,10 @@ export interface JobWithBid {
 	bid_id: string;
 	builder_name: string | null;
 	builder_company: string | null;
+	/** Builder project (site) name when job is linked to a project */
+	project_name: string | null;
+	/** Builder project (site) address when job is linked to a project */
+	project_address: string | null;
 }
 
 export interface MilestoneInfo {
@@ -51,7 +55,14 @@ async function fetchSubcontractorJobs(profileId: string) {
 				created_at,
 				start_date,
 				end_date,
-				builder_id
+				builder_id,
+				project_id,
+				builder_projects (
+					name,
+					address,
+					suburb,
+					state
+				)
 			)
 		`,
 		)
@@ -117,8 +128,18 @@ async function fetchSubcontractorJobs(profileId: string) {
 			start_date: string | null;
 			end_date: string | null;
 			builder_id: string;
+			builder_projects?: {
+				name: string;
+				address: string;
+				suburb: string;
+				state: string;
+			} | null;
 		};
 		const builder = builderMap[job.builder_id];
+		const project = job.builder_projects;
+		const project_address = project
+			? `${project.address}, ${project.suburb}, ${project.state}`
+			: null;
 		return {
 			id: job.id,
 			title: job.title,
@@ -135,6 +156,8 @@ async function fetchSubcontractorJobs(profileId: string) {
 			bid_id: b.id,
 			builder_name: builder?.full_name ?? null,
 			builder_company: builder?.company_name ?? null,
+			project_name: project?.name ?? null,
+			project_address,
 		};
 	});
 

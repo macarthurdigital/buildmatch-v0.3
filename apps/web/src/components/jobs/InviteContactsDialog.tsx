@@ -132,7 +132,7 @@ export default function InviteContactsDialog({
             type: 'private_job_invite',
             title: 'Private Job Invitation 🔒',
             message: `You've been invited to bid on "${jobTitle}". This is a private job available only to invited subcontractors.`,
-            link: `/subcontractor/jobs/${jobId}`,
+            link: `/subcontractor/projects/${jobId}`,
             jobId,
           });
         }

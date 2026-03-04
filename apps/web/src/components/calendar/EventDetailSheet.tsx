@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { Calendar, Clock, MapPin, Pencil, Trash2, Briefcase, User, Truck, FileText, ExternalLink } from 'lucide-react';
+import { parseLocalDateString } from '@/components/site-visits/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -69,7 +70,7 @@ export default function EventDetailSheet({
   };
 
   const jobId = getJobId();
-  const jobPath = userRole === 'builder' ? `/builder/jobs/${jobId}` : `/subcontractor/jobs/${jobId}`;
+  const jobPath = userRole === 'builder' ? `/builder/jobs/${jobId}` : `/subcontractor/projects/${jobId}`;
 
   // Truncate description for preview
   const truncateText = (text: string, maxLength: number = 150) => {
@@ -79,7 +80,7 @@ export default function EventDetailSheet({
 
   const getEventDate = () => {
     if (event.type === 'custom' || event.type === 'delivery') return data.event_date;
-    if (event.type === 'site_visit') return data.accepted_date;
+    if (event.type === 'site_visit') return data._pending ? data._displayDate : data.accepted_date;
     if (event.type === 'job_start') return data.start_date;
     if (event.type === 'diary') return data.entry_date;
     return null;
@@ -98,7 +99,9 @@ export default function EventDetailSheet({
           </div>
           <SheetTitle className="text-left text-lg leading-tight">{event.title}</SheetTitle>
           <SheetDescription className="text-left text-muted-foreground">
-            {eventDate && format(new Date(eventDate), 'EEEE, MMMM d, yyyy')}
+            {eventDate && (event.type === 'site_visit'
+              ? format(parseLocalDateString(eventDate), 'EEEE, MMMM d, yyyy')
+              : format(new Date(eventDate), 'EEEE, MMMM d, yyyy'))}
           </SheetDescription>
         </SheetHeader>
 

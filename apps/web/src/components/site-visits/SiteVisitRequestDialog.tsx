@@ -89,6 +89,9 @@ export default function SiteVisitRequestDialog({
 
 	const handleDateSelect = (date: Date | undefined) => {
 		if (!date) return;
+		// #region agent log
+		fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'SiteVisitRequestDialog.tsx:handleDateSelect',message:'Calendar selected date',data:{localY:date.getFullYear(),localM:date.getMonth(),localD:date.getDate(),formatted:format(date,'yyyy-MM-dd'),tzOffsetMin:date.getTimezoneOffset()},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
+		// #endregion
 
 		const dateExists = selectedSlots.some(
 			(slot) => slot.date.toDateString() === date.toDateString(),

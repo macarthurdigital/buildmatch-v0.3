@@ -39,6 +39,15 @@ export interface SiteVisitEvent {
 	subcontractor?: { full_name: string; company_name: string | null };
 }
 
+/** Pending site visit request: proposed_dates in range, for calendar display */
+export interface PendingSiteVisitEvent {
+	id: string;
+	job_id: string;
+	proposed_dates: string[];
+	time_slots: Record<string, string> | null;
+	job?: { title: string; location: string };
+}
+
 export interface JobStartEvent {
 	id: string;
 	title: string;
@@ -77,6 +86,7 @@ export interface SiteDiaryAttendee {
 interface CalendarData {
 	customEvents: CalendarEvent[];
 	siteVisits: SiteVisitEvent[];
+	pendingSiteVisits: PendingSiteVisitEvent[];
 	jobStarts: JobStartEvent[];
 	siteDiaryEntries: SiteDiaryEntry[];
 }
@@ -142,6 +152,46 @@ async function fetchCalendarData(params: {
 
 		if (visitsError) throw visitsError;
 		const siteVisits = (visits as unknown as SiteVisitEvent[]) || [];
+
+		// Pending site visit requests for builder's jobs
+		const pendingBuilderQuery = supabase
+			.from("site_visit_requests")
+			.select(
+				`
+            id,
+            job_id,
+            proposed_dates,
+            time_slots,
+            job:jobs!inner(title, location, builder_id)
+          `,
+			)
+			.eq("status", "pending");
+		const pendingFilter =
+			profileIds.length === 1
+				? pendingBuilderQuery.eq("job.builder_id", profileIds[0])
+				: profileIds.length > 1
+					? pendingBuilderQuery.or(
+							profileIds.map((id) => `job.builder_id.eq.${id}`).join(","),
+						)
+					: pendingBuilderQuery;
+		const { data: pendingVisitsBuilder, error: pendingBuilderErr } =
+			await pendingFilter;
+
+		let pendingSiteVisits: PendingSiteVisitEvent[] = [];
+		if (!pendingBuilderErr && pendingVisitsBuilder?.length) {
+			pendingSiteVisits = (
+				pendingVisitsBuilder as unknown as (PendingSiteVisitEvent & {
+					job: { builder_id: string; title: string; location: string };
+				})[]
+			)
+				.filter((v) =>
+					v.proposed_dates?.some((d) => d >= monthStart && d <= monthEnd),
+				)
+				.map(({ job, ...v }) => ({
+					...v,
+					job: job ? { title: job.title, location: job.location } : undefined,
+				}));
+		}
 
 		const { data: jobs, error: jobsError } = await supabase
 			.from("jobs")
@@ -215,6 +265,7 @@ async function fetchCalendarData(params: {
 		return {
 			customEvents,
 			siteVisits,
+			pendingSiteVisits,
 			jobStarts: jobsWithSubs,
 			siteDiaryEntries: entriesWithAttendees,
 		};
@@ -242,6 +293,29 @@ async function fetchCalendarData(params: {
 
 	if (visitsError) throw visitsError;
 	const siteVisits = (visits as unknown as SiteVisitEvent[]) || [];
+
+	// Pending site visit requests: show proposed dates on calendar for subcontractor
+	const { data: pendingVisitsRaw, error: pendingError } = await supabase
+		.from("site_visit_requests")
+		.select(
+			`
+          id,
+          job_id,
+          proposed_dates,
+          time_slots,
+          job:jobs(title, location)
+        `,
+		)
+		.eq("subcontractor_id", profileId)
+		.eq("status", "pending");
+
+	if (pendingError) throw pendingError;
+	const pendingSiteVisits = ((pendingVisitsRaw ?? []) as unknown as PendingSiteVisitEvent[]).filter(
+		(v) =>
+			v.proposed_dates?.some(
+				(d) => d >= monthStart && d <= monthEnd,
+			),
+	);
 
 	const { data: acceptedBids, error: bidsError } = await supabase
 		.from("bids")
@@ -274,6 +348,7 @@ async function fetchCalendarData(params: {
 	return {
 		customEvents,
 		siteVisits,
+		pendingSiteVisits,
 		jobStarts,
 		siteDiaryEntries: [],
 	};
@@ -322,6 +397,7 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 	const loading = query.isLoading;
 	const customEvents = query.data?.customEvents ?? [];
 	const siteVisits = query.data?.siteVisits ?? [];
+	const pendingSiteVisits = query.data?.pendingSiteVisits ?? [];
 	const jobStarts = query.data?.jobStarts ?? [];
 	const siteDiaryEntries = query.data?.siteDiaryEntries ?? [];
 
@@ -454,6 +530,28 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 					});
 				});
 
+			// Pending site visit requests: one event per proposed date in range
+			pendingSiteVisits.forEach((v) => {
+				const proposedOnDate = v.proposed_dates?.filter(
+					(d) => toDateKey(d) === dateStr,
+				);
+				proposedOnDate?.forEach((dateKey) => {
+					const timeSlot = v.time_slots?.[toDateKey(dateKey)];
+					events.push({
+						id: `pending-${v.id}-${dateKey}`,
+						type: "site_visit",
+						title: `Site Visit (pending): ${v.job?.title ?? "Unknown Job"}`,
+						time: timeSlot ? timeSlot.split("-")[0] : undefined,
+						location: v.job?.location,
+						data: {
+							...v,
+							_pending: true,
+							_displayDate: dateKey,
+						},
+					});
+				});
+			});
+
 			jobStarts
 				.filter((j) => j.start_date === dateStr)
 				.forEach((j) => {
@@ -484,7 +582,7 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 				return a.time.localeCompare(b.time);
 			});
 		},
-		[customEvents, siteVisits, jobStarts, siteDiaryEntries],
+		[customEvents, siteVisits, pendingSiteVisits, jobStarts, siteDiaryEntries],
 	);
 
 	return {

@@ -308,7 +308,7 @@ export default function DefectDetailSheet({
             type: 'job_updated',
             title: 'New Defect Published',
             message: `A defect "${defect.title}" has been published to your job.`,
-            link: `/subcontractor/jobs/${selectedJobId}`,
+            link: `/subcontractor/projects/${selectedJobId}`,
             jobId: selectedJobId,
           });
         }
@@ -364,7 +364,7 @@ export default function DefectDetailSheet({
               type: 'job_updated',
               title: 'Defect Resolved',
               message: `The defect "${defect.title}" has been marked as resolved by the builder.`,
-              link: `/subcontractor/jobs/${defect.job_id}`,
+              link: `/subcontractor/projects/${defect.job_id}`,
               jobId: defect.job_id,
             });
           }

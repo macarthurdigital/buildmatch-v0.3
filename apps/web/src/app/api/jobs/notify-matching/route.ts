@@ -253,7 +253,7 @@ export async function POST(req: NextRequest) {
 					type: "private_job_invite" as const,
 					title: "Private Job Invitation",
 					message: `You've been invited to bid on "${job_title}"${locationText}. This is an exclusive invitation from a builder you've worked with.`,
-					link: `/subcontractor/jobs/${job_id}`,
+					link: `/subcontractor/projects/${job_id}`,
 				};
 				const immediateCount = await createNotificationsForProfiles(
 					admin,
@@ -405,7 +405,7 @@ export async function POST(req: NextRequest) {
 					type: "job_match" as const,
 					title: "New Job Match",
 					message: `A new ${tradeLabel} job "${job_title}"${locationText} matches your skills. You're seeing this first!`,
-					link: `/subcontractor/jobs/${job_id}`,
+					link: `/subcontractor/projects/${job_id}`,
 				};
 				immediateCount = await createNotificationsForProfiles(
 					admin,

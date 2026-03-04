@@ -29,7 +29,7 @@ export async function notifyJobBidders(
 			type: "job_updated" as const,
 			title: "Job Updated",
 			message,
-			link: `/subcontractor/jobs/${job.id}`,
+			link: `/subcontractor/projects/${job.id}`,
 			jobId: job.id,
 			callerProfileId: builderProfileId,
 		}));

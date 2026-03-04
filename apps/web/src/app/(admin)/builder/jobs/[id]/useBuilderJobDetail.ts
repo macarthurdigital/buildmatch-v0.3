@@ -28,6 +28,7 @@ import type {
 	BidWithSubcontractor,
 	SiteVisitWithSubcontractor,
 } from "./types";
+import { toDateKey } from "@/components/site-visits/utils";
 
 /** Fire-and-forget: trigger contract PDF generation after bid accept. */
 async function triggerContractGenerationAfterAccept(
@@ -341,7 +342,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 						type: "bid_accepted",
 						title: "Bid Accepted! 🎉",
 						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
-						link: `/subcontractor/jobs/${id}`,
+						link: `/subcontractor/projects/${id}`,
 						jobId: id,
 					});
 				}
@@ -412,7 +413,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 						type: "bid_accepted",
 						title: "Bid Accepted! 🎉",
 						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
-						link: `/subcontractor/jobs/${id}`,
+						link: `/subcontractor/projects/${id}`,
 						jobId: id,
 					});
 				}
@@ -475,7 +476,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 								type: "bid_accepted",
 								title: "Bid Accepted! 🎉",
 								message: `Your hourly bid for "${job.title}" has been accepted. You can now log your timesheets.`,
-								link: `/subcontractor/jobs/${id}`,
+								link: `/subcontractor/projects/${id}`,
 								jobId: id,
 							});
 						}
@@ -592,7 +593,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 							type: "bid_rejected",
 							title: "Bid Not Selected",
 							message: `Your bid for "${job.title}" was not selected. Keep bidding on other jobs!`,
-							link: `/subcontractor/jobs/${id}`,
+							link: `/subcontractor/projects/${id}`,
 							jobId: id,
 						});
 					}
@@ -642,7 +643,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 							type: "milestone_approved",
 							title: "Milestone Approved! ✅",
 							message: `"${milestone.title}" for "${job.title}" has been approved. Payment will be released soon.`,
-							link: `/subcontractor/jobs/${id}`,
+							link: `/subcontractor/projects/${id}`,
 							jobId: id,
 						});
 					}
@@ -771,7 +772,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 							type: "milestone_paid",
 							title: "Payment Received! 💰",
 							message: `$${milestone.amount.toLocaleString()} has been released for "${milestone.title}" on "${job.title}".${allPaid ? " Job completed!" : ""}`,
-							link: `/subcontractor/jobs/${id}`,
+							link: `/subcontractor/projects/${id}`,
 							jobId: id,
 						});
 					}
@@ -858,7 +859,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 							type: "milestone_disputed",
 							title: "Milestone Disputed ⚠️",
 							message: `The builder has raised a dispute for "${milestone.title}" on "${job.title}". Please contact them to resolve.`,
-							link: `/subcontractor/jobs/${id}`,
+							link: `/subcontractor/projects/${id}`,
 							jobId: id,
 						});
 					}
@@ -1073,7 +1074,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 							type: "milestone_paid",
 							title: "Payment Received! 💰",
 							message: `$${milestone.amount.toLocaleString()} has been released for "${milestone.title}" on "${job.title}".${allPaid ? " Job completed!" : ""}`,
-							link: `/subcontractor/jobs/${id}`,
+							link: `/subcontractor/projects/${id}`,
 							jobId: id,
 						});
 					}
@@ -1212,8 +1213,18 @@ export function useBuilderJobDetail(id: string | undefined) {
 		async (requestId: string, acceptedDate: string, notes: string) => {
 			setProcessingSiteVisit(true);
 			try {
-				// Get the site visit request to find subcontractor
+				// Get the site visit request to find subcontractor and existing time_slots
 				const visitRequest = siteVisits.find((sv) => sv.id === requestId);
+
+				const acceptedDateKey = toDateKey(acceptedDate);
+				const time_slots =
+					visitRequest != null
+						? {
+								...(visitRequest.time_slots ?? {}),
+								[acceptedDateKey]:
+									visitRequest.time_slots?.[acceptedDateKey] ?? "09:00-17:00",
+							}
+						: { [acceptedDateKey]: "09:00-17:00" };
 
 				const { error } = await supabase
 					.from("site_visit_requests")
@@ -1221,6 +1232,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 						status: "accepted",
 						accepted_date: acceptedDate,
 						builder_notes: notes || null,
+						time_slots,
 					})
 					.eq("id", requestId);
 
@@ -1237,8 +1249,9 @@ export function useBuilderJobDetail(id: string | undefined) {
 							type: "site_visit_accepted",
 							title: "Site Visit Confirmed! 📅",
 							message: `Your site visit for "${job.title}" is confirmed for ${format(new Date(acceptedDate), "MMMM d, yyyy")}.`,
-							link: `/subcontractor/jobs/${id}`,
+							link: `/subcontractor/projects/${id}`,
 							jobId: id,
+							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -1291,8 +1304,9 @@ export function useBuilderJobDetail(id: string | undefined) {
 							type: "site_visit_rejected",
 							title: "Site Visit Update",
 							message: `Your site visit request for "${job.title}" was declined.${notes ? ` Reason: ${notes}` : ""}`,
-							link: `/subcontractor/jobs/${id}`,
+							link: `/subcontractor/projects/${id}`,
 							jobId: id,
+							callerProfileId: profile?.id,
 						});
 					}
 				}
@@ -1334,7 +1348,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 						type: "time_log_approved",
 						title: "Timesheet Approved ✅",
 						message: `Your timesheet for ${totalHours} worker-hours on "${job.title}" has been approved`,
-						link: `/subcontractor/jobs/${id}`,
+						link: `/subcontractor/projects/${id}`,
 						jobId: id,
 					});
 				}
@@ -1402,7 +1416,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 						type: "time_log_rejected",
 						title: "Timesheet Needs Attention",
 						message: `Your timesheet for "${job.title}" was not approved. Please contact the builder for details.`,
-						link: `/subcontractor/jobs/${id}`,
+						link: `/subcontractor/projects/${id}`,
 						jobId: id,
 					});
 				}
@@ -1471,7 +1485,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 						type: "job_completion_approved",
 						title: "Job completed ✅",
 						message: `The builder has completed "${job.title}". Thanks for your work.`,
-						link: `/subcontractor/jobs/${id}`,
+						link: `/subcontractor/projects/${id}`,
 						jobId: id,
 					});
 				}

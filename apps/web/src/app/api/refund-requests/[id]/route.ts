@@ -138,7 +138,7 @@ export async function PATCH(
 
 				const title = "Refund request approved";
 				const message = `Your acceptance of the builder's proposal has been processed. You will receive $${result.amount.toLocaleString()} within 5–10 business days.`;
-				const link = `/subcontractor/jobs/${refundRequest.job_id}`;
+				const link = `/subcontractor/projects/${refundRequest.job_id}`;
 
 				if (subProfile?.user_id) {
 					await admin.from("notifications").insert({
@@ -182,7 +182,7 @@ export async function PATCH(
 			const declineTitle = "Refund adjustment declined";
 			const declineMessage =
 				"The subcontractor declined the proposed refund amount. Please contact each other to resolve, then submit a new refund request if needed.";
-			const subLink = `/subcontractor/jobs/${refundRequest.job_id}`;
+			const subLink = `/subcontractor/projects/${refundRequest.job_id}`;
 			const builderLink = `/builder/jobs/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
@@ -295,7 +295,7 @@ export async function PATCH(
 			const message = response_reason?.trim()
 				? `Your refund request for $${refundRequest.amount_dollars.toLocaleString()} was declined. Reason: ${response_reason.trim()}`
 				: `Your refund request for $${refundRequest.amount_dollars.toLocaleString()} was declined.`;
-			const link = `/subcontractor/jobs/${refundRequest.job_id}`;
+			const link = `/subcontractor/projects/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
 				await admin.from("notifications").insert({
@@ -344,7 +344,7 @@ export async function PATCH(
 				? ` Reason: ${response_reason.trim()}`
 				: "";
 			const message = `The builder proposed a refund of $${adjusted_amount_dollars!.toLocaleString()}.${reasonText} You can accept or decline on the job page.`;
-			const link = `/subcontractor/jobs/${refundRequest.job_id}`;
+			const link = `/subcontractor/projects/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
 				await admin.from("notifications").insert({
@@ -394,7 +394,7 @@ export async function PATCH(
 
 		const title = "Refund request approved";
 		const message = `Your refund request for $${result.amount.toLocaleString()} has been approved. The refund has been processed; you should see it within 5–10 business days.`;
-		const link = `/subcontractor/jobs/${refundRequest.job_id}`;
+		const link = `/subcontractor/projects/${refundRequest.job_id}`;
 
 		if (subProfile?.user_id) {
 			await admin.from("notifications").insert({

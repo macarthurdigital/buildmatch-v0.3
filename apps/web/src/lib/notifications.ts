@@ -36,6 +36,8 @@ interface CreateNotificationParams {
   link?: string;
   /** Recommended for cross-user notifications so backend can authorize. */
   jobId?: string;
+  /** If provided, sent to API for authorization (e.g. profile?.id from useAuth). */
+  callerProfileId?: string;
 }
 
 export async function createNotification({
@@ -45,10 +47,37 @@ export async function createNotification({
   message,
   link,
   jobId,
+  callerProfileId,
 }: CreateNotificationParams): Promise<void> {
   try {
-    // IMPORTANT: notifications are inserted via backend to avoid RLS issues
-    // when notifying another user (e.g. builder -> subcontractor).
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+
+    if (token) {
+      const body: Record<string, unknown> = {
+        recipientUserId: userId,
+        type,
+        title,
+        message,
+        link: link || null,
+        jobId: jobId || null,
+      };
+      if (callerProfileId != null && callerProfileId !== '') {
+        body.callerProfileId = callerProfileId;
+      }
+      const res = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return;
+      logger.error('Notification API error:', res.status, await res.text());
+    }
+
+    // Fallback: Edge Function (no transactional email)
     const { error } = await supabase.functions.invoke('create-notification', {
       body: {
         recipientUserId: userId,
@@ -59,7 +88,6 @@ export async function createNotification({
         jobId: jobId || null,
       },
     });
-
     if (error) logger.error('Error creating notification (function):', error);
   } catch (error) {
     logger.error('Error creating notification:', error);
@@ -79,11 +107,43 @@ export async function getUserIdFromProfileId(profileId: string): Promise<string 
 
 // Batch create notifications for multiple users
 export async function createNotifications(
-  notifications: CreateNotificationParams[]
+  notifications: CreateNotificationParams[],
+  /** If provided, used as caller profile id for all (e.g. profile?.id). */
+  callerProfileId?: string,
 ): Promise<void> {
   try {
     if (notifications.length === 0) return;
 
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+
+    if (token) {
+      const body: Record<string, unknown> = {
+        notifications: notifications.map((n) => ({
+          recipientUserId: n.userId,
+          type: n.type,
+          title: n.title,
+          message: n.message,
+          link: n.link || null,
+          jobId: n.jobId || null,
+        })),
+      };
+      if (callerProfileId != null && callerProfileId !== '') {
+        body.callerProfileId = callerProfileId;
+      }
+      const res = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return;
+      logger.error('Notification API (batch) error:', res.status, await res.text());
+    }
+
+    // Fallback: Edge Function (no transactional email)
     const { error } = await supabase.functions.invoke('create-notification', {
       body: {
         notifications: notifications.map((n) => ({
@@ -96,7 +156,6 @@ export async function createNotifications(
         })),
       },
     });
-
     if (error) logger.error('Error creating notifications (function):', error);
   } catch (error) {
     logger.error('Error creating notifications:', error);

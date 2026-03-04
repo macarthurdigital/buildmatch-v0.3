@@ -1015,6 +1015,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			setSubmittingSiteVisit(true);
 			try {
 				const dateStrings = dates.map((d) => format(d, "yyyy-MM-dd"));
+				// #region agent log
+				fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'useSubcontractorJobDetail.ts:handleSubmitSiteVisit',message:'Submit site visit dates',data:{dateStrings,localDates:dates.map(d=>({y:d.getFullYear(),m:d.getMonth(),d:d.getDate()}))},timestamp:Date.now(),hypothesisId:'H2'})}).catch(()=>{});
+				// #endregion
 				if (siteVisitRequest) {
 					const { error } = await supabase
 						.from("site_visit_requests")

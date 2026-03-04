@@ -73,7 +73,7 @@ function JobCard({ job }: JobCardProps) {
 					)}
 					<div className="flex justify-end pt-2">
 						<Button asChild variant="outline" size="sm">
-							<Link href={`/subcontractor/jobs/${job.id}`}>
+							<Link href={`/subcontractor/projects/${job.id}`}>
 								View Details
 								<ArrowRight className="ml-2 h-4 w-4" />
 							</Link>

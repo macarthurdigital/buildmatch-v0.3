@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 /**
  * Returns a map of job_id → unread notification count
  * by parsing the `link` field of unread notifications.
- * Links follow the pattern: /builder/jobs/{jobId} or /subcontractor/jobs/{jobId}
+ * Links follow the pattern: /builder/jobs/{jobId} or /subcontractor/projects/{jobId}
  */
 export function useJobNotificationCounts() {
   const { user } = useAuth();

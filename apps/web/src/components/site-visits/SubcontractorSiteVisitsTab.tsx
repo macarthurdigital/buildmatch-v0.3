@@ -11,7 +11,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import { TRADE_TYPE_LABELS } from '@/lib/types';
 import { logger } from '@/lib/logger';
-import { toDateKey } from '@/components/site-visits/utils';
+import { toDateKey, parseLocalDateString } from '@/components/site-visits/utils';
 
 interface SiteVisitWithJob {
   id: string;
@@ -140,7 +140,7 @@ export default function SubcontractorSiteVisitsTab() {
             <div className="space-y-2 flex-1">
               <div className="flex items-center gap-3 flex-wrap">
                 <Link
-                  href={`/subcontractor/jobs/${visit.job_id}`}
+                  href={`/subcontractor/projects/${visit.job_id}`}
                   className="text-lg font-semibold text-foreground hover:text-primary transition-colors"
                 >
                   {visit.job?.title || 'Unknown Job'}
@@ -177,7 +177,7 @@ export default function SubcontractorSiteVisitsTab() {
               {visit.status === 'accepted' && visit.accepted_date ? (
                 <div className="p-3 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-800">
                   <p className="text-sm text-green-800 dark:text-green-300 font-medium">
-                    Confirmed: {format(new Date(visit.accepted_date), 'EEEE, MMMM d, yyyy')}
+                    Confirmed: {format(parseLocalDateString(visit.accepted_date), 'EEEE, MMMM d, yyyy')}
                   </p>
                   {visit.time_slots?.[toDateKey(visit.accepted_date)] && (
                     <p className="text-xs text-green-700 dark:text-green-400 mt-1">
@@ -197,7 +197,7 @@ export default function SubcontractorSiteVisitsTab() {
                     return (
                       <Badge key={date} variant="outline" className="flex items-center gap-1 py-1.5">
                         <Calendar className="h-3 w-3" />
-                        {format(new Date(date), 'EEE, MMM d')}
+                        {format(parseLocalDateString(date), 'EEE, MMM d')}
                         {timeSlot && (
                           <span className="text-muted-foreground ml-1">({formatTimeSlot(timeSlot)})</span>
                         )}
@@ -212,7 +212,7 @@ export default function SubcontractorSiteVisitsTab() {
 
             <div className="flex md:flex-col gap-2">
               <Button asChild size="sm" variant="outline">
-                <Link href={`/subcontractor/jobs/${visit.job_id}`}>View Job</Link>
+                <Link href={`/subcontractor/projects/${visit.job_id}`}>View Job</Link>
               </Button>
               {visit.status === 'pending' && (
                 <Button
