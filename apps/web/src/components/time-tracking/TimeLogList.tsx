@@ -23,6 +23,62 @@ import {
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { TimesheetLink } from "./TimesheetLink";
+import type { MaterialItem } from "@/lib/time-log-types";
+import { FileText, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+const SWMS_BUCKET = "swms-documents";
+
+/** Link that opens a storage path via signed URL (e.g. for receipts). */
+function AttachmentLink({ path, label }: { path: string; label: string }) {
+	const [loading, setLoading] = useState(false);
+	const handleClick = async (e: React.MouseEvent) => {
+		e.preventDefault();
+		setLoading(true);
+		try {
+			const { data, error } = await supabase.storage
+				.from(SWMS_BUCKET)
+				.createSignedUrl(decodeURIComponent(path), 3600);
+			if (error) throw error;
+			if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+		} catch {
+			toast.error("Unable to open file. Please try again.");
+		} finally {
+			setLoading(false);
+		}
+	};
+	return (
+		<button
+			type="button"
+			onClick={handleClick}
+			disabled={loading}
+			className="mt-1 flex items-center gap-1 text-primary text-sm hover:underline disabled:opacity-50"
+		>
+			{loading ? (
+				<Loader2 className="h-3 w-3 animate-spin" />
+			) : (
+				<FileText className="h-3 w-3" />
+			)}
+			{label}
+		</button>
+	);
+}
+
+function parseMaterialItems(raw: unknown): MaterialItem[] {
+	if (!Array.isArray(raw)) return [];
+	return raw
+		.filter(
+			(item): item is { description?: string; amount?: number } =>
+				item != null && typeof item === "object",
+		)
+		.map((item) => ({
+			description: typeof item.description === "string" ? item.description : "",
+			amount: typeof item.amount === "number" && Number.isFinite(item.amount) ? item.amount : 0,
+		}))
+		.filter((m) => m.description.trim() !== "" || m.amount > 0);
+}
+
 export interface WorkerDetail {
 	id: string;
 	rate: number;
@@ -44,6 +100,12 @@ export interface TimeLog {
 	approved_at?: string | null;
 	total_amount?: number | null;
 	worker_details?: WorkerDetail[] | unknown | null;
+	/** Materials line items (internal job time logs) */
+	material_items?: MaterialItem[] | null;
+	/** Margin % applied to materials (internal job time logs) */
+	materials_margin_applied?: number | null;
+	/** Storage paths for receipt/attachment files (internal job time logs) */
+	attachments?: string[] | null;
 }
 
 interface TimeLogListProps {
@@ -230,7 +292,7 @@ export default function TimeLogList({
 																: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
 														}`}
 													>
-														<Clock className="h-4 w-4 flex-shrink-0" />
+														<Clock className="h-4 w-4 shrink-0" />
 														{daysPending >= 7 ? (
 															<span>Overdue – pay now to keep 5★</span>
 														) : (
@@ -275,19 +337,51 @@ export default function TimeLogList({
 											{log.timesheet_url && (
 												<TimesheetLink timesheetUrl={log.timesheet_url} />
 											)}
+											{(() => {
+												const materials = parseMaterialItems(log.material_items);
+												const hasMaterials = materials.length > 0;
+												const margin = log.materials_margin_applied ?? 0;
+												const attachmentPaths = Array.isArray(log.attachments)
+													? log.attachments
+													: [];
+												if (!hasMaterials && attachmentPaths.length === 0)
+													return null;
+												return (
+													<div className="mt-2 space-y-1">
+														{hasMaterials && (
+															<div className="rounded border border-border bg-muted/30 p-2 text-sm">
+																<p className="mb-1 font-medium">Materials</p>
+																{materials.map((m, i) => (
+																	<div
+																		key={i}
+																		className="flex justify-between text-muted-foreground"
+																	>
+																		<span>{m.description || "—"}</span>
+																		<span>${m.amount.toLocaleString()}</span>
+																	</div>
+																))}
+																{margin > 0 && (
+																	<p className="mt-1 text-muted-foreground text-xs">
+																		Margin: {margin}%
+																	</p>
+																)}
+															</div>
+														)}
+														{attachmentPaths.map((path, i) => (
+															<AttachmentLink
+																key={path}
+																path={path}
+																label={`Receipt ${i + 1}`}
+															/>
+														))}
+													</div>
+												);
+											})()}
 											{isOverdue && userType === "builder" && (
 												<p className="mt-1 flex items-center gap-1 text-destructive text-xs">
 													<AlertTriangle className="h-3 w-3" />
 													Overdue! Approve to restore posting privileges
 												</p>
-											)}
-											{log.description && (
-												<p className="text-muted-foreground text-sm">
-													{log.description}
-												</p>
-											)}
-											{log.timesheet_url && (
-												<TimesheetLink timesheetUrl={log.timesheet_url} />
 											)}
 										</div>
 
@@ -384,7 +478,7 @@ export default function TimeLogList({
 															>
 																<span className="text-muted-foreground">
 																	Worker {index + 1}: {worker.hours}hrs × $
-																	{worker.rate}/hr
+																	{`${worker.rate}/hr`}
 																</span>
 																<span className="font-medium">
 																	$

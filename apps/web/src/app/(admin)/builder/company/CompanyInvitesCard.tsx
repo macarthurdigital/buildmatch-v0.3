@@ -1,4 +1,4 @@
-import { UserPlus } from "lucide-react";
+import { Loader2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -24,6 +24,7 @@ interface CompanyInvitesCardProps {
 	company: Company;
 	myMembership: MembershipRow | null;
 	isAdmin: boolean;
+	creatingInvite?: boolean;
 	invites: InviteRow[];
 	invitedEmail: string;
 	setInvitedEmail: (value: string) => void;
@@ -38,6 +39,7 @@ export function CompanyInvitesCard({
 	company,
 	myMembership,
 	isAdmin,
+	creatingInvite = false,
 	invites,
 	invitedEmail,
 	setInvitedEmail,
@@ -99,11 +101,15 @@ export function CompanyInvitesCard({
 					</div>
 					<Button
 						onClick={onCreateInvite}
-						disabled={!isAdmin}
+						disabled={!isAdmin || creatingInvite}
 						className="w-full gap-2 sm:w-auto sm:min-w-[140px]"
 					>
-						<UserPlus className="h-4 w-4 shrink-0" />
-						<span>Create Invite</span>
+						{creatingInvite ? (
+							<Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+						) : (
+							<UserPlus className="h-4 w-4 shrink-0" />
+						)}
+						<span>{creatingInvite ? "Creating…" : "Create Invite"}</span>
 					</Button>
 				</div>
 

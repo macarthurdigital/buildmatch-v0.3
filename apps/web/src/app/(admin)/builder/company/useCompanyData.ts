@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -30,6 +30,7 @@ export function useCompanyData() {
 	const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
 	const [selectedMembership, setSelectedMembership] =
 		useState<MembershipRow | null>(null);
+	const [creatingInvite, setCreatingInvite] = useState(false);
 
 	const isAdmin = useMemo(
 		() => myMembership?.role === "admin" && myMembership?.status === "active",
@@ -92,11 +93,7 @@ export function useCompanyData() {
 
 			setInvites((invitesData as any) ?? []);
 		} catch (e: any) {
-			toast({
-				title: "Error",
-				description: e.message ?? "Failed to load company",
-				variant: "destructive",
-			});
+			toast.error(e.message ?? "Failed to load company");
 		} finally {
 			setLoading(false);
 		}
@@ -109,11 +106,7 @@ export function useCompanyData() {
 
 	const handleCreateCompany = useCallback(async () => {
 		if (!companyName.trim()) {
-			toast({
-				title: "Company name required",
-				description: "Please enter your company name.",
-				variant: "destructive",
-			});
+			toast.error("Please enter your company name.");
 			return;
 		}
 		try {
@@ -122,54 +115,90 @@ export function useCompanyData() {
 			});
 			if (error) throw error;
 			if (!data) throw new Error("Failed to create company");
-			toast({
-				title: "Company created",
-				description: "Your company has been created.",
-			});
+			toast.success("Your company has been created.");
 			await loadCompany();
 		} catch (e: any) {
-			toast({
-				title: "Error",
-				description: e.message ?? "Failed to create company",
-				variant: "destructive",
-			});
+			toast.error(e.message ?? "Failed to create company");
 		}
 	}, [companyName, loadCompany]);
 
 	const handleCreateInvite = useCallback(async () => {
-		if (!company?.id) return;
-		if (!invitedEmail.trim()) {
-			toast({
-				title: "Email required",
-				description: "Enter an email to invite.",
-				variant: "destructive",
-			});
+		if (!company?.id) {
+			toast.error("Please create or select a company first.");
 			return;
 		}
+		if (!invitedEmail.trim()) {
+			toast.error("Enter an email to invite.");
+			return;
+		}
+		const emailToInvite = invitedEmail.trim();
+		setCreatingInvite(true);
 		try {
 			const { data, error } = await supabase.rpc(
 				"create_builder_company_invite",
 				{
 					p_company_id: company.id,
-					p_invited_email: invitedEmail.trim(),
+					p_invited_email: emailToInvite,
 					p_role: inviteRole as BuilderCompanyRole,
 				},
 			);
 
 			if (error) throw error;
-			toast({
-				title: "Invite created",
-				description: "Share the invite link with your site manager.",
-			});
+			if (!data) throw new Error("Failed to create invite");
+
+			// RPC returns the invite row; id may be at data.id or (array) data[0].id
+			const row = Array.isArray(data) ? data[0] : data;
+			let inviteId: string | null = (row as { id?: string })?.id ?? null;
+
+			// Fallback: if id missing from RPC response, fetch the pending invite we just created
+			if (!inviteId) {
+				const { data: invites } = await supabase
+					.from("builder_company_invites")
+					.select("id")
+					.eq("company_id", company.id)
+					.eq("invited_email", emailToInvite.toLowerCase())
+					.eq("status", "pending")
+					.order("created_at", { ascending: false })
+					.limit(1);
+				inviteId = invites?.[0]?.id ?? null;
+			}
+
+			if (inviteId) {
+				const { data: sessionData } = await supabase.auth.getSession();
+				const token = sessionData?.session?.access_token;
+				if (token) {
+					const res = await fetch("/api/builder-company/send-invite-email", {
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${token}`,
+						},
+						body: JSON.stringify({ inviteId }),
+					});
+					const resBody = await res.json().catch(() => ({}));
+					if (res.ok) {
+						toast.success(`Invite created and email sent to ${emailToInvite}.`);
+					} else {
+						const errMsg =
+							typeof resBody?.error === "string"
+								? resBody.error
+								: "Could not send email.";
+						toast.error(`Invite created, but ${errMsg}`);
+					}
+				} else {
+					toast.error("Invite created, but no session. Share the invite link manually.");
+				}
+			} else {
+				toast.error("Invite created, but could not find it. Share the link manually.");
+			}
 			setInvitedEmail("");
 			await loadCompany();
 			return data;
 		} catch (e: any) {
-			toast({
-				title: "Error",
-				description: e.message ?? "Failed to create invite",
-				variant: "destructive",
-			});
+			console.error("[handleCreateInvite] error:", e);
+			toast.error(e?.message ?? "Failed to create invite");
+		} finally {
+			setCreatingInvite(false);
 		}
 	}, [company?.id, invitedEmail, inviteRole, loadCompany]);
 
@@ -186,18 +215,12 @@ export function useCompanyData() {
 					})
 					.eq("id", inviteId);
 				if (error) throw error;
-				toast({
-					title: "Invite cancelled",
-					description: "The invite has been cancelled.",
-				});
+				toast.success("The invite has been cancelled.");
 				await loadCompany();
 			} catch (e: unknown) {
-				toast({
-					title: "Error",
-					description:
-						e instanceof Error ? e.message : "Failed to cancel invite",
-					variant: "destructive",
-				});
+				toast.error(
+					e instanceof Error ? e.message : "Failed to cancel invite",
+				);
 			}
 		},
 		[profile?.id, loadCompany],
@@ -206,13 +229,9 @@ export function useCompanyData() {
 	const copyText = useCallback(async (text: string, successMsg: string) => {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast({ title: "Copied", description: successMsg });
+			toast.success(successMsg);
 		} catch {
-			toast({
-				title: "Copy failed",
-				description: "Please copy manually.",
-				variant: "destructive",
-			});
+			toast.error("Please copy manually.");
 		}
 	}, []);
 
@@ -225,14 +244,10 @@ export function useCompanyData() {
 			if (error) throw error;
 			if (data && (data as any).success === false)
 				throw new Error((data as any).error);
-			toast({ title: "Approved", description: "Member approved." });
+			toast.success("Member approved.");
 			await loadCompany();
 		} catch (e: any) {
-			toast({
-				title: "Error",
-				description: e.message ?? "Failed to approve member",
-				variant: "destructive",
-			});
+			toast.error(e.message ?? "Failed to approve member");
 		}
 	}, [loadCompany]);
 
@@ -246,16 +261,13 @@ export function useCompanyData() {
 			if (error) throw error;
 			if (data && (data as any).success === false)
 				throw new Error((data as any).error);
-			toast({ title: "Revoked", description: "Access revoked." });
+			toast.success("Access revoked.");
 			setRevokeTarget(null);
 			await loadCompany();
 		} catch (e: unknown) {
-			toast({
-				title: "Error",
-				description:
-					e instanceof Error ? e.message : "Failed to revoke member",
-				variant: "destructive",
-			});
+			toast.error(
+				e instanceof Error ? e.message : "Failed to revoke member",
+			);
 		} finally {
 			setRevokeTarget(null);
 		}
@@ -268,6 +280,7 @@ export function useCompanyData() {
 		memberships,
 		invites,
 		isAdmin,
+		creatingInvite,
 		companyName,
 		setCompanyName,
 		invitedEmail,

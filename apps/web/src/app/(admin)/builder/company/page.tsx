@@ -48,6 +48,7 @@ export default function BuilderCompanyPage() {
 						company={data.company}
 						myMembership={data.myMembership}
 						isAdmin={data.isAdmin}
+						creatingInvite={data.creatingInvite}
 						invites={data.invites}
 						invitedEmail={data.invitedEmail}
 						setInvitedEmail={data.setInvitedEmail}

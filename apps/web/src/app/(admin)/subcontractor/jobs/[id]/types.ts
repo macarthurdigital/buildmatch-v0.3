@@ -5,6 +5,7 @@
 
 import type { Job } from "@/lib/types";
 import type { PricingType } from "@/lib/types";
+import type { MaterialItem } from "@/lib/time-log-types";
 import type { ExistingBid } from "./useSubcontractorJobDetail";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
 import type { ProposedMilestone } from "@/components/milestones/ProposedMilestonesForm";
@@ -56,6 +57,9 @@ export interface SubcontractorTimeLogsSectionProps {
 		timesheet_file?: File;
 		total_amount?: number;
 		worker_details?: { id: string; rate: string; hours: string }[];
+		material_items?: MaterialItem[];
+		materials_margin_applied?: number;
+		receipt_files?: File[];
 	}) => Promise<void>;
 	submittingTimeLog: boolean;
 }

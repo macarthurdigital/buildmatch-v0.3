@@ -1102,6 +1102,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			timesheet_file?: File;
 			total_amount?: number;
 			worker_details?: { id: string; rate: string; hours: string }[];
+			material_items?: { description: string; amount: number }[];
+			materials_margin_applied?: number;
+			receipt_files?: File[];
 		}) => {
 			if (!profile || !id || !existingBid) return;
 			if (submittingTimeLog) return;
@@ -1122,6 +1125,20 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 						timesheetUrl = urlData.publicUrl;
 					}
 				}
+
+				const attachmentPaths: string[] = [];
+				if (data.receipt_files?.length) {
+					for (let i = 0; i < data.receipt_files.length; i++) {
+						const file = data.receipt_files[i];
+						const ext = file.name.split(".").pop() || "";
+						const fileName = `${profile.user_id}/${Date.now()}-receipt-${i}.${ext}`;
+						const { error: uploadError } = await supabase.storage
+							.from("swms-documents")
+							.upload(fileName, file);
+						if (!uploadError) attachmentPaths.push(fileName);
+					}
+				}
+
 				let totalHours = data.hours_worked;
 				let totalAmount = data.total_amount || 0;
 				let workerDetailsJson: { id: string; rate: number; hours: number }[] | null = null;
@@ -1161,6 +1178,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					timesheet_url: timesheetUrl,
 					total_amount: totalAmount,
 					worker_details: workerDetailsJson,
+					material_items:
+						(data.material_items?.length ?? 0) > 0 ? data.material_items : [],
+					materials_margin_applied: data.materials_margin_applied ?? 0,
+					attachments: attachmentPaths.length > 0 ? attachmentPaths : [],
 					updated_at: new Date().toISOString(),
 				};
 				if (pendingSameDay && pendingSameDay.length > 0) {

@@ -13,6 +13,7 @@ export interface UpcomingCapacityEntry {
 	end_date: string;
 	preferred_job_size: string | null;
 	notes: string | null;
+	workers_available: number | null;
 	created_at: string;
 	updated_at: string;
 	profile?: { full_name: string | null; company_name: string | null } | null;

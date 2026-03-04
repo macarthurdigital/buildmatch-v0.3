@@ -2,6 +2,7 @@ import { createElement } from "react";
 import AdminApplicationSubmitted from "@/emails/AdminApplicationSubmitted";
 import ApplicationApproved from "@/emails/ApplicationApproved";
 import ApplicationRejected from "@/emails/ApplicationRejected";
+import CompanyInvite from "@/emails/CompanyInvite";
 import ConfirmEmail from "@/emails/ConfirmEmail";
 import PasswordReset from "@/emails/PasswordReset";
 import PasswordUpdated from "@/emails/PasswordUpdated";
@@ -35,6 +36,7 @@ const SUBJECTS: Record<EmailType, string> = {
 	admin_application_submitted: "New BuildMatch application",
 	site_diary_report: "Site Diary Report",
 	confirm_email: "Confirm your BuildMatch email",
+	company_invite: "You're invited to join a company on BuildMatch",
 };
 
 function getAdminApplicationSubject(role: "builder" | "subcontractor"): string {
@@ -52,6 +54,9 @@ async function buildEmailContent(
 		role?: "builder" | "subcontractor";
 		subject?: string;
 		html?: string;
+		inviteLink?: string;
+		companyName?: string;
+		inviterName?: string;
 	},
 ): Promise<{ subject: string; html: string }> {
 	const siteUrl = getSiteUrl().replace(/\/$/, "");
@@ -66,7 +71,9 @@ async function buildEmailContent(
 	const subject =
 		type === "admin_application_submitted" && opts.role
 			? getAdminApplicationSubject(opts.role)
-			: SUBJECTS[type];
+			: type === "company_invite" && opts.companyName
+				? `You're invited to join ${opts.companyName} on BuildMatch`
+				: SUBJECTS[type];
 
 	switch (type) {
 		case "welcome":
@@ -129,6 +136,20 @@ async function buildEmailContent(
 					}),
 				),
 			};
+		case "company_invite":
+			if (!opts.inviteLink || !opts.companyName) {
+				throw new Error("company_invite requires inviteLink and companyName");
+			}
+			return {
+				subject,
+				html: await renderEmail(
+					createElement(CompanyInvite, {
+						inviteLink: opts.inviteLink,
+						companyName: opts.companyName,
+						inviterName: opts.inviterName,
+					}),
+				),
+			};
 		default:
 			return {
 				subject: "BuildMatch notification",
@@ -147,6 +168,9 @@ export interface SendTransactionalEmailParams {
 	role?: "builder" | "subcontractor";
 	subject?: string;
 	html?: string;
+	inviteLink?: string;
+	companyName?: string;
+	inviterName?: string;
 }
 
 export interface SendTransactionalEmailResult {
@@ -169,7 +193,7 @@ export async function sendTransactionalEmail(
 		return { success: false, error: "Email service not configured" };
 	}
 
-	const { type, to, name, email, resetLink, confirmLink, role, subject, html } = params;
+	const { type, to, name, email, resetLink, confirmLink, role, subject, html, inviteLink, companyName, inviterName } = params;
 
 	let content: { subject: string; html: string };
 	try {
@@ -180,6 +204,9 @@ export async function sendTransactionalEmail(
 			role,
 			subject,
 			html,
+			inviteLink,
+			companyName,
+			inviterName,
 		});
 		console.log("[EMAIL] Email content built OK. Subject:", content.subject, "HTML length:", content.html?.length);
 	} catch (buildError: any) {

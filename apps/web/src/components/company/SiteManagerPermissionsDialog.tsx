@@ -6,7 +6,7 @@
  import { Label } from '@/components/ui/label';
  import { Badge } from '@/components/ui/badge';
  import { Checkbox } from '@/components/ui/checkbox';
- import { toast } from '@/hooks/use-toast';
+ import { toast } from 'sonner';
 import { Settings, FolderOpen, Eye, Edit, DollarSign, MessageSquare, CalendarDays, FileText, ClipboardList, CheckCircle } from 'lucide-react';
  import { ScrollArea } from '@/components/ui/scroll-area';
  
@@ -130,7 +130,7 @@ const PERMISSION_CONFIG = [
        setExistingAssignments(assignments);
        setAssignedProjectIds(new Set(assignments.map((a) => a.project_id)));
      } catch (e: any) {
-       toast({ title: 'Error loading data', description: e.message, variant: 'destructive' });
+       toast.error(e.message ?? 'Error loading data');
      } finally {
        setLoading(false);
      }
@@ -189,11 +189,11 @@ const PERMISSION_CONFIG = [
          if (addError) throw addError;
        }
  
-       toast({ title: 'Saved', description: 'Site manager access updated.' });
+       toast.success('Site manager access updated.');
        onSaved();
        onOpenChange(false);
      } catch (e: any) {
-       toast({ title: 'Error saving', description: e.message, variant: 'destructive' });
+       toast.error(e.message ?? 'Error saving');
      } finally {
        setSaving(false);
      }
@@ -212,9 +212,15 @@ const PERMISSION_CONFIG = [
              <Settings className="h-5 w-5" />
              Manage Access
            </DialogTitle>
-           <DialogDescription>
-             Configure what <span className="font-medium text-foreground">{membership?.profile?.full_name || 'this site manager'}</span> can see and do.
-           </DialogDescription>
+          <DialogDescription>
+            Configure what{" "}
+            <span className="font-medium text-foreground">
+              {membership?.role === "admin"
+                ? "this company admin"
+                : membership?.profile?.full_name || "this site manager"}
+            </span>{" "}
+            can see and do.
+          </DialogDescription>
          </DialogHeader>
  
          {loading ? (

@@ -32,6 +32,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { getFileTypeDescription, validateFile } from "@/lib/fileValidation";
 import { cn } from "@/lib/utils";
+import type { MaterialItem } from "@/lib/time-log-types";
+import { MaterialItemsField } from "./MaterialItemsField";
+import { ReceiptUploadField } from "./ReceiptUploadField";
 
 interface WorkerEntry {
 	id: string;
@@ -49,6 +52,9 @@ interface TimeLogFormProps {
 		timesheet_file?: File;
 		total_amount?: number;
 		worker_details?: WorkerEntry[];
+		material_items?: MaterialItem[];
+		materials_margin_applied?: number;
+		receipt_files?: File[];
 	}) => Promise<void>;
 	loading?: boolean;
 }
@@ -74,6 +80,9 @@ export default function TimeLogForm({
 	const [description, setDescription] = useState("");
 	const [timesheetFile, setTimesheetFile] = useState<File | null>(null);
 	const [calendarOpen, setCalendarOpen] = useState(false);
+	const [materialItems, setMaterialItems] = useState<MaterialItem[]>([]);
+	const [materialsMarginApplied, setMaterialsMarginApplied] = useState("");
+	const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
 
 	const addWorker = () => {
 		if (workerEntries.length < 10) {
@@ -131,6 +140,14 @@ export default function TimeLogForm({
 
 		setLocalSubmitting(true);
 		try {
+			const materialsFiltered = materialItems.filter(
+				(m) => m.description.trim() !== "" || m.amount > 0,
+			);
+			const marginNum =
+				materialsMarginApplied.trim() !== ""
+					? Number(materialsMarginApplied)
+					: undefined;
+
 			if (entryMode === "detailed") {
 				const totalHours = calculateTotalHours();
 				const workersCount = workerEntries.length;
@@ -144,6 +161,9 @@ export default function TimeLogForm({
 					timesheet_file: timesheetFile || undefined,
 					total_amount: totalAmount,
 					worker_details: workerEntries,
+					material_items: materialsFiltered.length > 0 ? materialsFiltered : undefined,
+					materials_margin_applied: marginNum,
+					receipt_files: receiptFiles.length > 0 ? receiptFiles : undefined,
 				});
 			} else {
 				// Total mode - just upload amount with timesheet
@@ -156,6 +176,9 @@ export default function TimeLogForm({
 					description,
 					timesheet_file: timesheetFile || undefined,
 					total_amount: amount,
+					material_items: materialsFiltered.length > 0 ? materialsFiltered : undefined,
+					materials_margin_applied: marginNum,
+					receipt_files: receiptFiles.length > 0 ? receiptFiles : undefined,
 				});
 			}
 
@@ -165,6 +188,9 @@ export default function TimeLogForm({
 			setWorkDate(new Date());
 			setDescription("");
 			setTimesheetFile(null);
+			setMaterialItems([]);
+			setMaterialsMarginApplied("");
+			setReceiptFiles([]);
 			setEntryMode("detailed");
 			setOpen(false);
 		} finally {
@@ -386,6 +412,25 @@ export default function TimeLogForm({
 						/>
 					</div>
 
+					<MaterialItemsField
+						value={materialItems}
+						onChange={setMaterialItems}
+						disabled={loading || localSubmitting}
+					/>
+					<div className="space-y-2">
+						<Label htmlFor="materials_margin">Materials margin (%)</Label>
+						<Input
+							id="materials_margin"
+							type="number"
+							min={0}
+							step={0.5}
+							value={materialsMarginApplied}
+							onChange={(e) => setMaterialsMarginApplied(e.target.value)}
+							placeholder="Optional"
+							disabled={loading || localSubmitting}
+						/>
+					</div>
+
 					<div className="space-y-2">
 						<Label>
 							Timesheet {entryMode === "total" ? "(required)" : "(optional)"}
@@ -441,6 +486,14 @@ export default function TimeLogForm({
 							</div>
 						)}
 					</div>
+
+					<ReceiptUploadField
+						files={receiptFiles}
+						onFilesChange={setReceiptFiles}
+						validationCategory="documents"
+						disabled={loading || localSubmitting}
+						label="Receipts (optional)"
+					/>
 				</div>
 
 				<DialogFooter>

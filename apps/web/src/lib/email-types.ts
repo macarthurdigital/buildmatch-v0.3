@@ -9,4 +9,5 @@ export type EmailType =
 	| "password_updated"
 	| "admin_application_submitted"
 	| "site_diary_report"
-	| "confirm_email";
+	| "confirm_email"
+	| "company_invite";

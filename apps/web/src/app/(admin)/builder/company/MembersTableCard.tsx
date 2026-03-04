@@ -78,7 +78,6 @@ export function MembersTableCard({
 							{isAdmin && m.status !== "revoked" && (
 								<div className="flex flex-wrap gap-2 pt-1">
 									{isAdmin &&
-										(m.role === "site_manager" || m.role === "other") &&
 										m.status === "active" && (
 											<Button
 												size="sm"
@@ -156,7 +155,6 @@ export function MembersTableCard({
 									<TableCell className="text-right whitespace-nowrap">
 										<div className="flex flex-wrap justify-end gap-2">
 											{isAdmin &&
-												(m.role === "site_manager" || m.role === "other") &&
 												m.status === "active" && (
 													<Button
 														size="sm"

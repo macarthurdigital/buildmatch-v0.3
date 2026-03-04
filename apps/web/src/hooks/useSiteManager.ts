@@ -55,10 +55,8 @@ export function useSiteManager(): SiteManagerInfo {
           return;
         }
 
-        // Admin members get all permissions automatically
-        const effectivePermissions = membership.role === 'admin'
-          ? Object.fromEntries(Object.keys((membership.permissions as Record<string, boolean>) || {}).map(k => [k, true]))
-          : (membership.permissions as Record<string, boolean>) || {};
+        // All non-owner members (admin, site_manager, other) use stored permissions
+        const effectivePermissions = (membership.permissions as Record<string, boolean>) || {};
 
         setInfo({
           isSiteManager: true,

@@ -26,6 +26,7 @@ interface CapacityEntry {
   end_date: string;
   preferred_job_size: string | null;
   notes: string | null;
+  workers_available: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -48,6 +49,7 @@ export default function SubcontractorCapacity() {
   const [endDate, setEndDate] = useState('');
   const [preferredJobSize, setPreferredJobSize] = useState('');
   const [notes, setNotes] = useState('');
+  const [workersAvailable, setWorkersAvailable] = useState('');
 
   useEffect(() => {
     if (profile) fetchEntries();
@@ -56,6 +58,7 @@ export default function SubcontractorCapacity() {
   const fetchEntries = async () => {
     if (!profile) return;
     try {
+      // subcontractor_capacity is not in generated Supabase types; use cast for untyped access
       const { data, error } = await (
         supabase as unknown as { from: (t: string) => { select: (s: string) => { eq: (c: string, v: string) => { order: (c: string, o: any) => Promise<{ data: any; error: any }> } } } }
       )
@@ -80,6 +83,7 @@ export default function SubcontractorCapacity() {
     setEndDate('');
     setPreferredJobSize('');
     setNotes('');
+    setWorkersAvailable('');
     setShowForm(false);
     setEditingId(null);
   };
@@ -92,6 +96,7 @@ export default function SubcontractorCapacity() {
     setEndDate(entry.end_date);
     setPreferredJobSize(entry.preferred_job_size || '');
     setNotes(entry.notes || '');
+    setWorkersAvailable(entry.workers_available != null ? String(entry.workers_available) : '');
     setEditingId(entry.id);
     setShowForm(true);
   };
@@ -108,6 +113,9 @@ export default function SubcontractorCapacity() {
 
     setSaving(true);
     try {
+      const workersValue = workersAvailable.trim() === ''
+        ? null
+        : Math.max(1, parseInt(workersAvailable, 10) || 1);
       const payload = {
         profile_id: profile.id,
         trade,
@@ -117,9 +125,11 @@ export default function SubcontractorCapacity() {
         end_date: endDate,
         preferred_job_size: preferredJobSize || null,
         notes: notes || null,
+        workers_available: workersValue,
       };
 
       if (editingId) {
+        // subcontractor_capacity is not in generated Supabase types
         const { error } = await (
           supabase as unknown as { from: (t: string) => { update: (v: any) => { eq: (c: string, v: string) => Promise<{ error: any }> } } }
         )
@@ -133,6 +143,7 @@ export default function SubcontractorCapacity() {
           toast({ title: 'Limit reached', description: `Maximum ${MAX_ENTRIES} active capacity entries allowed.`, variant: 'destructive' });
           return;
         }
+        // subcontractor_capacity is not in generated Supabase types
         const { error } = await (
           supabase as unknown as { from: (t: string) => { insert: (v: any) => Promise<{ error: any }> } }
         )
@@ -145,7 +156,12 @@ export default function SubcontractorCapacity() {
       resetForm();
       fetchEntries();
     } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+      logger.error('Capacity save failed', err);
+      toast({
+        title: "Couldn't save capacity",
+        description: 'Please check required fields and try again. Contact support if it keeps happening.',
+        variant: 'destructive',
+      });
     } finally {
       setSaving(false);
     }
@@ -153,6 +169,7 @@ export default function SubcontractorCapacity() {
 
   const handleDelete = async (id: string) => {
     try {
+      // subcontractor_capacity is not in generated Supabase types
       const { error } = await (
         supabase as unknown as { from: (t: string) => { delete: () => { eq: (c: string, v: string) => Promise<{ error: any }> } } }
       )
@@ -271,6 +288,18 @@ export default function SubcontractorCapacity() {
               </div>
 
               <div className="space-y-2">
+                <Label>Workers available (optional)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g. 2"
+                  value={workersAvailable}
+                  onChange={(e) => setWorkersAvailable(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
                 <Label>Notes (optional)</Label>
                 <Textarea
                   value={notes}
@@ -332,6 +361,11 @@ export default function SubcontractorCapacity() {
                            entry.preferred_job_size === 'large' ? 'Large (2+ weeks)' : 'Any size'}
                         </Badge>
                       )}
+                      {entry.workers_available != null && entry.workers_available >= 1 && (
+                        <p className="text-sm text-muted-foreground">
+                          {entry.workers_available} {entry.workers_available === 1 ? 'worker' : 'workers'} available
+                        </p>
+                      )}
                       {entry.notes && (
                         <p className="text-sm text-muted-foreground mt-1">{entry.notes}</p>
                       )}
@@ -363,6 +397,12 @@ export default function SubcontractorCapacity() {
                       <span>{TRADE_TYPE_LABELS[entry.trade]}</span>
                       <span className="text-muted-foreground">•</span>
                       <span className="text-muted-foreground">{entry.service_area}, {entry.state}</span>
+                      {entry.workers_available != null && entry.workers_available >= 1 && (
+                        <>
+                          <span className="text-muted-foreground">•</span>
+                          <span className="text-muted-foreground">{entry.workers_available} {entry.workers_available === 1 ? 'worker' : 'workers'}</span>
+                        </>
+                      )}
                       <Badge variant="outline" className="text-xs">Expired</Badge>
                     </div>
                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDelete(entry.id)}>
