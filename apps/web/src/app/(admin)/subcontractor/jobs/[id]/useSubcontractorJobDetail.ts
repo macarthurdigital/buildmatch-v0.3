@@ -975,7 +975,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				}
 				toast({
 					title: "Milestone Marked Complete",
-					description: `"${milestone.title}" sent to builder for review. They have 72 hours to approve or dispute.`,
+					description: `"${milestone.title}" sent to builder for review. They have 7 days to approve or dispute.`,
 				});
 				invalidateJobsList();
 				fetchJobDetails();

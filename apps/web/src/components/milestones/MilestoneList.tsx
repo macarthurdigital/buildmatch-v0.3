@@ -291,11 +291,11 @@ export default function MilestoneList({
 
 	return (
 		<div className="min-w-0 overflow-x-hidden space-y-4">
-			{/* 72-hour rule explanation */}
+			{/* 7-day payment protection explanation */}
 			<Alert className="bg-muted/50">
 				<Info className="h-4 w-4" />
 				<AlertDescription className="text-sm">
-					<strong>72-Hour Payment Protection:</strong> Builders have 72 hours to
+					<strong>7-Day Payment Protection:</strong> Builders have 7 days to
 					review and approve/dispute completed work. If no action is taken,
 					payment is automatically released to the subcontractor.
 				</AlertDescription>
@@ -354,7 +354,7 @@ export default function MilestoneList({
 						const canPay =
 							userType === "builder" && milestone.status === "approved";
 
-						// Calculate 72-hour deadline for builder review
+						// Calculate review deadline for builder (UI shows 7 days)
 						const timeRemaining =
 							milestone.status === "work_complete" && milestone.requested_at
 								? getTimeRemaining(milestone.requested_at)
@@ -429,7 +429,7 @@ export default function MilestoneList({
 															)}
 															{!timeRemaining && (
 																<p className="font-medium text-green-600 text-xs">
-																	✓ 72-hour window passed - payment processing
+																	✓ 7-day window passed - payment processing
 																</p>
 															)}
 														</div>
