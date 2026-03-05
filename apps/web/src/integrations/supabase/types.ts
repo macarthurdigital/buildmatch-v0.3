@@ -1015,12 +1015,14 @@ export type Database = {
       job_variations: {
         Row: {
           amount_change: number
+          create_new_milestone: boolean
           created_at: string
           days_change: number | null
           description: string
           id: string
           job_id: string
           milestone_id: string | null
+          new_milestone_title: string | null
           requested_by: string
           review_notes: string | null
           reviewed_at: string | null
@@ -1032,12 +1034,14 @@ export type Database = {
         }
         Insert: {
           amount_change?: number
+          create_new_milestone?: boolean
           created_at?: string
           days_change?: number | null
           description: string
           id?: string
           job_id: string
           milestone_id?: string | null
+          new_milestone_title?: string | null
           requested_by: string
           review_notes?: string | null
           reviewed_at?: string | null
@@ -1049,12 +1053,14 @@ export type Database = {
         }
         Update: {
           amount_change?: number
+          create_new_milestone?: boolean
           created_at?: string
           days_change?: number | null
           description?: string
           id?: string
           job_id?: string
           milestone_id?: string | null
+          new_milestone_title?: string | null
           requested_by?: string
           review_notes?: string | null
           reviewed_at?: string | null

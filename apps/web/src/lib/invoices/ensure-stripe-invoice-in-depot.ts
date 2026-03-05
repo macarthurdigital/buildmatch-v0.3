@@ -5,6 +5,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { stripe } from "@/lib/stripe/server";
 import { generatePaymentInvoicePdf } from "./generate-payment-invoice-pdf";
 import { ensureDepotFileForJob } from "./depot";
 import type { ContractPdfBuilder, ContractPdfSubcontractor } from "@/lib/contract-pdf-types";
@@ -87,12 +88,32 @@ export async function ensureStripeInvoiceInDepot(
 		description = "Timesheet payment";
 	}
 
+	let stripeFeeAmountCents: number | undefined;
+	try {
+		const pi = await stripe.paymentIntents.retrieve(stripePaymentIntentId, {
+			expand: ["latest_charge.balance_transaction"],
+		});
+		const charge = pi.latest_charge;
+		if (charge && typeof charge === "object" && charge.balance_transaction) {
+			const bt =
+				typeof charge.balance_transaction === "object"
+					? charge.balance_transaction
+					: null;
+			if (bt && "fee" in bt && typeof (bt as { fee: number }).fee === "number") {
+				stripeFeeAmountCents = (bt as { fee: number }).fee;
+			}
+		}
+	} catch (e) {
+		console.warn("[ensureStripeInvoiceInDepot] Could not fetch Stripe fee:", e);
+	}
+
 	const pdfBytes = await generatePaymentInvoicePdf({
 		amount: Number(piRow.amount),
 		paidAt: piRow.created_at,
 		description,
 		stripePaymentIntentId,
 		applicationFeeAmountCents: Number(piRow.application_fee_amount ?? 0),
+		stripeFeeAmountCents,
 		builder: (builder as ContractPdfBuilder | null) ?? null,
 		subcontractor: (subcontractor as ContractPdfSubcontractor | null) ?? null,
 		jobId: piRow.job_id,

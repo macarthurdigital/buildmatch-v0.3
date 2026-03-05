@@ -1,19 +1,21 @@
 /**
  * Server-only: generates a single-page payment invoice PDF (contract-style) with
- * builder and subcontractor business name and ABN. Used by ensure-stripe-invoice-in-depot
- * on payment_intent.succeeded.
+ * builder and subcontractor business name and ABN. Styling matches contract-pdf.ts.
+ * Used by ensure-stripe-invoice-in-depot on payment_intent.succeeded.
  */
 
-import { PDFDocument, rgb, StandardFonts, type RGB } from "pdf-lib";
-import { A4_SIZE, formatCurrency, formatDate } from "./pdf-utils";
+import { PDFDocument, rgb, StandardFonts, type RGB, type PDFFont } from "pdf-lib";
+import { formatCurrency, formatDate } from "./pdf-utils";
 import type {
 	ContractPdfBuilder,
 	ContractPdfSubcontractor,
 } from "@/lib/contract-pdf-types";
 
+const PAGE_WIDTH = 595.28;
+const PAGE_HEIGHT = 841.89;
 const MARGIN = 50;
-const PAGE_WIDTH = A4_SIZE.width;
-const PAGE_HEIGHT = A4_SIZE.height;
+const LABEL_WIDTH = 130;
+const contentWidth = PAGE_WIDTH - MARGIN * 2;
 
 export interface PaymentInvoicePdfParams {
 	/** Amount in cents */
@@ -23,6 +25,8 @@ export interface PaymentInvoicePdfParams {
 	stripePaymentIntentId: string;
 	/** Platform fee in cents; when > 0 invoice shows itemised work + fee + total */
 	applicationFeeAmountCents?: number;
+	/** Stripe processing fee in cents; when present shown as separate line item */
+	stripeFeeAmountCents?: number;
 	/** Payer (builder) */
 	builder: ContractPdfBuilder | null;
 	/** Payee (subcontractor) */
@@ -31,33 +35,9 @@ export interface PaymentInvoicePdfParams {
 	jobId?: string;
 }
 
-function drawFieldPair(
-	page: ReturnType<PDFDocument["getPages"]>[0],
-	x: number,
-	y: number,
-	label: string,
-	value: string,
-	font: { regular: Awaited<ReturnType<PDFDocument["embedFont"]>>; bold: Awaited<ReturnType<PDFDocument["embedFont"]>> },
-	colors: { gray: RGB; dark: RGB }
-) {
-	page.drawText(label, {
-		x,
-		y,
-		size: 9,
-		font: font.regular,
-		color: colors.gray,
-	});
-	page.drawText(value, {
-		x,
-		y: y - 12,
-		size: 10,
-		font: font.bold,
-		color: colors.dark,
-	});
-}
-
 /**
  * Returns PDF bytes for a single A4 payment invoice with builder and subcontractor details.
+ * Styling aligned with generateContractPdf (emerald accent, section headers, field pairs).
  */
 export async function generatePaymentInvoicePdf(
 	params: PaymentInvoicePdfParams
@@ -68,6 +48,7 @@ export async function generatePaymentInvoicePdf(
 		description,
 		stripePaymentIntentId,
 		applicationFeeAmountCents = 0,
+		stripeFeeAmountCents = 0,
 		builder,
 		subcontractor,
 		jobId,
@@ -76,278 +57,286 @@ export async function generatePaymentInvoicePdf(
 	const doc = await PDFDocument.create();
 	const helvetica = await doc.embedFont(StandardFonts.Helvetica);
 	const helveticaBold = await doc.embedFont(StandardFonts.HelveticaBold);
-	const fonts = { regular: helvetica, bold: helveticaBold };
 
-	const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+	// Match contract-pdf colours
+	const emerald = rgb(0.02, 0.73, 0.51);
 	const darkColor = rgb(0.12, 0.16, 0.22);
 	const grayColor = rgb(0.37, 0.42, 0.49);
-	const lightGray = rgb(0.85, 0.85, 0.85);
-	const colors = { gray: grayColor, dark: darkColor };
+	const lightGray = rgb(0.93, 0.94, 0.95);
 
+	let page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
 	let y = PAGE_HEIGHT - MARGIN;
 
-	// Title
-	page.drawText("Invoice", {
-		x: MARGIN,
-		y,
-		size: 24,
-		font: helveticaBold,
-		color: darkColor,
-	});
-	y -= 28;
+	function drawText(
+		text: string,
+		x: number,
+		yPos: number,
+		size: number,
+		font: PDFFont = helvetica,
+		color: RGB = darkColor
+	) {
+		const safe = text
+			.replace(/[\r\n]+/g, " ")
+			.replace(/[^\x20-\x7e\xa0-\xff]/gi, "");
+		page.drawText(safe, { x, y: yPos, size, font, color });
+	}
 
-	// Reference and date
+	function drawLine(yPos: number, color: RGB = lightGray, thickness = 0.75) {
+		page.drawLine({
+			start: { x: MARGIN, y: yPos },
+			end: { x: PAGE_WIDTH - MARGIN, y: yPos },
+			thickness,
+			color,
+		});
+	}
+
+	function wrapText(
+		text: string,
+		maxWidth: number,
+		fontSize: number,
+		font: PDFFont = helvetica
+	): string[] {
+		const sanitized = text
+			.replace(/[\r\n]+/g, " ")
+			.replace(/[^\x20-\x7e\xa0-\xff]/gi, "");
+		const words = sanitized.split(" ").filter((w) => w.length > 0);
+		const lines: string[] = [];
+		let currentLine = "";
+		for (const word of words) {
+			const testLine = currentLine ? `${currentLine} ${word}` : word;
+			const width = font.widthOfTextAtSize(testLine, fontSize);
+			if (width > maxWidth && currentLine) {
+				lines.push(currentLine);
+				currentLine = word;
+			} else {
+				currentLine = testLine;
+			}
+		}
+		if (currentLine) lines.push(currentLine);
+		return lines;
+	}
+
+	function drawSectionHeader(title: string) {
+		page.drawRectangle({
+			x: MARGIN,
+			y: y - 2,
+			width: 3,
+			height: 16,
+			color: emerald,
+		});
+		drawText(title.toUpperCase(), MARGIN + 12, y, 10, helveticaBold, darkColor);
+		y -= 20;
+		drawLine(y, lightGray, 0.75);
+		y -= 14;
+	}
+
+	function drawFieldPair(label: string, value: string) {
+		drawText(label, MARGIN + 4, y, 8.5, helvetica, grayColor);
+		const valueLines = wrapText(
+			value,
+			contentWidth - LABEL_WIDTH - 10,
+			9,
+			helvetica
+		);
+		for (let i = 0; i < valueLines.length; i++) {
+			if (i > 0) y -= 13;
+			drawText(valueLines[i], MARGIN + LABEL_WIDTH, y, 9, helvetica, darkColor);
+		}
+		y -= 16;
+	}
+
 	const shortRef = jobId
 		? `INV-${jobId.substring(0, 8).toUpperCase()}`
 		: `INV-${stripePaymentIntentId.substring(0, 12)}`;
-	page.drawText(`Reference: ${shortRef}`, {
-		x: MARGIN,
-		y,
-		size: 10,
-		font: helvetica,
-		color: grayColor,
-	});
-	page.drawText(`Date: ${formatDate(paidAt)}`, {
-		x: PAGE_WIDTH - MARGIN - 120,
-		y,
-		size: 10,
-		font: helvetica,
-		color: grayColor,
-	});
-	y -= 24;
+	const formattedDate = formatDate(paidAt);
 
-	// 1. FROM (Builder / Payer)
-	page.drawText("1. FROM (Payer)", {
-		x: MARGIN,
-		y,
-		size: 11,
-		font: helveticaBold,
-		color: darkColor,
-	});
-	y -= 18;
+	// ── Header (match contract) ──
+	const headerHeight = 70;
+	const headerTop = PAGE_HEIGHT - headerHeight;
 
-	if (builder) {
-		drawFieldPair(
-			page,
+	page.drawRectangle({
+		x: 0,
+		y: headerTop,
+		width: PAGE_WIDTH,
+		height: headerHeight,
+		color: rgb(0.99, 0.99, 0.99),
+	});
+	page.drawRectangle({
+		x: 0,
+		y: headerTop,
+		width: PAGE_WIDTH,
+		height: 2.5,
+		color: emerald,
+	});
+
+	if (builder?.company_name) {
+		drawText(
+			builder.company_name,
 			MARGIN,
-			y,
-			"Company",
-			builder.company_name || "—",
-			fonts,
-			colors
+			headerTop + 30,
+			14,
+			helveticaBold,
+			darkColor
 		);
-		y -= 20;
-		drawFieldPair(
-			page,
-			MARGIN,
-			y,
-			"Contact",
-			builder.full_name || "—",
-			fonts,
-			colors
-		);
-		y -= 20;
-		drawFieldPair(page, MARGIN, y, "ABN", builder.abn || "—", fonts, colors);
-		y -= 20;
-		drawFieldPair(
-			page,
-			MARGIN,
-			y,
-			"Email",
-			builder.email || "—",
-			fonts,
-			colors
-		);
-		y -= 20;
-		drawFieldPair(
-			page,
-			MARGIN,
-			y,
-			"Phone",
-			builder.phone || "—",
-			fonts,
-			colors
-		);
-		y -= 24;
 	} else {
-		y -= 8;
+		drawText("Invoice", MARGIN, headerTop + 30, 14, helveticaBold, darkColor);
 	}
 
-	// 2. TO (Subcontractor / Payee)
-	page.drawText("2. TO (Payee)", {
-		x: MARGIN,
-		y,
-		size: 11,
-		font: helveticaBold,
-		color: darkColor,
-	});
-	y -= 18;
+	const rightX = PAGE_WIDTH - MARGIN;
+	const bmText = "BuildMatch";
+	const bmWidth = helveticaBold.widthOfTextAtSize(bmText, 11);
+	drawText(bmText, rightX - bmWidth, headerTop + 44, 11, helveticaBold, emerald);
 
+	const pvText = "Platform Verified";
+	const pvWidth = helvetica.widthOfTextAtSize(pvText, 7.5);
+	drawText(pvText, rightX - pvWidth, headerTop + 32, 7.5, helvetica, grayColor);
+
+	const refWidth = helvetica.widthOfTextAtSize(shortRef, 7);
+	drawText(shortRef, rightX - refWidth, headerTop + 18, 7, helvetica, grayColor);
+
+	const dateWidth = helvetica.widthOfTextAtSize(formattedDate, 6.5);
+	drawText(
+		formattedDate,
+		rightX - dateWidth,
+		headerTop + 8,
+		6.5,
+		helvetica,
+		grayColor
+	);
+
+	y = headerTop - 24;
+
+	// ── 1. FROM (PAYER) ──
+	drawSectionHeader("1. FROM (PAYER)");
+	if (builder) {
+		drawFieldPair("Company", builder.company_name || "—");
+		drawFieldPair("Contact", builder.full_name || "—");
+		drawFieldPair("ABN", builder.abn || "—");
+		drawFieldPair("Email", builder.email || "—");
+		drawFieldPair("Phone", builder.phone || "—");
+	} else {
+		drawFieldPair("Company", "—");
+		drawFieldPair("Contact", "—");
+		drawFieldPair("ABN", "—");
+	}
+	y -= 8;
+
+	// ── 2. TO (PAYEE) ──
+	drawSectionHeader("2. TO (PAYEE)");
 	if (subcontractor) {
 		drawFieldPair(
-			page,
-			MARGIN,
-			y,
 			"Business Name",
-			subcontractor.company_name || subcontractor.full_name || "—",
-			fonts,
-			colors
+			subcontractor.company_name || subcontractor.full_name || "—"
 		);
-		y -= 20;
-		drawFieldPair(
-			page,
-			MARGIN,
-			y,
-			"Contact",
-			subcontractor.full_name || "—",
-			fonts,
-			colors
-		);
-		y -= 20;
-		drawFieldPair(
-			page,
-			MARGIN,
-			y,
-			"ABN",
-			subcontractor.abn || "—",
-			fonts,
-			colors
-		);
-		y -= 20;
-		drawFieldPair(
-			page,
-			MARGIN,
-			y,
-			"Email",
-			subcontractor.email || "—",
-			fonts,
-			colors
-		);
-		y -= 20;
-		drawFieldPair(
-			page,
-			MARGIN,
-			y,
-			"Phone",
-			subcontractor.phone || "—",
-			fonts,
-			colors
-		);
-		y -= 28;
+		drawFieldPair("Contact", subcontractor.full_name || "—");
+		drawFieldPair("ABN", subcontractor.abn || "—");
+		drawFieldPair("Email", subcontractor.email || "—");
+		drawFieldPair("Phone", subcontractor.phone || "—");
 	} else {
-		y -= 8;
+		drawFieldPair("Business Name", "—");
+		drawFieldPair("Contact", "—");
+		drawFieldPair("ABN", "—");
 	}
+	y -= 8;
 
-	// Description
-	page.drawText("Description", {
-		x: MARGIN,
-		y,
-		size: 10,
-		font: helvetica,
-		color: grayColor,
-	});
-	y -= 14;
+	// ── 3. DESCRIPTION ──
+	drawSectionHeader("3. DESCRIPTION");
 	const descLine =
 		description.length > 70 ? description.slice(0, 67) + "..." : description;
-	page.drawText(descLine, {
-		x: MARGIN,
-		y,
-		size: 11,
-		font: helvetica,
-		color: darkColor,
-	});
-	y -= 32;
+	drawFieldPair("Payment for", descLine);
+	y -= 8;
 
-	// Amount section (itemised when fee present, else single line)
+	// ── 4. AMOUNT ──
+	drawSectionHeader("4. AMOUNT");
 	const feeCents = Number(applicationFeeAmountCents ?? 0);
+	const stripeFeeCents = Number(stripeFeeAmountCents ?? 0);
 	const totalCents = Number(amount);
-	const showItemised = feeCents > 0 && totalCents >= feeCents;
-	const amountRightX = PAGE_WIDTH - MARGIN - 120;
-
-	page.drawLine({
-		start: { x: MARGIN, y: y + 10 },
-		end: { x: PAGE_WIDTH - MARGIN, y: y + 10 },
-		thickness: 1,
-		color: lightGray,
-	});
-	y -= 22;
+	const showItemised =
+		(feeCents > 0 || stripeFeeCents > 0) && totalCents >= feeCents + stripeFeeCents;
+	const tableX = MARGIN;
+	const tableW = contentWidth;
+	const rowH = 22;
+	const labelX = tableX + 12;
+	const valueX = tableX + tableW - 12;
 
 	if (showItemised) {
-		const workCents = totalCents - feeCents;
-		const workDollars = workCents / 100;
+		const netToSubCents = totalCents - feeCents - stripeFeeCents;
+		const netToSubDollars = netToSubCents / 100;
 		const feeDollars = feeCents / 100;
+		const stripeFeeDollars = stripeFeeCents / 100;
 		const totalDollars = totalCents / 100;
 
-		page.drawText(descLine, {
-			x: MARGIN,
-			y,
-			size: 11,
-			font: helvetica,
-			color: darkColor,
+		// Payment to subcontractor (work)
+		page.drawRectangle({
+			x: tableX,
+			y: y - 6,
+			width: tableW,
+			height: rowH,
+			color: rgb(0.97, 0.98, 0.99),
 		});
-		page.drawText(formatCurrency(workDollars), {
-			x: amountRightX,
-			y,
-			size: 11,
-			font: helvetica,
-			color: darkColor,
-		});
-		y -= 20;
+		drawText(descLine, labelX, y, 9, helvetica, darkColor);
+		const workStr = formatCurrency(netToSubDollars);
+		const workW = helvetica.widthOfTextAtSize(workStr, 9);
+		drawText(workStr, valueX - workW, y, 9, helvetica, darkColor);
+		y -= rowH;
 
-		page.drawText("BuildMatch platform fee", {
-			x: MARGIN,
-			y,
-			size: 11,
-			font: helvetica,
-			color: darkColor,
-		});
-		page.drawText(formatCurrency(feeDollars), {
-			x: amountRightX,
-			y,
-			size: 11,
-			font: helvetica,
-			color: darkColor,
-		});
-		y -= 22;
+		// BuildMatch platform fee
+		if (feeCents > 0) {
+			page.drawRectangle({
+				x: tableX,
+				y: y - 6,
+				width: tableW,
+				height: rowH,
+				color: rgb(1, 1, 1),
+			});
+			drawText("BuildMatch platform fee", labelX, y, 9, helvetica, darkColor);
+			const feeStr = formatCurrency(feeDollars);
+			const feeW = helvetica.widthOfTextAtSize(feeStr, 9);
+			drawText(feeStr, valueX - feeW, y, 9, helvetica, darkColor);
+			y -= rowH;
+		}
 
-		page.drawLine({
-			start: { x: MARGIN, y: y + 10 },
-			end: { x: PAGE_WIDTH - MARGIN, y: y + 10 },
-			thickness: 1,
-			color: lightGray,
-		});
-		y -= 22;
+		// Stripe processing fee
+		if (stripeFeeCents > 0) {
+			page.drawRectangle({
+				x: tableX,
+				y: y - 6,
+				width: tableW,
+				height: rowH,
+				color: feeCents > 0 ? rgb(1, 1, 1) : rgb(0.97, 0.98, 0.99),
+			});
+			drawText("Stripe processing fee", labelX, y, 9, helvetica, darkColor);
+			const stripeStr = formatCurrency(stripeFeeDollars);
+			const stripeW = helvetica.widthOfTextAtSize(stripeStr, 9);
+			drawText(stripeStr, valueX - stripeW, y, 9, helvetica, darkColor);
+			y -= rowH;
+		}
 
-		page.drawText("Total paid", {
-			x: MARGIN,
-			y,
-			size: 11,
-			font: helvetica,
-			color: grayColor,
+		// Total paid
+		page.drawRectangle({
+			x: tableX,
+			y: y - 6,
+			width: tableW,
+			height: rowH,
+			color: rgb(0.97, 0.98, 0.99),
 		});
-		page.drawText(formatCurrency(totalDollars), {
-			x: amountRightX,
-			y,
-			size: 16,
-			font: helveticaBold,
-			color: darkColor,
-		});
+		drawText("Total paid", labelX, y, 10, helveticaBold, darkColor);
+		const totalStr = formatCurrency(totalDollars);
+		const totalW = helveticaBold.widthOfTextAtSize(totalStr, 10);
+		drawText(totalStr, valueX - totalW, y, 10, helveticaBold, darkColor);
 	} else {
 		const totalDollars = totalCents / 100;
-		page.drawText("Amount paid", {
-			x: MARGIN,
-			y,
-			size: 11,
-			font: helvetica,
-			color: grayColor,
+		page.drawRectangle({
+			x: tableX,
+			y: y - 6,
+			width: tableW,
+			height: rowH,
+			color: rgb(0.97, 0.98, 0.99),
 		});
-		page.drawText(formatCurrency(totalDollars), {
-			x: amountRightX,
-			y,
-			size: 16,
-			font: helveticaBold,
-			color: darkColor,
-		});
+		drawText("Amount paid", labelX, y, 10, helveticaBold, darkColor);
+		const totalStr = formatCurrency(totalDollars);
+		const totalW = helveticaBold.widthOfTextAtSize(totalStr, 10);
+		drawText(totalStr, valueX - totalW, y, 10, helveticaBold, darkColor);
 	}
 
 	return doc.save();

@@ -17,6 +17,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -81,6 +82,12 @@ export default function VariationRequestDialog({
 	const [amountChange, setAmountChange] = useState("");
 	const [daysChange, setDaysChange] = useState("");
 
+	// Milestone: add to existing or create new (only when amount increase)
+	type MilestoneApplyMode = "existing" | "new";
+	const [milestoneApplyMode, setMilestoneApplyMode] =
+		useState<MilestoneApplyMode>("existing");
+	const [newMilestoneTitle, setNewMilestoneTitle] = useState("");
+
 	// Auto-select first unpaid milestone if available
 	const firstUnpaidMilestone =
 		milestones.find((m) => m.order_index >= 0) || null;
@@ -104,6 +111,8 @@ export default function VariationRequestDialog({
 		setAmountChange("");
 		setDaysChange("");
 		setSelectedMilestoneId("");
+		setMilestoneApplyMode("existing");
+		setNewMilestoneTitle("");
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
@@ -141,6 +150,28 @@ export default function VariationRequestDialog({
 				finalDaysChange = -Math.abs(finalDaysChange);
 			}
 
+			const isScopeDecrease = variationType === "scope_decrease";
+			const hasAmountField = [
+				"scope_increase",
+				"scope_decrease",
+				"material_change",
+				"other",
+			].includes(variationType);
+			const applyToNewMilestone =
+				milestoneApplyMode === "new" ||
+				(milestones.length === 0 && hasAmountField && !isScopeDecrease);
+
+			if (applyToNewMilestone && finalAmountChange <= 0) {
+				toast({
+					title: "Error",
+					description:
+						"Creating a new milestone requires a positive amount. Use an existing milestone for decreases or enter an amount.",
+					variant: "destructive",
+				});
+				setLoading(false);
+				return;
+			}
+
 			const { error } = await supabase.from("job_variations").insert({
 				job_id: jobId,
 				requested_by: requesterId,
@@ -149,7 +180,11 @@ export default function VariationRequestDialog({
 				description: description.trim(),
 				amount_change: finalAmountChange,
 				days_change: finalDaysChange,
-				milestone_id: selectedMilestoneId || null,
+				milestone_id: applyToNewMilestone ? null : selectedMilestoneId || null,
+				create_new_milestone: applyToNewMilestone,
+				new_milestone_title: applyToNewMilestone
+					? (newMilestoneTitle.trim() || null)
+					: null,
 			});
 
 			if (error) throw error;
@@ -199,7 +234,19 @@ export default function VariationRequestDialog({
 		"timeline_reduction",
 		"other",
 	].includes(variationType);
-	const showMilestoneSelector = showAmountField && milestones.length > 0;
+	const showMilestoneSection =
+		showAmountField &&
+		(milestones.length > 0 || variationType !== "scope_decrease");
+	const isScopeDecrease = variationType === "scope_decrease";
+	const showMilestoneChoice =
+		showMilestoneSection && milestones.length > 0 && !isScopeDecrease;
+	const showExistingDropdown =
+		showMilestoneSection &&
+		milestones.length > 0 &&
+		(isScopeDecrease || milestoneApplyMode === "existing");
+	const showNewMilestoneTitleField =
+		showMilestoneSection &&
+		(milestoneApplyMode === "new" || milestones.length === 0);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -255,29 +302,85 @@ export default function VariationRequestDialog({
 						/>
 					</div>
 
-					{showMilestoneSelector && (
-						<div className="space-y-2">
-							<Label htmlFor="milestone">Apply to Milestone</Label>
-							<Select
-								value={selectedMilestoneId}
-								onValueChange={setSelectedMilestoneId}
-							>
-								<SelectTrigger>
-									<SelectValue placeholder="Select a milestone to update" />
-								</SelectTrigger>
-								<SelectContent>
-									{milestones.map((milestone) => (
-										<SelectItem key={milestone.id} value={milestone.id}>
-											{milestone.order_index + 1}. {milestone.title} ($
-											{milestone.amount.toLocaleString()})
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<p className="text-muted-foreground text-xs">
-								The variation amount will be added to this milestone when
-								approved.
-							</p>
+					{showMilestoneSection && (
+						<div className="space-y-3">
+							<Label>Apply to Milestone</Label>
+							{showMilestoneChoice ? (
+								<RadioGroup
+									value={milestoneApplyMode}
+									onValueChange={(v) =>
+										setMilestoneApplyMode(v as MilestoneApplyMode)
+									}
+									className="flex flex-col gap-2"
+								>
+									<div className="flex items-center space-x-2">
+										<RadioGroupItem value="existing" id="milestone-existing" />
+										<Label
+											htmlFor="milestone-existing"
+											className="font-normal cursor-pointer"
+										>
+											Add to existing milestone
+										</Label>
+									</div>
+									<div className="flex items-center space-x-2">
+										<RadioGroupItem value="new" id="milestone-new" />
+										<Label
+											htmlFor="milestone-new"
+											className="font-normal cursor-pointer"
+										>
+											Create new milestone for this variation
+										</Label>
+									</div>
+								</RadioGroup>
+							) : milestones.length === 0 ? (
+								<p className="text-muted-foreground text-sm">
+									A new milestone will be created for this variation when
+									approved.
+								</p>
+							) : null}
+
+							{showExistingDropdown && (
+								<div className="space-y-2">
+									<Select
+										value={selectedMilestoneId}
+										onValueChange={setSelectedMilestoneId}
+									>
+										<SelectTrigger>
+											<SelectValue placeholder="Select a milestone to update" />
+										</SelectTrigger>
+										<SelectContent>
+											{milestones.map((milestone) => (
+												<SelectItem key={milestone.id} value={milestone.id}>
+													{milestone.order_index + 1}. {milestone.title} ($
+													{milestone.amount.toLocaleString()})
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+									<p className="text-muted-foreground text-xs">
+										The variation amount will be added to this milestone when
+										approved.
+									</p>
+								</div>
+							)}
+
+							{showNewMilestoneTitleField && (
+								<div className="space-y-2">
+									<Label htmlFor="newMilestoneTitle">
+										New milestone title (optional)
+									</Label>
+									<Input
+										id="newMilestoneTitle"
+										value={newMilestoneTitle}
+										onChange={(e) => setNewMilestoneTitle(e.target.value)}
+										placeholder="e.g. Extra scope – additional work"
+									/>
+									<p className="text-muted-foreground text-xs">
+										Leave blank to use the variation title when the milestone is
+										created.
+									</p>
+								</div>
+							)}
 						</div>
 					)}
 
@@ -308,7 +411,9 @@ export default function VariationRequestDialog({
 									).toLocaleString()}
 								</p>
 							)}
-							{selectedMilestoneId && amountChange && (
+							{showExistingDropdown &&
+								selectedMilestoneId &&
+								amountChange && (
 								<p className="text-muted-foreground text-sm">
 									{(() => {
 										const selectedMilestone = milestones.find(

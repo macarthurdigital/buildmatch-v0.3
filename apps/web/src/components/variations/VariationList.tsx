@@ -48,6 +48,8 @@ export interface JobVariation {
 	created_at: string;
 	updated_at: string;
 	milestone_id: string | null;
+	create_new_milestone?: boolean;
+	new_milestone_title?: string | null;
 	requester?: {
 		full_name: string;
 		company_name: string | null;
@@ -120,9 +122,59 @@ export default function VariationList({
 
 			if (error) throw error;
 
-			// Update linked milestone amount if a milestone is linked
-			if (variation.milestone_id && variation.amount_change !== 0) {
-				// Get current milestone amount
+			const createNewMilestone =
+				variation.create_new_milestone === true &&
+				variation.amount_change !== 0;
+
+			if (createNewMilestone && variation.amount_change > 0) {
+				// Create new milestone with variation amount; then link variation to it
+				const { data: maxOrder } = await supabase
+					.from("job_milestones")
+					.select("order_index")
+					.eq("job_id", variation.job_id)
+					.order("order_index", { ascending: false })
+					.limit(1)
+					.maybeSingle();
+
+				const nextOrderIndex = (maxOrder?.order_index ?? -1) + 1;
+				const newMilestoneTitle =
+					variation.new_milestone_title?.trim() ||
+					`Variation: ${variation.title}`;
+				const newAmount = Math.abs(variation.amount_change);
+
+				const { data: newMilestone, error: insertErr } = await supabase
+					.from("job_milestones")
+					.insert({
+						job_id: variation.job_id,
+						title: newMilestoneTitle,
+						description: variation.description || null,
+						amount: newAmount,
+						order_index: nextOrderIndex,
+						status: "pending",
+					})
+					.select("id")
+					.single();
+
+				if (insertErr || !newMilestone) throw insertErr || new Error("Failed to create milestone");
+
+				await supabase
+					.from("job_variations")
+					.update({ milestone_id: newMilestone.id })
+					.eq("id", variation.id);
+
+				const { data: currentJob } = await supabase
+					.from("jobs")
+					.select("variation_total")
+					.eq("id", variation.job_id)
+					.single();
+				const newTotal =
+					(currentJob?.variation_total || 0) + variation.amount_change;
+				await supabase
+					.from("jobs")
+					.update({ variation_total: newTotal })
+					.eq("id", variation.job_id);
+			} else if (variation.milestone_id && variation.amount_change !== 0) {
+				// Merge into existing milestone
 				const { data: currentMilestone } = await supabase
 					.from("job_milestones")
 					.select("amount")
@@ -136,24 +188,35 @@ export default function VariationList({
 						.update({ amount: newAmount })
 						.eq("id", variation.milestone_id);
 				}
-			}
 
-			// Update job variation_total if there's an amount change
-			if (variation.amount_change !== 0) {
 				const { data: currentJob } = await supabase
 					.from("jobs")
 					.select("variation_total")
 					.eq("id", variation.job_id)
 					.single();
-
 				const newTotal =
 					(currentJob?.variation_total || 0) + variation.amount_change;
-
+				await supabase
+					.from("jobs")
+					.update({ variation_total: newTotal })
+					.eq("id", variation.job_id);
+			} else if (variation.amount_change !== 0) {
+				// No milestone link; update job total only
+				const { data: currentJob } = await supabase
+					.from("jobs")
+					.select("variation_total")
+					.eq("id", variation.job_id)
+					.single();
+				const newTotal =
+					(currentJob?.variation_total || 0) + variation.amount_change;
 				await supabase
 					.from("jobs")
 					.update({ variation_total: newTotal })
 					.eq("id", variation.job_id);
 			}
+
+			const hadMilestoneUpdate =
+				createNewMilestone || (variation.milestone_id != null);
 
 			// Notify the requester
 			const requesterUserId = await getUserIdFromProfileId(
@@ -164,7 +227,7 @@ export default function VariationList({
 					userId: requesterUserId,
 					type: "variation_approved",
 					title: "Variation Approved ✅",
-					message: `Your variation "${variation.title}" for "${jobTitle}" has been approved.${variation.milestone_id ? " The milestone has been updated." : ""}`,
+					message: `Your variation "${variation.title}" for "${jobTitle}" has been approved.${hadMilestoneUpdate ? " The milestone has been updated." : ""}`,
 					link: isBuilder
 						? `/builder/jobs/${variation.job_id}`
 						: `/subcontractor/projects/${variation.job_id}`,
@@ -175,8 +238,8 @@ export default function VariationList({
 
 			toast({
 				title: "Variation Approved",
-				description: variation.milestone_id
-					? "The variation has been approved and the milestone amount has been updated."
+				description: hadMilestoneUpdate
+					? "The variation has been approved and the milestone has been updated."
 					: "The variation has been approved and will be reflected in the job.",
 			});
 
@@ -341,6 +404,11 @@ export default function VariationList({
 													<Badge variant="outline">
 														{VARIATION_TYPE_LABELS[variation.variation_type]}
 													</Badge>
+													{variation.create_new_milestone && (
+														<Badge variant="secondary">
+															New milestone
+														</Badge>
+													)}
 													<Badge variant={statusConfig.variant}>
 														{statusConfig.label}
 													</Badge>
@@ -388,6 +456,16 @@ export default function VariationList({
 													<p className="text-blue-600 text-xs dark:text-blue-400">
 														Applies to: {variation.milestone.title} (currently $
 														{variation.milestone.amount.toLocaleString()})
+													</p>
+												)}
+												{variation.create_new_milestone &&
+													variation.amount_change > 0 &&
+													!variation.milestone && (
+													<p className="text-muted-foreground text-xs">
+														Will create a new milestone when approved
+														{variation.new_milestone_title?.trim()
+															? `: "${variation.new_milestone_title.trim()}"`
+															: ""}
 													</p>
 												)}
 
