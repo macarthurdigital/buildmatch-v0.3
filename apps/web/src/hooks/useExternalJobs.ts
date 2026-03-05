@@ -477,3 +477,62 @@ export function useUpdateExternalInvoice(
 		...options,
 	});
 }
+
+/** Update any invoice by passing invoiceId in the mutation variables */
+export function useUpdateExternalInvoiceById(
+	jobId: string,
+	options?: UseMutationOptions<
+		ExternalInvoice,
+		Error,
+		UpdateInvoiceBody & { invoiceId: string }
+	>,
+) {
+	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
+	return useMutation({
+		mutationFn: async ({
+			invoiceId,
+			...body
+		}: UpdateInvoiceBody & { invoiceId: string }) => {
+			const data = await fetchApi<ExternalInvoiceResponse>(
+				`/api/external-jobs/${jobId}/invoices/${invoiceId}`,
+				{ getHeaders, method: "PATCH", body },
+			);
+			return data.invoice;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.invoices(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useDeleteExternalInvoice(
+	jobId: string,
+	options?: UseMutationOptions<void, Error, string>,
+) {
+	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
+	return useMutation({
+		mutationFn: async (invoiceId: string) => {
+			await fetchApi<{ success: boolean }>(
+				`/api/external-jobs/${jobId}/invoices/${invoiceId}`,
+				{ getHeaders, method: "DELETE" },
+			);
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.invoices(jobId),
+			});
+		},
+		...options,
+	});
+}

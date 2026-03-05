@@ -1,18 +1,21 @@
 /**
- * Server-only: on payment_intent.succeeded, ensure a receipt PDF exists in the job depot
- * for both builder and subcontractor. Idempotent: skips if already recorded.
+ * Server-only: on payment_intent.succeeded, ensure an invoice PDF exists in the job depot
+ * for both builder and subcontractor. The PDF includes builder and subcontractor business
+ * name and ABN (contract-style). Idempotent: skips if already recorded.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { generateStripeReceiptPdf } from "./generate-stripe-receipt-pdf";
+import { generatePaymentInvoicePdf } from "./generate-payment-invoice-pdf";
 import { ensureDepotFileForJob } from "./depot";
+import type { ContractPdfBuilder, ContractPdfSubcontractor } from "@/lib/contract-pdf-types";
 
 const BUCKET = "job-depot-files";
 const FOLDER_NAME = "Invoices & Payments";
 
 /**
- * Loads payment intent and job data, generates receipt PDF, uploads to storage,
- * records in job_stripe_invoice_files, and adds file to depot for builder and subcontractor.
+ * Loads payment intent, job, builder and subcontractor profiles, generates invoice PDF
+ * (with business name and ABN), uploads to storage, records in job_stripe_invoice_files,
+ * and adds file to depot for builder and subcontractor.
  * No-op if a row already exists for this (job_id, payment_intent_id).
  */
 export async function ensureStripeInvoiceInDepot(
@@ -50,6 +53,28 @@ export async function ensureStripeInvoiceInDepot(
 		return;
 	}
 
+	const { data: bid } = await admin
+		.from("bids")
+		.select("subcontractor_id")
+		.eq("job_id", piRow.job_id)
+		.eq("status", "accepted")
+		.limit(1)
+		.maybeSingle();
+
+	const { data: builder } = await admin
+		.from("profiles")
+		.select("id, full_name, company_name, email, phone, abn, builder_license_number")
+		.eq("id", job.builder_id)
+		.single();
+
+	const { data: subcontractor } = bid
+		? await admin
+				.from("profiles")
+				.select("id, full_name, company_name, email, phone, abn")
+				.eq("id", bid.subcontractor_id)
+				.single()
+		: { data: null };
+
 	let description: string;
 	if (piRow.milestone_id) {
 		const { data: milestone } = await admin
@@ -62,12 +87,15 @@ export async function ensureStripeInvoiceInDepot(
 		description = "Timesheet payment";
 	}
 
-	const pdfBytes = await generateStripeReceiptPdf({
+	const pdfBytes = await generatePaymentInvoicePdf({
 		amount: Number(piRow.amount),
 		paidAt: piRow.created_at,
 		description,
 		stripePaymentIntentId,
 		applicationFeeAmountCents: Number(piRow.application_fee_amount ?? 0),
+		builder: (builder as ContractPdfBuilder | null) ?? null,
+		subcontractor: (subcontractor as ContractPdfSubcontractor | null) ?? null,
+		jobId: piRow.job_id,
 	});
 
 	const path = `stripe-invoices/${piRow.job_id}/${stripePaymentIntentId}.pdf`;
@@ -77,12 +105,14 @@ export async function ensureStripeInvoiceInDepot(
 	});
 
 	if (uploadError) {
-		throw new Error(`Failed to upload Stripe receipt PDF: ${uploadError.message}`);
+		throw new Error(`Failed to upload payment invoice PDF: ${uploadError.message}`);
 	}
 
 	const { data: urlData } = admin.storage.from(BUCKET).getPublicUrl(path);
 	const fileUrl = urlData.publicUrl;
-	const fileName = `Payment-Receipt-${stripePaymentIntentId}.pdf`;
+	const dateStr = new Date(piRow.created_at).toISOString().slice(0, 10);
+	const shortRef = `INV-${piRow.job_id.substring(0, 8).toUpperCase()}`;
+	const fileName = `Invoice-${shortRef}-${dateStr}.pdf`;
 
 	await admin.from("job_stripe_invoice_files").insert({
 		job_id: piRow.job_id,
@@ -90,14 +120,6 @@ export async function ensureStripeInvoiceInDepot(
 		file_url: fileUrl,
 		file_name: fileName,
 	});
-
-	const { data: bid } = await admin
-		.from("bids")
-		.select("subcontractor_id")
-		.eq("job_id", piRow.job_id)
-		.eq("status", "accepted")
-		.limit(1)
-		.maybeSingle();
 
 	await ensureDepotFileForJob(admin, {
 		jobId: piRow.job_id,

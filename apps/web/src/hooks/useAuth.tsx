@@ -172,10 +172,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			if (newSession?.user) {
 				fetchProfileAndDualAccess(newSession.user.id);
 			} else {
-				queryClient.removeQueries({ queryKey: ["auth", "profile"] });
 				setProfile(null);
 				setHasDualAccess(false);
 				setIsAdmin(false);
+				// Defer cache removal to avoid cancelling in-flight profile fetches (CancelledError)
+				queueMicrotask(() => {
+					queryClient.removeQueries({ queryKey: ["auth", "profile"] });
+				});
 			}
 
 			setLoading(false);
@@ -186,10 +189,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	const signOut = async () => {
 		await supabase.auth.signOut();
-		queryClient.removeQueries({ queryKey: ["auth", "profile"] });
 		setProfile(null);
 		setHasDualAccess(false);
 		setIsAdmin(false);
+		// Defer cache removal to avoid cancelling in-flight profile fetches (CancelledError)
+		queueMicrotask(() => {
+			queryClient.removeQueries({ queryKey: ["auth", "profile"] });
+		});
 	};
 
 	return (

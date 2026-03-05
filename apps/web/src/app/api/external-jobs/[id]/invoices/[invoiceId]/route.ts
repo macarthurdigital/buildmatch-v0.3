@@ -85,3 +85,52 @@ export async function PATCH(
 		);
 	}
 }
+
+export async function DELETE(
+	req: NextRequest,
+	{ params }: { params: Promise<{ id: string; invoiceId: string }> },
+) {
+	try {
+		const { id, invoiceId } = await params;
+		const { profile, admin } = await getAuthenticatedUser(req, {
+			requiredRole: "subcontractor",
+		});
+
+		await getExternalJobAndAssertOwnership(admin, id, profile.id);
+
+		const { data: existing } = await admin
+			.from("external_invoices")
+			.select("id")
+			.eq("id", invoiceId)
+			.eq("external_job_id", id)
+			.eq("subcontractor_id", profile.id)
+			.maybeSingle();
+
+		if (!existing) {
+			return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+		}
+
+		const { error } = await admin
+			.from("external_invoices")
+			.delete()
+			.eq("id", invoiceId)
+			.eq("external_job_id", id)
+			.eq("subcontractor_id", profile.id);
+
+		if (error) {
+			console.error("Error deleting external invoice:", error);
+			return NextResponse.json(
+				{ error: "Failed to delete invoice" },
+				{ status: 500 },
+			);
+		}
+		return NextResponse.json({ success: true });
+	} catch (e) {
+		if (e instanceof NextResponse) return e;
+		console.error("DELETE /api/external-jobs/[id]/invoices/[invoiceId] error:", e);
+		return NextResponse.json(
+			{ error: "Failed to delete invoice" },
+			{ status: 500 },
+		);
+	}
+}

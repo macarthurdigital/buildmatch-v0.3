@@ -1,6 +1,7 @@
 /**
  * Generates a single-page payment receipt PDF for a Stripe payment (milestone or hourly).
- * Used by the webhook to save into the job depot for builder and subcontractor.
+ * Superseded for the webhook flow by generate-payment-invoice-pdf.ts (invoice with builder/subcontractor details).
+ * Kept for reference; no longer called from ensure-stripe-invoice-in-depot.
  */
 
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";

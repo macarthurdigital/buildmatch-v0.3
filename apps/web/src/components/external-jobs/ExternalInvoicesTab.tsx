@@ -1,97 +1,193 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { format } from "date-fns";
-import { Copy, Plus } from "lucide-react";
+import {
+	CheckCircle2,
+	Copy,
+	Download,
+	Eye,
+	Plus,
+	Receipt,
+	Send,
+	Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
 	Dialog,
 	DialogContent,
+	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
-import type { ExternalInvoice } from "@/lib/types";
+import { Separator } from "@/components/ui/separator";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { calculateGST, formatCurrency } from "@/lib/gst";
+import { usePdfDownload } from "@/hooks/usePdfDownload";
+import type { ExternalInvoice, ExternalTimeLog } from "@/lib/types";
 import {
 	useCreateExternalInvoice,
+	useUpdateExternalInvoiceById,
+	useDeleteExternalInvoice,
 } from "@/hooks/useExternalJobs";
 import { toast } from "sonner";
+
+interface LineItem {
+	id: string;
+	description: string;
+	amount: number;
+}
 
 interface ExternalInvoicesTabProps {
 	jobId: string;
 	invoices: ExternalInvoice[];
+	timeLogs: ExternalTimeLog[];
+	clientName: string;
+	clientCompany?: string | null;
+	clientEmail?: string | null;
+	clientAddress?: string | null;
+	hourlyRate?: number;
 }
 
 export function ExternalInvoicesTab({
 	jobId,
 	invoices,
+	timeLogs,
+	clientName,
+	clientCompany,
+	clientEmail,
+	clientAddress,
+	hourlyRate = 0,
 }: ExternalInvoicesTabProps) {
-	const [dialogOpen, setDialogOpen] = useState(false);
+	const { profile } = useAuth();
+	const { downloadPdf, generating } = usePdfDownload();
+
+	const [showCreate, setShowCreate] = useState(false);
+	const [previewInvoice, setPreviewInvoice] = useState<ExternalInvoice | null>(null);
+	const [isGstRegistered, setIsGstRegistered] = useState(false);
+
 	const [invoiceNumber, setInvoiceNumber] = useState("");
-	const [amount, setAmount] = useState("");
-	const [gstAmount, setGstAmount] = useState("");
-	const [totalIncGst, setTotalIncGst] = useState("");
-	const [invoiceDate, setInvoiceDate] = useState(
-		() => new Date().toISOString().slice(0, 10),
-	);
+	const [invoiceDescription, setInvoiceDescription] = useState("");
+	const [invoiceDate, setInvoiceDate] = useState(format(new Date(), "yyyy-MM-dd"));
 	const [dueDate, setDueDate] = useState("");
-	const [status, setStatus] = useState("draft");
+	const [lineItems, setLineItems] = useState<LineItem[]>([]);
 
 	const createInvoice = useCreateExternalInvoice(jobId, {
 		onSuccess: () => {
 			toast.success("Invoice created");
-			setDialogOpen(false);
+			setShowCreate(false);
 			resetForm();
 		},
 		onError: (e) => toast.error(e.message),
 	});
+	const updateInvoice = useUpdateExternalInvoiceById(jobId, {
+		onSuccess: (_, variables) => {
+			toast.success(`Invoice marked as ${variables.status ?? "updated"}`);
+		},
+		onError: (e) => toast.error(e.message),
+	});
+	const deleteInvoice = useDeleteExternalInvoice(jobId, {
+		onSuccess: () => {
+			toast.success("Invoice deleted");
+		},
+		onError: (e) => toast.error(e.message),
+	});
+
+	useEffect(() => {
+		if (!profile?.id) return;
+		let cancelled = false;
+		supabase
+			.from("subcontractor_profiles")
+			.select("is_gst_registered")
+			.eq("profile_id", profile.id)
+			.maybeSingle()
+			.then(({ data }) => {
+				if (!cancelled && data) {
+					setIsGstRegistered((data as { is_gst_registered?: boolean }).is_gst_registered ?? false);
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [profile?.id]);
 
 	function resetForm() {
 		setInvoiceNumber("");
-		setAmount("");
-		setGstAmount("");
-		setTotalIncGst("");
-		setInvoiceDate(new Date().toISOString().slice(0, 10));
+		setInvoiceDescription("");
+		setInvoiceDate(format(new Date(), "yyyy-MM-dd"));
 		setDueDate("");
-		setStatus("draft");
+		setLineItems([{ id: Date.now().toString(), description: "", amount: 0 }]);
 	}
 
-	function handleSubmit(e: React.FormEvent) {
-		e.preventDefault();
-		if (!invoiceNumber.trim()) {
-			toast.error("Invoice number is required");
+	function generateFromTimesheets() {
+		const nextNum = `INV-${String(invoices.length + 1).padStart(3, "0")}`;
+		setInvoiceNumber(nextNum);
+		setInvoiceDate(format(new Date(), "yyyy-MM-dd"));
+		const items: LineItem[] =
+			timeLogs.length > 0
+				? timeLogs.map((log) => ({
+						id: log.id,
+						description: `${format(new Date(log.work_date), "dd MMM yyyy")} — ${log.description ?? `${log.hours_worked}hrs worked`}`,
+						amount: log.total_amount ?? 0,
+					}))
+				: [{ id: Date.now().toString(), description: "", amount: 0 }];
+		setLineItems(items);
+		setShowCreate(true);
+	}
+
+	function createBlankInvoice() {
+		const nextNum = `INV-${String(invoices.length + 1).padStart(3, "0")}`;
+		setInvoiceNumber(nextNum);
+		setInvoiceDate(format(new Date(), "yyyy-MM-dd"));
+		setLineItems([{ id: Date.now().toString(), description: "", amount: 0 }]);
+		setShowCreate(true);
+	}
+
+	function addLineItem() {
+		setLineItems([...lineItems, { id: Date.now().toString(), description: "", amount: 0 }]);
+	}
+	function removeLineItem(id: string) {
+		if (lineItems.length > 1) setLineItems(lineItems.filter((l) => l.id !== id));
+	}
+	function updateLineItem(id: string, field: "description" | "amount", value: string) {
+		setLineItems(
+			lineItems.map((l) =>
+				l.id === id
+					? { ...l, [field]: field === "amount" ? parseFloat(value) || 0 : value }
+					: l,
+			),
+		);
+	}
+
+	const subtotal = lineItems.reduce((s, l) => s + l.amount, 0);
+	const gstBreakdown = calculateGST(subtotal, false, isGstRegistered);
+
+	function handleSaveInvoice() {
+		if (!invoiceNumber.trim() || subtotal <= 0) {
+			toast.error("Invoice number and at least one line item with amount required");
 			return;
 		}
-		const amt = amount ? Number(amount) : 0;
-		const gst = gstAmount ? Number(gstAmount) : 0;
-		const total = totalIncGst ? Number(totalIncGst) : amt + gst;
 		createInvoice.mutate({
 			invoice_number: invoiceNumber.trim(),
-			amount: amt,
-			gst_amount: gst,
-			total_inc_gst: total,
-			invoice_date: invoiceDate || new Date().toISOString().slice(0, 10),
+			description: invoiceDescription.trim() || undefined,
+			amount: gstBreakdown.exGst,
+			gst_amount: gstBreakdown.gstAmount,
+			total_inc_gst: gstBreakdown.incGst,
+			invoice_date: invoiceDate,
 			due_date: dueDate || undefined,
-			status,
+			status: "draft",
+			line_items: lineItems,
 		});
+	}
+
+	function updateStatus(invoiceId: string, status: string) {
+		updateInvoice.mutate({ invoiceId, status });
 	}
 
 	function copyShareLink(token: string) {
@@ -102,196 +198,439 @@ export function ExternalInvoicesTab({
 		);
 	}
 
+	function getStatusBadge(status: string) {
+		switch (status) {
+			case "draft":
+				return <Badge variant="secondary">Draft</Badge>;
+			case "sent":
+				return <Badge className="bg-blue-500">Sent</Badge>;
+			case "paid":
+				return <Badge className="bg-green-500">Paid</Badge>;
+			default:
+				return <Badge variant="secondary">{status}</Badge>;
+		}
+	}
+
 	return (
-		<>
+		<div className="space-y-4">
+			<div className="flex gap-3 flex-wrap">
+				<Button
+					onClick={generateFromTimesheets}
+					disabled={timeLogs.length === 0}
+					className="gap-2"
+				>
+					<Receipt className="h-4 w-4" />
+					Generate from Timesheets
+				</Button>
+				<Button variant="outline" onClick={createBlankInvoice} className="gap-2">
+					<Plus className="h-4 w-4" />
+					Blank Invoice
+				</Button>
+			</div>
+
 			<Card>
-				<CardContent className="p-6">
-					<div className="mb-4 flex items-center justify-between">
-						<h3 className="font-semibold text-lg">Invoices</h3>
-						<Button
-							size="sm"
-							className="gap-2"
-							onClick={() => {
-								resetForm();
-								setDialogOpen(true);
-							}}
-						>
-							<Plus className="h-4 w-4" /> Add invoice
-						</Button>
-					</div>
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2">
+						<Receipt className="h-5 w-5" />
+						Invoices
+					</CardTitle>
+					<CardDescription>{invoices.length} invoices created</CardDescription>
+				</CardHeader>
+				<CardContent>
 					{invoices.length === 0 ? (
-						<p className="text-muted-foreground py-8 text-center text-sm">
-							No invoices yet. Create an invoice and share the link with your
-							client.
+						<p className="text-center text-muted-foreground py-4">
+							No invoices yet. Generate one from your timesheets or create a blank
+							invoice.
 						</p>
 					) : (
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Number</TableHead>
-									<TableHead>Date</TableHead>
-									<TableHead>Amount</TableHead>
-									<TableHead>Total inc. GST</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead className="w-[100px]" />
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{invoices.map((inv) => (
-									<TableRow key={inv.id}>
-										<TableCell className="font-medium">
-											{inv.invoice_number}
-										</TableCell>
-										<TableCell>
-											{format(new Date(inv.invoice_date), "dd MMM yyyy")}
-										</TableCell>
-										<TableCell>
-											${Number(inv.amount).toLocaleString()}
-										</TableCell>
-										<TableCell>
-											${Number(inv.total_inc_gst).toLocaleString()}
-										</TableCell>
-										<TableCell>
-											<span
-												className={
-													inv.status === "sent"
-														? "text-green-600"
-														: inv.status === "draft"
-															? "text-muted-foreground"
-															: ""
-												}
-											>
-												{inv.status}
-											</span>
-										</TableCell>
-										<TableCell>
+						<div className="space-y-3">
+							{invoices.map((inv) => {
+								const items = Array.isArray(inv.line_items) ? inv.line_items : [];
+								return (
+									<div key={inv.id} className="border rounded-lg p-4">
+										<div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+											<div>
+												<div className="flex items-center gap-2 mb-1">
+													<span className="font-semibold">
+														{inv.invoice_number}
+													</span>
+													{getStatusBadge(inv.status)}
+												</div>
+												<p className="text-sm text-muted-foreground">
+													{format(new Date(inv.invoice_date), "dd MMM yyyy")}
+													{inv.due_date &&
+														` • Due: ${format(new Date(inv.due_date), "dd MMM yyyy")}`}
+												</p>
+												{inv.description && (
+													<p className="text-sm mt-1">{inv.description}</p>
+												)}
+											</div>
+											<div className="text-right">
+												<p className="font-bold text-lg">
+													{formatCurrency(inv.total_inc_gst)}
+												</p>
+												{inv.gst_amount > 0 && (
+													<p className="text-xs text-muted-foreground">
+														incl. {formatCurrency(inv.gst_amount)} GST
+													</p>
+												)}
+											</div>
+										</div>
+
+										<div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t">
 											<Button
-												variant="ghost"
+												variant="outline"
 												size="sm"
+												onClick={() => setPreviewInvoice(inv)}
 												className="gap-1"
-												onClick={() => copyShareLink(inv.share_token)}
 											>
-												<Copy className="h-4 w-4" /> Share
+												<Eye className="h-3 w-3" /> Preview
 											</Button>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
+											{inv.share_token && (
+												<Button
+													variant="outline"
+													size="sm"
+													onClick={() => copyShareLink(inv.share_token)}
+													className="gap-1"
+												>
+													<Copy className="h-3 w-3" /> Share Link
+												</Button>
+											)}
+											{inv.status === "draft" && (
+												<Button
+													variant="outline"
+													size="sm"
+													onClick={() => updateStatus(inv.id, "sent")}
+													disabled={updateInvoice.isPending}
+													className="gap-1"
+												>
+													<Send className="h-3 w-3" /> Mark Sent
+												</Button>
+											)}
+											{inv.status === "sent" && (
+												<Button
+													variant="outline"
+													size="sm"
+													onClick={() => updateStatus(inv.id, "paid")}
+													disabled={updateInvoice.isPending}
+													className="gap-1"
+												>
+													<CheckCircle2 className="h-3 w-3" /> Mark Paid
+												</Button>
+											)}
+											{inv.status === "draft" && (
+												<Button
+													variant="ghost"
+													size="sm"
+													onClick={() => deleteInvoice.mutate(inv.id)}
+													disabled={deleteInvoice.isPending}
+													className="gap-1 text-muted-foreground hover:text-destructive ml-auto"
+												>
+													<Trash2 className="h-3 w-3" /> Delete
+												</Button>
+											)}
+										</div>
+									</div>
+								);
+							})}
+						</div>
 					)}
 				</CardContent>
 			</Card>
 
-			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-				<DialogContent>
+			{/* Create Invoice Dialog */}
+			<Dialog open={showCreate} onOpenChange={setShowCreate}>
+				<DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
 					<DialogHeader>
-						<DialogTitle>Create invoice</DialogTitle>
+						<DialogTitle>Create Invoice</DialogTitle>
+						<DialogDescription>
+							For: {clientName}
+							{clientCompany ? ` — ${clientCompany}` : ""}
+						</DialogDescription>
 					</DialogHeader>
-					<form onSubmit={handleSubmit} className="space-y-4">
-						<div className="space-y-2">
-							<Label htmlFor="inv-number">Invoice number *</Label>
-							<Input
-								id="inv-number"
-								value={invoiceNumber}
-								onChange={(e) => setInvoiceNumber(e.target.value)}
-								placeholder="INV-001"
-								required
-							/>
-						</div>
-						<div className="space-y-2">
-							<Label htmlFor="inv-date">Invoice date</Label>
-							<Input
-								id="inv-date"
-								type="date"
-								value={invoiceDate}
-								onChange={(e) => setInvoiceDate(e.target.value)}
-							/>
-						</div>
-						<div className="space-y-2">
-							<Label htmlFor="inv-due">Due date</Label>
-							<Input
-								id="inv-due"
-								type="date"
-								value={dueDate}
-								onChange={(e) => setDueDate(e.target.value)}
-							/>
-						</div>
-						<div className="grid grid-cols-3 gap-4">
+
+					<div className="space-y-4">
+						<div className="grid grid-cols-2 gap-3">
 							<div className="space-y-2">
-								<Label htmlFor="inv-amount">Amount ($)</Label>
+								<Label>Invoice Number *</Label>
 								<Input
-									id="inv-amount"
-									type="number"
-									min={0}
-									step={0.01}
-									value={amount}
-									onChange={(e) => {
-										setAmount(e.target.value);
-										if (!gstAmount && !totalIncGst) {
-											const v = Number(e.target.value);
-											if (!Number.isNaN(v)) setTotalIncGst(String(v));
-										}
-									}}
+									value={invoiceNumber}
+									onChange={(e) => setInvoiceNumber(e.target.value)}
+									placeholder="INV-001"
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="inv-gst">GST ($)</Label>
+								<Label>Invoice Date</Label>
 								<Input
-									id="inv-gst"
-									type="number"
-									min={0}
-									step={0.01}
-									value={gstAmount}
-									onChange={(e) => {
-										setGstAmount(e.target.value);
-										const a = Number(amount) || 0;
-										const g = Number(e.target.value) || 0;
-										setTotalIncGst(String(a + g));
-									}}
+									type="date"
+									value={invoiceDate}
+									onChange={(e) => setInvoiceDate(e.target.value)}
+								/>
+							</div>
+						</div>
+						<div className="grid grid-cols-2 gap-3">
+							<div className="space-y-2">
+								<Label>Due Date</Label>
+								<Input
+									type="date"
+									value={dueDate}
+									onChange={(e) => setDueDate(e.target.value)}
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="inv-total">Total inc. GST ($)</Label>
+								<Label>Description</Label>
 								<Input
-									id="inv-total"
-									type="number"
-									min={0}
-									step={0.01}
-									value={totalIncGst}
-									onChange={(e) => setTotalIncGst(e.target.value)}
+									value={invoiceDescription}
+									onChange={(e) => setInvoiceDescription(e.target.value)}
+									placeholder="Optional"
 								/>
 							</div>
 						</div>
+
 						<div className="space-y-2">
-							<Label>Status</Label>
-							<Select value={status} onValueChange={setStatus}>
-								<SelectTrigger>
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="draft">Draft</SelectItem>
-									<SelectItem value="sent">Sent</SelectItem>
-								</SelectContent>
-							</Select>
+							<div className="flex items-center justify-between">
+								<Label>Line Items</Label>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={addLineItem}
+									className="text-xs"
+								>
+									<Plus className="h-3 w-3 mr-1" /> Add
+								</Button>
+							</div>
+							<div className="space-y-2">
+								{lineItems.map((item) => (
+									<div key={item.id} className="flex gap-2 items-start">
+										<Input
+											placeholder="Description"
+											value={item.description}
+											onChange={(e) =>
+												updateLineItem(item.id, "description", e.target.value)
+											}
+											className="flex-1 text-sm"
+										/>
+										<Input
+											type="number"
+											placeholder="$"
+											value={item.amount || ""}
+											onChange={(e) =>
+												updateLineItem(item.id, "amount", e.target.value)
+											}
+											className="w-28 text-sm"
+											min={0}
+											step={0.01}
+										/>
+										{lineItems.length > 1 && (
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => removeLineItem(item.id)}
+												className="h-10 w-8 p-0 text-muted-foreground hover:text-destructive"
+											>
+												<Trash2 className="h-4 w-4" />
+											</Button>
+										)}
+									</div>
+								))}
+							</div>
 						</div>
-						<DialogFooter>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => setDialogOpen(false)}
-							>
-								Cancel
-							</Button>
-							<Button
-								type="submit"
-								disabled={createInvoice.isPending}
-							>
-								{createInvoice.isPending ? "Creating…" : "Create invoice"}
-							</Button>
-						</DialogFooter>
-					</form>
+
+						<Separator />
+
+						<div className="space-y-1 text-sm">
+							<div className="flex justify-between">
+								<span>Subtotal (ex GST):</span>
+								<span className="font-medium">
+									{formatCurrency(gstBreakdown.exGst)}
+								</span>
+							</div>
+							{isGstRegistered && (
+								<div className="flex justify-between">
+									<span>GST (10%):</span>
+									<span className="font-medium">
+										{formatCurrency(gstBreakdown.gstAmount)}
+									</span>
+								</div>
+							)}
+							<div className="flex justify-between font-bold text-base border-t pt-1">
+								<span>
+									Total{isGstRegistered ? " (inc GST)" : ""}:
+								</span>
+								<span>{formatCurrency(gstBreakdown.incGst)}</span>
+							</div>
+						</div>
+					</div>
+
+					<DialogFooter>
+						<Button variant="outline" onClick={() => setShowCreate(false)}>
+							Cancel
+						</Button>
+						<Button
+							onClick={handleSaveInvoice}
+							disabled={
+								createInvoice.isPending ||
+								!invoiceNumber.trim() ||
+								subtotal <= 0
+							}
+						>
+							{createInvoice.isPending ? "Saving…" : "Create Invoice"}
+						</Button>
+					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</>
+
+			{/* Invoice Preview Dialog */}
+			<Dialog open={!!previewInvoice} onOpenChange={() => setPreviewInvoice(null)}>
+				<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+					<DialogHeader>
+						<DialogTitle>Invoice Preview</DialogTitle>
+					</DialogHeader>
+					{previewInvoice && (
+						<>
+							<div
+								id="ext-invoice-pdf"
+								className="bg-white text-black p-8 space-y-6 rounded-lg"
+							>
+								<div className="flex justify-between items-start">
+									<div>
+										<h2 className="text-2xl font-bold text-gray-900">INVOICE</h2>
+										<p className="text-gray-600 mt-1">
+											{previewInvoice.invoice_number}
+										</p>
+									</div>
+									<div className="text-right text-sm text-gray-600">
+										<p className="font-semibold text-gray-900">
+											{profile?.company_name || profile?.full_name}
+										</p>
+										{profile?.email && <p>{profile.email}</p>}
+									</div>
+								</div>
+
+								<Separator className="bg-gray-200" />
+
+								<div className="grid grid-cols-2 gap-6 text-sm">
+									<div>
+										<p className="text-gray-500 font-medium mb-1">BILL TO</p>
+										<p className="font-semibold text-gray-900">{clientName}</p>
+										{clientCompany && (
+											<p className="text-gray-600">{clientCompany}</p>
+										)}
+										{clientEmail && (
+											<p className="text-gray-600">{clientEmail}</p>
+										)}
+										{clientAddress && (
+											<p className="text-gray-600">{clientAddress}</p>
+										)}
+									</div>
+									<div className="text-right">
+										<p className="text-gray-500 font-medium mb-1">DETAILS</p>
+										<p className="text-gray-600">
+											Date:{" "}
+											{format(
+												new Date(previewInvoice.invoice_date),
+												"dd MMM yyyy",
+											)}
+										</p>
+										{previewInvoice.due_date && (
+											<p className="text-gray-600">
+												Due:{" "}
+												{format(
+													new Date(previewInvoice.due_date),
+													"dd MMM yyyy",
+												)}
+											</p>
+										)}
+									</div>
+								</div>
+
+								<div className="border border-gray-200 rounded-lg overflow-hidden">
+									<table className="w-full text-sm">
+										<thead className="bg-gray-50">
+											<tr>
+												<th className="text-left p-3 text-gray-600 font-medium">
+													Description
+												</th>
+												<th className="text-right p-3 text-gray-600 font-medium">
+													Amount
+												</th>
+											</tr>
+										</thead>
+										<tbody>
+											{(Array.isArray(previewInvoice.line_items)
+												? previewInvoice.line_items
+												: []
+											).map((item: { description?: string; amount?: number }, i: number) => (
+												<tr key={i} className="border-t border-gray-100">
+													<td className="p-3 text-gray-900">
+														{item.description ?? "-"}
+													</td>
+													<td className="p-3 text-right text-gray-900">
+														{formatCurrency(item.amount ?? 0)}
+													</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+
+								<div className="flex justify-end">
+									<div className="w-64 space-y-1 text-sm">
+										<div className="flex justify-between">
+											<span className="text-gray-600">Subtotal:</span>
+											<span className="text-gray-900">
+												{formatCurrency(previewInvoice.amount)}
+											</span>
+										</div>
+										{previewInvoice.gst_amount > 0 && (
+											<div className="flex justify-between">
+												<span className="text-gray-600">GST (10%):</span>
+												<span className="text-gray-900">
+													{formatCurrency(previewInvoice.gst_amount)}
+												</span>
+											</div>
+										)}
+										<div className="flex justify-between font-bold text-base border-t border-gray-200 pt-2">
+											<span className="text-gray-900">Total:</span>
+											<span className="text-gray-900">
+												{formatCurrency(previewInvoice.total_inc_gst)}
+											</span>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							<DialogFooter className="print:hidden">
+								<Button
+									variant="outline"
+									onClick={() =>
+										downloadPdf("ext-invoice-pdf", {
+											filename: `${previewInvoice.invoice_number}.pdf`,
+										})
+									}
+									disabled={generating}
+									className="gap-2"
+								>
+									<Download className="h-4 w-4" />
+									{generating ? "Generating…" : "Download PDF"}
+								</Button>
+								{previewInvoice.share_token && (
+									<Button
+										variant="outline"
+										onClick={() => copyShareLink(previewInvoice.share_token)}
+										className="gap-2"
+									>
+										<Copy className="h-4 w-4" />
+										Copy Share Link
+									</Button>
+								)}
+							</DialogFooter>
+						</>
+					)}
+				</DialogContent>
+			</Dialog>
+		</div>
 	);
 }

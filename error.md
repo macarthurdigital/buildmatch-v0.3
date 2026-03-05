@@ -1,54 +1,144 @@
-# TypeError: jsonPayload is not iterable
+# Error: CancelledError
 
-**Issue ID:** 7305841206
+**Issue ID:** 7310648600
 **Project:** buildmatch
-**Date:** 03/03/2026, 10:18:18 pm
+**Date:** 05/03/2026, 9:31:30 am
 ## Issue Summary
-TypeError: Non-iterable payload in WebSocket message decoding
-**What's wrong:** Fatal **TypeError** on job detail page: **"jsonPayload is not iterable"**.
-**In the trace:** Error occurs during **WebSocket message handling** within React's **NotificationBell** effect.
-**Possible cause:** The error likely stems from receiving a **non-array/non-iterable** message payload over the WebSocket connection, possibly from a **Supabase Realtime** event.
+Dashboard Load Failure: CancelledError in Query Cache Removal
+**What's wrong:** Encountered **CancelledError** during dashboard load in Next.js app.
+**In the trace:** Trace shows navigation to **/builder/dashboard** preceded the error.
+**Possible cause:** The **TanStack Query** cache removal logic might be triggering cancellation during state cleanup.
 
 ## Tags
 
-- **browser:** Firefox 147.0
-- **browser.name:** Firefox
-- **environment:** development
+- **browser:** Safari 17.3.1
+- **browser.name:** Safari
+- **device:** Mac
+- **device.family:** Mac
+- **environment:** vercel-production
 - **handled:** no
 - **level:** error
-- **mechanism:** auto.browser.global_handlers.onerror
-- **os:** Windows >=10
-- **os.name:** Windows
-- **release:** f82d8b5fbc7e816093c6d5b1e9096376190e17f8
-- **replayId:** e9f092b3e6fc4cd7b18b4eadb2354699
-- **transaction:** /builder/jobs/:id
+- **mechanism:** auto.browser.global_handlers.onunhandledrejection
+- **os:** Mac OS X >=10.15.7
+- **os.name:** Mac OS X
+- **release:** 39abec416a22db4c5123579da007e6d49d3cefa4
+- **replayId:** c815542d451548a48e1dbe113a11e729
+- **transaction:** /builder/dashboard
 - **turbopack:** True
-- **url:** http://localhost:3001/builder/jobs/1295e65f-40af-432f-b47a-b15d2bd0b685
-- **user:** ip:2403:5819:6434:0:a831:e6b:c39d:632a
+- **url:** https://buildmatch-web-swart.vercel.app/builder/dashboard
+- **user:** ip:49.181.72.235
 
 ## Exception
 
 ### Exception 1
-**Type:** TypeError
-**Value:** jsonPayload is not iterable
+**Type:** Error
+**Value:** CancelledError
 
 #### Stacktrace
 
 ```
- decode in app:///_next/static/chunks/node_modules_367f4daa._.js [Line 7048] (In app)
- _onConnMessage in app:///_next/static/chunks/node_modules_367f4daa._.js [Line 8738] (In app)
- _setupConnectionHandlers/this.conn.onmessage in app:///_next/static/chunks/node_modules_367f4daa._.js [Line 8791] (In app)
- EventHandlerNonNull*_setupConnectionHandlers in app:///_next/static/chunks/node_modules_367f4daa._.js [Line 8791] (In app)
- connect in app:///_next/static/chunks/node_modules_367f4daa._.js [Line 8468] (In app)
- subscribe in app:///_next/static/chunks/node_modules_367f4daa._.js [Line 7827] (In app)
- NotificationBell.useEffect in app:///_next/static/chunks/apps_web_src_c0fed515._.js [Line 6399] (In app)
- react_stack_bottom_frame in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 14877] (In app)
- runWithFiberInDEV in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 966] (In app)
- commitHookEffectListMount in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 7267] (In app)
- commitHookPassiveMountEffects in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 7302] (In app)
- commitPassiveMountOnFiber in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 8697] (In app)
- recursivelyTraversePassiveMountEffects in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 8684] (In app)
- commitPassiveMountOnFiber in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 8758] (In app)
- recursivelyTraversePassiveMountEffects in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 8684] (In app)
- commitPassiveMountOnFiber in app:///_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js [Line 8758] (In app)
+ l in app:///_next/static/chunks/4420b5475d874cc7.js [Line 2] (In app)
+ cancel in app:///_next/static/chunks/4420b5475d874cc7.js [Line 2] (In app)
+ cancel in app:///_next/static/chunks/4420b5475d874cc7.js [Line 2] (In app)
+ destroy in app:///_next/static/chunks/4420b5475d874cc7.js [Line 2] (In app)
+ O.remove in node_modules/@tanstack/query-core/build/modern/queryCache.js [Line 42] (Not in app)
+    }
+  }
+  remove(query) {
+    const queryInMap = this.#queries.get(query.queryHash);
+    if (queryInMap) {
+      query.destroy();  <-- SUSPECT LINE
+      if (queryInMap === query) {
+        this.#queries.delete(query.queryHash);
+      }
+      this.notify({ type: "removed", query });
+    }
+ <anonymous> in node_modules/@tanstack/query-core/build/modern/queryClient.js [Line 123] (Not in app)
+  }
+  removeQueries(filters) {
+    const queryCache = this.#queryCache;
+    notifyManager.batch(() => {
+      queryCache.findAll(filters).forEach((query) => {
+        queryCache.remove(query);  <-- SUSPECT LINE
+      });
+    });
+  }
+  resetQueries(filters, options) {
+    const queryCache = this.#queryCache;
+ forEach in [native code] [Line null] (Not in app)
+ <anonymous> in node_modules/@tanstack/query-core/build/modern/queryClient.js [Line 122] (Not in app)
+    )?.state;
+  }
+  removeQueries(filters) {
+    const queryCache = this.#queryCache;
+    notifyManager.batch(() => {
+      queryCache.findAll(filters).forEach((query) => {  <-- SUSPECT LINE
+        queryCache.remove(query);
+      });
+    });
+  }
+  resetQueries(filters, options) {
+ batch in app:///_next/static/chunks/4420b5475d874cc7.js [Line 2] (In app)
+ C.removeQueries in node_modules/@tanstack/query-core/build/modern/queryClient.js [Line 121] (Not in app)
+      options.queryHash
+    )?.state;
+  }
+  removeQueries(filters) {
+    const queryCache = this.#queryCache;
+    notifyManager.batch(() => {  <-- SUSPECT LINE
+      queryCache.findAll(filters).forEach((query) => {
+        queryCache.remove(query);
+      });
+    });
+  }
+ Unknown function in app:///_next/static/chunks/4420b5475d874cc7.js [Line 2] (In app)
+ i in node_modules/@supabase/auth-js/src/GoTrueClient.ts [Line 2754] (Not in app)
+      }
+
+      const errors: any[] = []
+      const promises = Array.from(this.stateChangeEmitters.values()).map(async (x) => {
+        try {
+          await x.callback(event, session)  <-- SUSPECT LINE
+        } catch (e: any) {
+          errors.push(e)
+        }
+      })
+
+ t9._notifyAllSubscribers in node_modules/@supabase/auth-js/src/GoTrueClient.ts [Line 2758] (Not in app)
+        try {
+          await x.callback(event, session)
+        } catch (e: any) {
+          errors.push(e)
+        }
+      })  <-- SUSPECT LINE
+
+      await Promise.all(promises)
+
+      if (errors.length > 0) {
+        for (let i = 0; i < errors.length; i += 1) {
+ map in [native code] [Line null] (Not in app)
+ t9._notifyAllSubscribers in node_modules/@supabase/auth-js/src/GoTrueClient.ts [Line 2752] (Not in app)
+      if (this.broadcastChannel && broadcast) {
+        this.broadcastChannel.postMessage({ event, session })
+      }
+
+      const errors: any[] = []
+      const promises = Array.from(this.stateChangeEmitters.values()).map(async (x) => {  <-- SUSPECT LINE
+        try {
+          await x.callback(event, session)
+        } catch (e: any) {
+          errors.push(e)
+        }
+ t9._saveSession in node_modules/@supabase/auth-js/src/GoTrueClient.ts [Line 2778] (Not in app)
+
+  /**
+   * set currentSession and currentUser
+   * process to _startAutoRefreshToken if possible
+   */
+  private async _saveSession(session: Session) {  <-- SUSPECT LINE
+    this._debug('#_saveSession()', session)
+    // _saveSession is always called whenever a new session has been acquired
+    // so we can safely suppress the warning returned by future getSession calls
+    this.suppressGetSessionWarning = true
+    await removeItemAsync(this.storage, `${this.storageKey}-code-verifier`)
 ```
