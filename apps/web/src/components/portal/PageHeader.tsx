@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
 	title: string;
-	description?: string;
+	description?: ReactNode;
 	actions?: ReactNode;
 	className?: string;
 }
@@ -24,7 +24,7 @@ export default function PageHeader({
 		<div>
 			<h1 className="text-foreground font-bold text-xl sm:text-2xl">{title}</h1>
 			{description && (
-				<p className="text-muted-foreground mt-1">{description}</p>
+				<div className="text-muted-foreground mt-1">{description}</div>
 			)}
 		</div>
 		{actions && <div className="w-full shrink-0 sm:w-auto">{actions}</div>}

@@ -107,8 +107,8 @@ export default function BuilderJobDetail() {
 						</TabsList>
 					</div>
 					<TabsContent value="overview" className="mt-4">
-						<div className="grid min-w-0 gap-6 lg:grid-cols-3">
-							<div className="min-w-0 space-y-6 lg:col-span-2">
+						<div className="grid min-w-0 gap-6 lg:grid-cols-3 ">
+							<div className="min-w-0 space-y-6 lg:col-span-2 ">
 								<JobOverviewCard job={data.job} />
 
 								{(data.job.status === "in_progress" ||
@@ -124,6 +124,7 @@ export default function BuilderJobDetail() {
 									onApproveAndPay={data.handleApproveAndPayMilestone}
 									onDispute={data.handleDisputeMilestone}
 									onPay={data.handlePayMilestone}
+									onRefund={data.handleRefundMilestone}
 									loading={data.processingMilestone}
 								/>
 

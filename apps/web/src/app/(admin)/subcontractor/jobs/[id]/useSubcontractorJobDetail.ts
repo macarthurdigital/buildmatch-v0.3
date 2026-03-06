@@ -31,16 +31,12 @@ import type { TimeLog } from "@/components/time-tracking/TimeLogList";
 import type { JobVariation } from "@/components/variations/VariationList";
 import type { PayoutSummaryBreakdownItem } from "@/components/ui/payout-summary";
 import type { DisputeDetails } from "@/components/disputes/DisputeStatusCard";
+import type { Database } from "@/integrations/supabase/types";
+import type { RateProgressLog, RateItemInfo } from "@/components/rate-progress/RateProgressList";
+import type { RateItemOption } from "@/components/rate-progress/RateProgressForm";
 
-/** Row shape for job_completion_requests (may not exist in generated supabase types). */
-interface JobCompletionRequestRow {
-	id?: string;
-	job_id: string;
-	subcontractor_id: string;
-	status: string;
-	requested_at?: string;
-	[key: string]: unknown;
-}
+type JobCompletionRequestRow =
+	Database["public"]["Tables"]["job_completion_requests"]["Row"];
 
 export type ExistingBid = Bid & {
 	pricing_type?: string;
@@ -93,7 +89,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	const [estimatedWorkers, setEstimatedWorkers] = useState("1");
 	const [durationType, setDurationType] = useState<"hours" | "days" | "weeks">("hours");
 	const [marginPercent, setMarginPercent] = useState("");
-	const [rateItems, setRateItems] = useState<Array<{ description: string; unit: string; unit_rate: number; estimated_quantity: number }>>([]);
+	const [rateItems, setRateItems] = useState<Array<{ id?: string; description: string; unit: string; unit_rate: number; estimated_quantity: number }>>([]);
+	const [rateProgressLogs, setRateProgressLogs] = useState<RateProgressLog[]>([]);
+	const [bidRateItemsForProgress, setBidRateItemsForProgress] = useState<RateItemInfo[]>([]);
+	const [submittingRateProgress, setSubmittingRateProgress] = useState(false);
 	const [isGstInclusive, setIsGstInclusive] = useState(true);
 	const [quoteValidityDays, setQuoteValidityDays] = useState("30");
 	const [isGstRegistered, setIsGstRegistered] = useState(false);
@@ -270,12 +269,22 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					if ((bid.pricing_type as string) === "schedule_of_rates") {
 						const { data: rateItemsData } = await supabase
 							.from("bid_rate_items")
-							.select("description, unit, unit_rate, estimated_quantity")
+							.select("id, description, unit, unit_rate, estimated_quantity")
 							.eq("bid_id", bid.id as string)
 							.order("order_index", { ascending: true });
 						if (rateItemsData && rateItemsData.length > 0) {
+							setBidRateItemsForProgress(
+								rateItemsData.map((r: Record<string, unknown>) => ({
+									id: String(r.id),
+									description: (r.description as string) || "",
+									unit: (r.unit as string) || "each",
+									unit_rate: Number(r.unit_rate) || 0,
+									estimated_quantity: Number(r.estimated_quantity) || 0,
+								})),
+							);
 							setRateItems(
 								rateItemsData.map((r: Record<string, unknown>) => ({
+									id: r.id != null ? String(r.id) : undefined,
 									description: (r.description as string) || "",
 									unit: (r.unit as string) || "each",
 									unit_rate: Number(r.unit_rate) || 0,
@@ -307,6 +316,22 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 								.eq("job_id", id)
 								.maybeSingle();
 							setCompletionRequest(completionData || null);
+						}
+
+						if (bid.pricing_type === "schedule_of_rates") {
+							const { data: completionData } = await supabase
+								.from("job_completion_requests")
+								.select("*")
+								.eq("job_id", id)
+								.maybeSingle();
+							setCompletionRequest(completionData || null);
+
+							const { data: progressData } = await supabase
+								.from("rate_progress_logs")
+								.select("*")
+								.eq("job_id", id)
+								.order("created_at", { ascending: false });
+							setRateProgressLogs((progressData as RateProgressLog[]) || []);
 						}
 					}
 				}
@@ -361,7 +386,12 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 
 	const handleRequestHourlyJobCompletion = useCallback(async () => {
 		if (!profile || !id || !job) return;
-		if (!existingBid || existingBid.status !== "accepted" || (existingBid.pricing_type !== "hourly" && existingBid.pricing_type !== "cost_plus")) return;
+		const allowed =
+			existingBid?.status === "accepted" &&
+			(existingBid.pricing_type === "hourly" ||
+				existingBid.pricing_type === "cost_plus" ||
+				existingBid.pricing_type === "schedule_of_rates");
+		if (!existingBid || !allowed) return;
 		setRequestingCompletion(true);
 		try {
 			const { data, error } = await supabase
@@ -380,12 +410,15 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			if (error) throw error;
 			setCompletionRequest(data || null);
 			const builderUserId = await getUserIdFromProfileId(job.builder_id);
+			const isScheduleOfRates = existingBid.pricing_type === "schedule_of_rates";
 			if (builderUserId) {
 				await createNotification({
 					userId: builderUserId,
 					type: "job_completion_requested",
 					title: "Job marked complete",
-					message: `The subcontractor marked "${job.title}" as complete. Please approve the final timesheets and close out the job.`,
+					message: isScheduleOfRates
+						? `The subcontractor marked "${job.title}" as complete. Please approve any final progress logs and close out the job.`
+						: `The subcontractor marked "${job.title}" as complete. Please approve the final timesheets and close out the job.`,
 					link: `/builder/jobs/${id}`,
 					jobId: id,
 				});
@@ -394,8 +427,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				title: "Sent to builder",
 				description: "The builder has been notified to approve and close out the job.",
 			});
+			await fetchJobDetails();
 		} catch (e: unknown) {
-			logger.error("Failed to request hourly job completion", e);
+			logger.error("Failed to request job completion", e);
 			toast({
 				title: "Error",
 				description: (e as Error).message || "Could not send completion request",
@@ -404,7 +438,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		} finally {
 			setRequestingCompletion(false);
 		}
-	}, [profile, id, job, existingBid]);
+	}, [profile, id, job, existingBid, fetchJobDetails]);
 
 	const hourlyRateNum = Number.parseFloat(hourlyRate) || 0;
 	const estimatedHoursNum = Number.parseFloat(estimatedHours) || 0;
@@ -1004,9 +1038,6 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			setSubmittingSiteVisit(true);
 			try {
 				const dateStrings = dates.map((d) => format(d, "yyyy-MM-dd"));
-				// #region agent log
-				fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'useSubcontractorJobDetail.ts:handleSubmitSiteVisit',message:'Submit site visit dates',data:{dateStrings,localDates:dates.map(d=>({y:d.getFullYear(),m:d.getMonth(),d:d.getDate()}))},timestamp:Date.now(),hypothesisId:'H2'})}).catch(()=>{});
-				// #endregion
 				if (siteVisitRequest) {
 					const { error } = await supabase
 						.from("site_visit_requests")
@@ -1235,6 +1266,83 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		[profile, id, job, existingBid, submittingTimeLog, fetchJobDetails, invalidateJobsList],
 	);
 
+	const handleSubmitRateProgress = useCallback(
+		async (data: {
+			bid_rate_item_id: string;
+			quantity_completed: number;
+			work_date: Date;
+			notes: string;
+			receipt_files?: File[];
+		}) => {
+			if (!profile || !id || !existingBid) return;
+			if (existingBid.status !== "accepted") return;
+			if (existingBid.pricing_type !== "schedule_of_rates") return;
+
+			if (submittingRateProgress) return;
+			setSubmittingRateProgress(true);
+
+			try {
+				const receiptUrls: string[] = [];
+				if (data.receipt_files && data.receipt_files.length > 0) {
+					for (const file of data.receipt_files) {
+						const fileExt = file.name.split(".").pop();
+						const fileName = `${profile.user_id}/${Date.now()}-${Math.random().toString(36).slice(2)}-rate-progress.${fileExt}`;
+
+						const { error: uploadError } = await supabase.storage
+							.from("swms-documents")
+							.upload(fileName, file);
+
+						if (!uploadError) {
+							const { data: urlData } = supabase.storage
+								.from("swms-documents")
+								.getPublicUrl(fileName);
+							receiptUrls.push(urlData.publicUrl);
+						}
+					}
+				}
+
+				const workDateStr = format(data.work_date, "yyyy-MM-dd");
+				const { error } = await supabase.from("rate_progress_logs").insert({
+					job_id: id,
+					bid_rate_item_id: data.bid_rate_item_id,
+					subcontractor_id: profile.id,
+					quantity_completed: data.quantity_completed,
+					work_date: workDateStr,
+					notes: data.notes || null,
+					receipt_urls: receiptUrls.length > 0 ? receiptUrls : null,
+					status: "pending",
+				} as Record<string, unknown>);
+				if (error) throw error;
+
+				toast({
+					title: "Progress logged",
+					description: "Sent to builder for approval",
+				});
+
+				await fetchJobDetails();
+			} catch (err: unknown) {
+				logger.error("Error submitting rate progress:", err);
+				toast({
+					title: "Error",
+					description:
+						err instanceof Error
+							? err.message
+							: "Failed to submit progress",
+					variant: "destructive",
+				});
+			} finally {
+				setSubmittingRateProgress(false);
+			}
+		},
+		[
+			existingBid,
+			fetchJobDetails,
+			id,
+			profile,
+			submittingRateProgress,
+		],
+	);
+
 	const openDisputeResponse = useCallback((dispute: DisputeDetails) => {
 		setSelectedDispute(dispute);
 		setDisputeResponseDialogOpen(true);
@@ -1349,6 +1457,10 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		payoutFeeIncGst,
 		payoutYouGetPaidNet,
 		bidAccepted,
+		// Schedule of rates progress
+		rateProgressLogs,
+		bidRateItemsForProgress,
+		submittingRateProgress,
 		// Loading / submitting
 		submitting,
 		requestingCompletion,
@@ -1393,6 +1505,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		handleSubmitSiteVisit,
 		handleCancelSiteVisit,
 		handleSubmitTimeLog,
+		handleSubmitRateProgress,
 		openDisputeResponse,
 		closeDisputeResponseDialog,
 		onDisputeResponseSuccess,

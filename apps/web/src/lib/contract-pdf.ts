@@ -526,7 +526,7 @@ export async function generateContractPdf(
   y -= 4;
   checkNewPage(14);
   const paymentNote = isHourly
-    ? "Payments are subject to Builder-approved timesheets. Final amounts are calculated based on actual hours worked at the agreed hourly rate."
+    ? "Payments are subject to Builder-approved weekly timesheets. Final amounts are calculated based on actual hours worked at the agreed hourly rate."
     : "Payment milestones become payable only upon Builder approval within the Platform.";
   drawText(paymentNote, MARGIN + 10, y, 8, helvetica, grayColor);
   if (isHourly) {

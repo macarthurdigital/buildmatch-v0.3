@@ -11,14 +11,14 @@ export const PRICING_TYPE_LABELS: Record<PricingType, string> = {
   fixed: 'Fixed Fee',
   hourly: 'Timesheet',
   cost_plus: 'Cost Plus',
-  schedule_of_rates: 'Schedule of Rates',
+  schedule_of_rates: 'Rate schedule',
 };
 
 export const PRICING_TYPE_DESCRIPTIONS: Record<PricingType, string> = {
   fixed: 'Lump sum with milestones',
-  hourly: 'Hourly rate - billed on actuals',
-  cost_plus: 'Actual costs + margin - billed on actuals',
-  schedule_of_rates: 'Unit rates x actual quantities',
+  hourly: 'Hourly rate; submit weekly timesheets, paid on approved actuals',
+  cost_plus: 'Actual costs + margin; weekly timesheets and receipts, paid on approved actuals',
+  schedule_of_rates: 'Agreed rate list: unit rates × actual quantities (no fixed total upfront)',
 };
 
 export type TradeType = 
@@ -193,6 +193,14 @@ export interface Job {
   budget_min: number | null;
   budget_max: number | null;
   start_date: string | null;
+  /** Start date proposed by subcontractor (awaiting builder approval) */
+  proposed_start_date?: string | null;
+  /** Start date confirmed by both parties */
+  confirmed_start_date?: string | null;
+  /** Start date status: none | proposed | approved | alternate_proposed */
+  start_date_status?: string | null;
+  /** Alternate start date suggested by builder */
+  builder_suggested_start_date?: string | null;
   end_date: string | null;
   status: JobStatus;
   site_access_details: string | null;

@@ -11,6 +11,7 @@ import {
 	X,
 	ImageIcon,
 	Crown,
+	Eye,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
@@ -220,9 +221,18 @@ export default function BuilderProfilePage() {
 			<PageHeader
 				title={isSiteManager ? "Company Profile" : "My Profile"}
 				description={
-					isSiteManager
-						? `Logged in as ${profile?.full_name ?? "you"} — viewing company profile`
-						: "Manage your account details"
+					isSiteManager ? (
+						<span className="flex items-center gap-1">
+							<Eye className="h-4 w-4" />
+							Logged in as{" "}
+							<span className="font-medium text-foreground">
+								{profile?.full_name ?? "you"}
+							</span>{" "}
+							— viewing company profile
+						</span>
+					) : (
+						"Manage your account details"
+					)
 				}
 				actions={
 					<div className="flex items-center gap-4">
@@ -234,12 +244,6 @@ export default function BuilderProfilePage() {
 								profileId={displayProfileId}
 								profileName={fullName}
 							/>
-						)}
-						{!isSiteManager && (
-							<Button onClick={handleSave} disabled={saving} className="gap-2">
-								<Save className="h-4 w-4" />
-								{saving ? "Saving..." : "Save Changes"}
-							</Button>
 						)}
 					</div>
 				}
@@ -258,6 +262,15 @@ export default function BuilderProfilePage() {
 				</TabsList>
 
 				<TabsContent value="profile" className="space-y-6">
+					{!isSiteManager && (
+						<div className="flex justify-end">
+							<Button onClick={handleSave} disabled={saving} className="gap-2">
+								<Save className="h-4 w-4" />
+								{saving ? "Saving..." : "Save Changes"}
+							</Button>
+						</div>
+					)}
+
 					<div className="grid gap-6 lg:grid-cols-2">
 						<Card>
 							<CardHeader>

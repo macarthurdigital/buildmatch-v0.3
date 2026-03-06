@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, Clock, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ChevronDown, Clock, Download, Loader2 } from "lucide-react";
 import { logger } from "@/lib/logger";
 import {
 	Collapsible,
@@ -15,6 +16,7 @@ import { TRADE_TYPE_LABELS } from "@/lib/types";
 import type { Job } from "@/lib/types";
 import TimeLogList, { type TimeLog } from "@/components/time-tracking/TimeLogList";
 import { TimeLogRejectDialog } from "@/components/time-tracking/TimeLogRejectDialog";
+import { TimesheetExportDialog } from "@/components/time-tracking/TimesheetExportDialog";
 import { toast } from "sonner";
 import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 
@@ -41,6 +43,7 @@ export default function BuilderTimesheetsTab({
 	const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
 	const [rejectLog, setRejectLog] = useState<TimeLog | null>(null);
 	const [rejecting, setRejecting] = useState(false);
+	const [exportJobId, setExportJobId] = useState<string | null>(null);
 
 	const fetchTimesheets = useCallback(async () => {
 		if (jobs.length === 0) {
@@ -168,6 +171,38 @@ export default function BuilderTimesheetsTab({
 		}
 	};
 
+	const handleTimesheetExport = useCallback(
+		async (jobId: string, dateFrom: string, dateTo: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`/api/jobs/${jobId}/timesheet-export`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json", ...headers },
+				body: JSON.stringify({ dateFrom, dateTo }),
+			});
+			if (!res.ok) {
+				const data = await res.json().catch(() => ({}));
+				throw new Error(data?.error ?? "Export failed");
+			}
+			return res.json() as Promise<{ pdfUrl: string; pdfName: string }>;
+		},
+		[getHeaders]
+	);
+
+	function getDefaultDateRange(logs: TimeLog[]): { from: string; to: string } {
+		if (logs.length === 0) {
+			const t = new Date();
+			const to = t.toISOString().slice(0, 10);
+			t.setDate(t.getDate() - 30);
+			const from = t.toISOString().slice(0, 10);
+			return { from, to };
+		}
+		const dates = logs.map((l) => l.work_date);
+		return {
+			from: dates.reduce((a, b) => (a < b ? a : b)),
+			to: dates.reduce((a, b) => (a > b ? a : b)),
+		};
+	}
+
 	if (jobs.length === 0) {
 		return (
 			<Card>
@@ -238,6 +273,17 @@ export default function BuilderTimesheetsTab({
 						</Card>
 					</CollapsibleTrigger>
 					<CollapsibleContent className="mt-2">
+						<div className="mb-3 flex justify-end">
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => setExportJobId(group.jobId)}
+								className="gap-2"
+							>
+								<Download className="h-4 w-4" />
+								Export for client
+							</Button>
+						</div>
 						<TimeLogList
 							logs={group.logs}
 							hourlyRate={group.hourlyRate}
@@ -256,6 +302,23 @@ export default function BuilderTimesheetsTab({
 				onConfirm={handleRejectConfirm}
 				loading={rejecting}
 			/>
+			{exportJobId && (() => {
+				const group = groups.find((g) => g.jobId === exportJobId);
+				if (!group) return null;
+				const defaultRange = getDefaultDateRange(group.logs);
+				return (
+					<TimesheetExportDialog
+						open={true}
+						onOpenChange={(open) => !open && setExportJobId(null)}
+						defaultDateFrom={defaultRange.from}
+						defaultDateTo={defaultRange.to}
+						onExport={(dateFrom, dateTo) =>
+							handleTimesheetExport(group.jobId, dateFrom, dateTo)
+						}
+						title="Export timesheet for client"
+					/>
+				);
+			})()}
 		</div>
 	);
 }

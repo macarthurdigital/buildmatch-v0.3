@@ -5,7 +5,7 @@
  * and composes section components that consume useSubcontractorJobDetail. No business logic here.
  */
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import ReviewPromptCard from "@/components/reviews/ReviewPromptCard";
@@ -13,7 +13,17 @@ import { EscalationBanner } from "@/components/trust-safety/EscalationBanner";
 import { StripeDisputesCard } from "@/components/trust-safety/StripeDisputesCard";
 import { TrustSafetyActions } from "@/components/trust-safety/TrustSafetyActions";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import OpenIssuesSection from "@/components/disputes/OpenIssuesSection";
 import JobActivityLog from "@/components/jobs/JobActivityLog";
@@ -35,6 +45,9 @@ import { SubcontractorJobHistoryTabContent } from "./SubcontractorJobHistoryTabC
 import { SubcontractorJobDialogs } from "./SubcontractorJobDialogs";
 import { ContractPreviewDialog } from "@/components/contracts/ContractPreviewDialog";
 import { formatCurrency } from "@/lib/gst";
+import StartDateRequestBanner from "@/components/jobs/StartDateRequestBanner";
+import RateProgressList from "@/components/rate-progress/RateProgressList";
+import RateProgressForm from "@/components/rate-progress/RateProgressForm";
 
 export default function SubcontractorJobDetail() {
 	const params = useParams();
@@ -124,6 +137,9 @@ export default function SubcontractorJobDetail() {
 		submittingTimeLog,
 		processingMilestone,
 		submittingSiteVisit,
+		rateProgressLogs,
+		bidRateItemsForProgress,
+		submittingRateProgress,
 		siteVisitDialogOpen,
 		setSiteVisitDialogOpen,
 		myReview,
@@ -157,6 +173,7 @@ export default function SubcontractorJobDetail() {
 		handleSubmitSiteVisit,
 		handleCancelSiteVisit,
 		handleSubmitTimeLog,
+		handleSubmitRateProgress,
 		openDisputeResponse,
 		closeDisputeResponseDialog,
 		onDisputeResponseSuccess,
@@ -200,27 +217,51 @@ export default function SubcontractorJobDetail() {
 					>
 						<ArrowLeft className="h-4 w-4" /> Back to Jobs
 					</Button>
-					{profile &&
-						bidAccepted &&
-						(job.status === "open" || job.status === "in_progress") && (
-							<div className="w-full sm:w-auto">
-								<TrustSafetyActions
-									jobId={job.id}
-									jobTitle={job.title}
-									jobStatus={job.status}
-									currentUserProfileId={profile.id}
-									currentUserRole="subcontractor"
-									otherPartyProfileId={job.builder_id}
-									otherPartyName={
-										(job as any).builder?.full_name ||
-										(job as any).builder?.company_name
+					<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+						{job.status === "in_progress" && bidAccepted && job.builder && (
+							<Button
+								onClick={async () => {
+									const conversationId = await startConversation(
+										job.builder!.id,
+										id,
+									);
+									if (conversationId) {
+										router.push(
+											`/subcontractor/messages?conversation=${conversationId}`,
+										);
 									}
-									hasPaidMilestones={milestones.some((m) => m.status === "paid")}
-									onJobCancelled={() => router.push("/subcontractor/jobs")}
-									onIssueReported={fetchJobDetails}
-								/>
-							</div>
+								}}
+								className="w-full sm:w-auto"
+							>
+								<MessageSquare className="mr-2 h-4 w-4" />
+								Message Builder
+							</Button>
 						)}
+
+						{profile &&
+							bidAccepted &&
+							(job.status === "open" || job.status === "in_progress") && (
+								<div className="w-full sm:w-auto">
+									<TrustSafetyActions
+										jobId={job.id}
+										jobTitle={job.title}
+										jobStatus={job.status}
+										currentUserProfileId={profile.id}
+										currentUserRole="subcontractor"
+										otherPartyProfileId={job.builder_id}
+										otherPartyName={
+											(job as any).builder?.full_name ||
+											(job as any).builder?.company_name
+										}
+										hasPaidMilestones={milestones.some(
+											(m) => m.status === "paid",
+										)}
+										onJobCancelled={() => router.push("/subcontractor/jobs")}
+										onIssueReported={fetchJobDetails}
+									/>
+								</div>
+							)}
+					</div>
 				</div>
 
 				<Tabs defaultValue="overview" className="space-y-4">
@@ -231,9 +272,30 @@ export default function SubcontractorJobDetail() {
 							<TabsTrigger value="job-history" className="shrink-0">Job history</TabsTrigger>
 						</TabsList>
 					</div>
-					<TabsContent value="overview" className="mt-4">
-						<div className="grid gap-6 lg:grid-cols-3">
-					<div className="space-y-6 lg:col-span-2">
+					<TabsContent value="overview" className="mt-4  ">
+						<div className="space-y-4">
+							{profile && bidAccepted && job.status === "in_progress" && (
+								<StartDateRequestBanner
+									jobId={job.id}
+									proposedStartDate={job.proposed_start_date ?? null}
+									confirmedStartDate={job.confirmed_start_date ?? null}
+									startDateStatus={
+										(job.start_date_status as any) ?? "none"
+									}
+									builderSuggestedStartDate={
+										job.builder_suggested_start_date ?? null
+									}
+									builderId={job.builder_id}
+									subcontractorId={profile.id}
+									subcontractorName={profile.full_name ?? "Subcontractor"}
+									jobTitle={job.title}
+									role="subcontractor"
+									onUpdated={fetchJobDetails}
+								/>
+							)}
+
+							<div className="grid gap-6 lg:grid-cols-3">
+					<div className="space-y-6 lg:col-span-2 h-[calc(100vh-24rem)] overflow-y-auto p-2">
 						<SubcontractorJobOverviewCard
 							job={job}
 							signedImageUrls={signedImageUrls}
@@ -272,6 +334,94 @@ export default function SubcontractorJobDetail() {
 						)}
 
 						{bidAccepted && job && <JobActivityLog jobId={job.id} />}
+
+						{bidAccepted &&
+							existingBid?.pricing_type === "schedule_of_rates" &&
+							bidRateItemsForProgress.length > 0 && (
+								<>
+									<RateProgressList
+										logs={rateProgressLogs}
+										rateItems={bidRateItemsForProgress}
+										userType="subcontractor"
+									/>
+									{job.status === "in_progress" && (
+										<RateProgressForm
+											rateItems={bidRateItemsForProgress}
+											onSubmit={handleSubmitRateProgress}
+											loading={submittingRateProgress}
+										/>
+									)}
+
+									{job.status === "in_progress" && (
+										<Card>
+											<CardHeader>
+												<CardTitle className="text-lg">
+													Finish the job
+												</CardTitle>
+												<CardDescription>
+													When all work is done, mark the job complete so the
+													builder can approve any final progress logs and
+													close it out.
+												</CardDescription>
+											</CardHeader>
+											<CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+												<div className="text-muted-foreground text-sm">
+													{completionRequest?.status === "approved"
+														? "Approved by builder."
+														: completionRequest?.status === "requested"
+															? "Waiting for builder approval."
+															: "Not marked complete yet."}
+												</div>
+												<Button
+													onClick={() => setShowCompletionConfirm(true)}
+													disabled={
+														requestingCompletion ||
+														completionRequest?.status === "requested" ||
+														completionRequest?.status === "approved"
+													}
+												>
+													{completionRequest?.status === "requested"
+														? "Sent"
+														: requestingCompletion
+															? "Sending…"
+															: "Mark job complete"}
+												</Button>
+											</CardContent>
+											<AlertDialog
+												open={showCompletionConfirm}
+												onOpenChange={setShowCompletionConfirm}
+											>
+												<AlertDialogContent>
+													<AlertDialogHeader>
+														<AlertDialogTitle>
+															Mark Job Complete?
+														</AlertDialogTitle>
+														<AlertDialogDescription>
+															This will notify the builder that all work is
+															finished. They will review any final progress
+															logs and close out the job.
+														</AlertDialogDescription>
+													</AlertDialogHeader>
+													<AlertDialogFooter>
+														<AlertDialogCancel>Cancel</AlertDialogCancel>
+														<AlertDialogAction
+															onClick={async () => {
+																await handleRequestHourlyJobCompletion();
+																setShowCompletionConfirm(false);
+															}}
+															disabled={requestingCompletion}
+														>
+															{requestingCompletion
+																? "Sending…"
+																: "Confirm"}
+														</AlertDialogAction>
+													</AlertDialogFooter>
+												</AlertDialogContent>
+											</AlertDialog>
+										</Card>
+									)}
+								</>
+							)}
 
 						{/* Escalation Banner - Show for in-progress jobs */}
 						{job.status === "in_progress" && bidAccepted && (
@@ -413,6 +563,7 @@ export default function SubcontractorJobDetail() {
 						/>
 					</div>
 				</div>
+							</div>
 					</TabsContent>
 					<TabsContent value="documents" className="mt-4">
 						<SubcontractorDocumentsTabContent

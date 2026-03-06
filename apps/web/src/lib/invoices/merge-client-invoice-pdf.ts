@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
-import { formatCurrency, formatDate, A4_SIZE } from "./pdf-utils";
+import { formatCurrency, formatDate, A4_SIZE, appendFileToPdfDocument } from "./pdf-utils";
 
 const BUCKET = "project-invoices";
 
@@ -360,45 +360,7 @@ export async function mergeClientInvoicePdf(
 	// Append subcontractor invoice files
 	if (fileUrls?.length) {
 		for (const fileUrl of fileUrls) {
-			try {
-				const response = await fetch(fileUrl);
-				if (!response.ok) continue;
-				const contentType = response.headers.get("content-type") ?? "";
-				const fileBytes = await response.arrayBuffer();
-				if (
-					contentType.includes("pdf") ||
-					fileUrl.toLowerCase().endsWith(".pdf")
-				) {
-					const pdf = await PDFDocument.load(fileBytes);
-					const pages = await mergedPdf.copyPages(
-						pdf,
-						pdf.getPageIndices()
-					);
-					for (const page of pages) mergedPdf.addPage(page);
-				} else if (
-					contentType.includes("image") ||
-					/\.(jpg|jpeg|png|webp)$/i.test(fileUrl)
-				) {
-					const page = mergedPdf.addPage();
-					const pw = A4_SIZE.width;
-					const ph = A4_SIZE.height;
-					const image = contentType.includes("png")
-						? await mergedPdf.embedPng(fileBytes)
-						: await mergedPdf.embedJpg(fileBytes);
-					const scale = Math.min(
-						(pw - 40) / image.width,
-						(ph - 40) / image.height
-					);
-					page.drawImage(image, {
-						x: (pw - image.width * scale) / 2,
-						y: (ph - image.height * scale) / 2,
-						width: image.width * scale,
-						height: image.height * scale,
-					});
-				}
-			} catch {
-				// skip failed attachments
-			}
+			await appendFileToPdfDocument(mergedPdf, fileUrl);
 		}
 	}
 

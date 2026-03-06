@@ -47,7 +47,9 @@ import {
 } from "@/hooks/useExternalJobs";
 import { MaterialItemsField } from "@/components/time-tracking/MaterialItemsField";
 import { ReceiptUploadField } from "@/components/time-tracking/ReceiptUploadField";
+import { TimesheetExportDialog } from "@/components/time-tracking/TimesheetExportDialog";
 import { usePdfDownload } from "@/hooks/usePdfDownload";
+import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -122,7 +124,9 @@ export function ExternalTimesheetsTab({
 }: ExternalTimesheetsTabProps) {
 	const { profile } = useAuth();
 	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
 	const { downloadPdf, generating } = usePdfDownload();
+	const [exportDialogOpen, setExportDialogOpen] = useState(false);
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editingLog, setEditingLog] = useState<ExternalTimeLog | null>(null);
 	const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
@@ -169,6 +173,37 @@ export function ExternalTimesheetsTab({
 		onSuccess: () => toast.success("Time log deleted"),
 		onError: (e) => toast.error(e.message),
 	});
+
+	const handleExportForClient = useCallback(
+		async (dateFrom: string, dateTo: string) => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`/api/external-jobs/${jobId}/timesheet-export`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json", ...headers },
+				body: JSON.stringify({ dateFrom, dateTo }),
+			});
+			if (!res.ok) {
+				const data = await res.json().catch(() => ({}));
+				throw new Error(data?.error ?? "Export failed");
+			}
+			return res.json() as Promise<{ pdfUrl: string; pdfName: string }>;
+		},
+		[jobId, getHeaders]
+	);
+
+	function getDefaultDateRange(): { from: string; to: string } {
+		if (timeLogs.length === 0) {
+			const t = new Date();
+			const to = format(t, "yyyy-MM-dd");
+			t.setDate(t.getDate() - 30);
+			return { from: format(t, "yyyy-MM-dd"), to };
+		}
+		const dates = timeLogs.map((l) => l.work_date);
+		return {
+			from: dates.reduce((a, b) => (a < b ? a : b)),
+			to: dates.reduce((a, b) => (a > b ? a : b)),
+		};
+	}
 
 	function resetForm() {
 		setEntryMode("detailed");
@@ -653,7 +688,25 @@ export function ExternalTimesheetsTab({
 					<Download className="h-4 w-4" />
 					{generating ? "Generating…" : "Generate timesheet PDF"}
 				</Button>
+				<Button
+					variant="outline"
+					className="gap-2"
+					onClick={() => setExportDialogOpen(true)}
+					disabled={timeLogs.length === 0}
+				>
+					<Download className="h-4 w-4" />
+					Export for client (with receipts)
+				</Button>
 			</div>
+
+			<TimesheetExportDialog
+				open={exportDialogOpen}
+				onOpenChange={setExportDialogOpen}
+				defaultDateFrom={getDefaultDateRange().from}
+				defaultDateTo={getDefaultDateRange().to}
+				onExport={handleExportForClient}
+				title="Export for client (with receipts)"
+			/>
 
 			{/* Hidden printable div for PDF export */}
 			<div
