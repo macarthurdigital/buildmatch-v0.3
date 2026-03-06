@@ -7,6 +7,10 @@ import {
 	useState,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+	fetchSubcontractorSubscription,
+	subcontractorSubscriptionQueryKey,
+} from "@/hooks/useSubcontractorSubscription";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
@@ -116,6 +120,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			setProfile(result.profile);
 			setHasDualAccess(result.hasDualAccess);
 			setIsAdmin(result.isAdmin);
+			if (result.profile?.role === "subcontractor" && result.profile?.id) {
+				queryClient.prefetchQuery({
+					queryKey: [...subcontractorSubscriptionQueryKey, result.profile.id],
+					queryFn: () =>
+						fetchSubcontractorSubscription(result.profile!.id),
+					staleTime: AUTH_PROFILE_STALE_MS,
+				});
+			}
 			return result.profile;
 		} finally {
 			fetchingRef.current = false;

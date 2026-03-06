@@ -7,6 +7,7 @@ import {
 	Check,
 	Crown,
 	Headphones,
+	Loader2,
 	TrendingUp,
 	X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { useSubcontractorSubscription } from "@/hooks/useSubcontractorSubscription";
 
 const features = [
 	{
@@ -68,15 +70,24 @@ const standardFeatures = [
 
 export default function SubcontractorPremium() {
 	const searchParams = useSearchParams();
+	const { hasPremium, loading: subscriptionLoading, refresh, refetch } =
+		useSubcontractorSubscription();
 	const [showSuccessBanner, setShowSuccessBanner] = useState(false);
 	const success = searchParams.get("success") === "true";
+	const planFromUrl = searchParams.get("plan");
 	const hasShown = useRef(false);
+
+	// After checkout redirect, show premium state immediately (webhook may be delayed)
+	const showAsPremium = hasPremium || (success && planFromUrl === "premium");
 
 	useEffect(() => {
 		if (!success || hasShown.current) return;
 		hasShown.current = true;
 		setShowSuccessBanner(true);
-	}, [success]);
+		refresh();
+		const t = setTimeout(() => refetch(), 1500);
+		return () => clearTimeout(t);
+	}, [success, refresh, refetch]);
 
 	return (
 		<div className="space-y-6">
@@ -105,6 +116,13 @@ export default function SubcontractorPremium() {
 				)}
 
 				{/* Compare Plans */}
+				{subscriptionLoading ? (
+					<Card>
+						<CardContent className="flex items-center justify-center py-12">
+							<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+						</CardContent>
+					</Card>
+				) : (
 				<div className="grid gap-6 md:grid-cols-2">
 					{/* Standard Plan */}
 					<Card className="border-border">
@@ -132,7 +150,7 @@ export default function SubcontractorPremium() {
 								))}
 							</ul>
 							<p className="border-border border-t pt-4 text-muted-foreground text-sm">
-								Your current plan
+								{!showAsPremium && "Your current plan"}
 							</p>
 						</CardContent>
 					</Card>
@@ -141,7 +159,7 @@ export default function SubcontractorPremium() {
 					<Card className="relative border-accent/50 bg-gradient-to-br from-accent/5 to-primary/5">
 						<div className="absolute -top-3 left-1/2 -translate-x-1/2">
 							<span className="rounded-full bg-gradient-accent px-4 py-1 font-semibold text-accent-foreground text-sm">
-								Recommended
+								{showAsPremium ? "Current plan" : "Recommended"}
 							</span>
 						</div>
 						<CardHeader>
@@ -177,15 +195,27 @@ export default function SubcontractorPremium() {
 									</li>
 								))}
 							</ul>
-							<Button variant="hero" size="lg" className="w-full" asChild>
-								<Link href="/subcontractor/subscription-checkout?plan=premium">
-									Upgrade to Premium
-									<ArrowRight className="h-5 w-5" />
-								</Link>
-							</Button>
+							{showAsPremium ? (
+								<div className="rounded-lg border border-accent/30 bg-accent/5 px-4 py-3 text-center">
+									<p className="font-medium text-foreground text-sm">
+										You’re on Premium
+									</p>
+									<p className="text-muted-foreground text-xs">
+										Manage your subscription via your account email from Stripe.
+									</p>
+								</div>
+							) : (
+								<Button variant="hero" size="lg" className="w-full" asChild>
+									<Link href="/subcontractor/subscription-checkout?plan=premium">
+										Upgrade to Premium
+										<ArrowRight className="h-5 w-5" />
+									</Link>
+								</Button>
+							)}
 						</CardContent>
 					</Card>
 				</div>
+				)}
 
 				{/* Feature Details */}
 				<div>
