@@ -30,10 +30,11 @@ export async function GET(
 			return NextResponse.json({ error: "Job not found" }, { status: 404 });
 		}
 
-		const [timeLogsRes, documentsRes, invoicesRes] = await Promise.all([
+		const [timeLogsRes, documentsRes, invoicesRes, diaryRes] = await Promise.all([
 			admin.from("external_time_logs").select("*").eq("external_job_id", id).order("work_date", { ascending: false }),
 			admin.from("external_job_documents").select("*").eq("external_job_id", id).order("created_at", { ascending: false }),
 			admin.from("external_invoices").select("*").eq("external_job_id", id).order("created_at", { ascending: false }),
+			admin.from("external_job_diary_entries").select("*").eq("external_job_id", id).order("entry_date", { ascending: false }),
 		]);
 
 		return NextResponse.json({
@@ -41,6 +42,7 @@ export async function GET(
 			time_logs: timeLogsRes.data ?? [],
 			documents: documentsRes.data ?? [],
 			invoices: invoicesRes.data ?? [],
+			diary_entries: diaryRes.data ?? [],
 		});
 	} catch (e) {
 		if (e instanceof NextResponse) return e;

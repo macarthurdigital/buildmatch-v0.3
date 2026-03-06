@@ -327,6 +327,18 @@ export interface ExternalJobDocument {
   created_at: string;
 }
 
+export interface ExternalJobDiaryEntry {
+  id: string;
+  external_job_id: string;
+  subcontractor_id: string;
+  entry_date: string;
+  notes: string | null;
+  weather_conditions: string | null;
+  photos: string[];
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ExternalInvoice {
   id: string;
   external_job_id: string;

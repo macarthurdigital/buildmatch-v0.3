@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { format } from "date-fns";
 import {
+	Download,
 	ExternalLink,
 	File,
 	FileText,
@@ -56,6 +57,7 @@ import type { ExternalJobDocument } from "@/lib/types";
 import { validateFile } from "@/lib/fileValidation";
 import { useCreateExternalDocument, useDeleteExternalDocument } from "@/hooks/useExternalJobs";
 import { getSignedUrlForPath } from "@/hooks/useSignedUrlCached";
+import { usePdfDownload } from "@/hooks/usePdfDownload";
 import { toast } from "sonner";
 
 const BUCKET = "external-job-files";
@@ -64,6 +66,7 @@ const CATEGORIES = [
 	{ value: "plan", label: "Plans", icon: FolderOpen },
 	{ value: "photo", label: "Photos", icon: Image },
 	{ value: "receipt", label: "Receipts", icon: Receipt },
+	{ value: "scheduling", label: "Scheduling receipt", icon: FileText },
 	{ value: "document", label: "Documents", icon: FileText },
 ] as const;
 
@@ -80,6 +83,56 @@ function getCategoryIcon(category: string | null) {
 	return found ? found.icon : File;
 }
 
+function DocumentListPdfSection({
+	id,
+	title,
+	documents,
+}: {
+	id: string;
+	title: string;
+	documents: ExternalJobDocument[];
+}) {
+	if (documents.length === 0) return null;
+	return (
+		<div
+			id={id}
+			className="sr-only bg-white p-8 text-black"
+			aria-hidden
+		>
+			<div className="space-y-4">
+				<h2 className="text-xl font-bold">{title}</h2>
+				<p className="text-sm text-gray-500">
+					Generated: {format(new Date(), "dd MMM yyyy")} • {documents.length} item(s)
+				</p>
+				<table className="w-full border-collapse text-sm">
+					<thead>
+						<tr className="border-b border-gray-300">
+							<th className="text-left py-2 font-semibold">Name</th>
+							<th className="text-left py-2 font-semibold">Category</th>
+							<th className="text-right py-2 font-semibold">Size</th>
+							<th className="text-left py-2 font-semibold">Uploaded</th>
+						</tr>
+					</thead>
+					<tbody>
+						{documents.map((doc) => (
+							<tr key={doc.id} className="border-b border-gray-100">
+								<td className="py-2 font-medium">{doc.name}</td>
+								<td className="py-2 text-gray-700">{doc.category ?? "—"}</td>
+								<td className="py-2 text-right">
+									{formatFileSize(doc.file_size)}
+								</td>
+								<td className="py-2 text-gray-600">
+									{format(new Date(doc.created_at), "dd MMM yyyy")}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	);
+}
+
 interface ExternalDocumentsTabProps {
 	jobId: string;
 	documents: ExternalJobDocument[];
@@ -91,6 +144,7 @@ export function ExternalDocumentsTab({
 }: ExternalDocumentsTabProps) {
 	const { profile } = useAuth();
 	const queryClient = useQueryClient();
+	const { downloadPdf, generating } = usePdfDownload();
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [file, setFile] = useState<File | null>(null);
 	const [name, setName] = useState("");
@@ -165,6 +219,20 @@ export function ExternalDocumentsTab({
 			? documents
 			: documents.filter((d) => (d.category ?? "") === filterCategory);
 
+	const docsByCategory = {
+		plan: documents.filter((d) => (d.category ?? "") === "plan"),
+		receipt: documents.filter((d) => (d.category ?? "") === "receipt"),
+		scheduling: documents.filter((d) => (d.category ?? "") === "scheduling"),
+	};
+
+	function handleExportPdf(category: "plan" | "receipt" | "scheduling") {
+		const elementId = `ext-docs-pdf-${category}`;
+		const label = CATEGORIES.find((c) => c.value === category)?.label ?? category;
+		downloadPdf(elementId, {
+			filename: `${label}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
+		});
+	}
+
 	return (
 		<>
 			<Card>
@@ -201,6 +269,53 @@ export function ExternalDocumentsTab({
 					</div>
 				</CardHeader>
 				<CardContent>
+					{/* Export PDF section */}
+					{(docsByCategory.plan.length > 0 ||
+						docsByCategory.receipt.length > 0 ||
+						docsByCategory.scheduling.length > 0) && (
+						<div className="mb-4 rounded-lg border bg-muted/30 p-4">
+							<p className="mb-2 font-medium text-sm">Export as PDF</p>
+							<div className="flex flex-wrap gap-2">
+								{docsByCategory.plan.length > 0 && (
+									<Button
+										variant="outline"
+										size="sm"
+										className="gap-2"
+										onClick={() => handleExportPdf("plan")}
+										disabled={generating}
+									>
+										<Download className="h-4 w-4" />
+										{generating ? "Generating…" : "Download plans PDF"}
+									</Button>
+								)}
+								{docsByCategory.receipt.length > 0 && (
+									<Button
+										variant="outline"
+										size="sm"
+										className="gap-2"
+										onClick={() => handleExportPdf("receipt")}
+										disabled={generating}
+									>
+										<Download className="h-4 w-4" />
+										{generating ? "Generating…" : "Download receipts PDF"}
+									</Button>
+								)}
+								{docsByCategory.scheduling.length > 0 && (
+									<Button
+										variant="outline"
+										size="sm"
+										className="gap-2"
+										onClick={() => handleExportPdf("scheduling")}
+										disabled={generating}
+									>
+										<Download className="h-4 w-4" />
+										{generating ? "Generating…" : "Download scheduling receipts PDF"}
+									</Button>
+								)}
+							</div>
+						</div>
+					)}
+
 					{/* Category filter */}
 					<div className="flex gap-2 mb-4 flex-wrap">
 						<Badge
@@ -229,7 +344,7 @@ export function ExternalDocumentsTab({
 
 					{documents.length === 0 ? (
 						<p className="text-muted-foreground py-8 text-center text-sm">
-							No files yet. Upload plans, receipts, photos, or documents.
+							No files yet. Upload plans, receipts, photos, scheduling receipts, or documents.
 						</p>
 					) : (
 						<div className="border rounded-lg overflow-hidden">
@@ -346,6 +461,23 @@ export function ExternalDocumentsTab({
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
+
+			{/* Hidden printable divs for PDF export */}
+			<DocumentListPdfSection
+				id="ext-docs-pdf-plan"
+				title="Plans"
+				documents={docsByCategory.plan}
+			/>
+			<DocumentListPdfSection
+				id="ext-docs-pdf-receipt"
+				title="Receipts"
+				documents={docsByCategory.receipt}
+			/>
+			<DocumentListPdfSection
+				id="ext-docs-pdf-scheduling"
+				title="Scheduling receipts"
+				documents={docsByCategory.scheduling}
+			/>
 		</>
 	);
 }

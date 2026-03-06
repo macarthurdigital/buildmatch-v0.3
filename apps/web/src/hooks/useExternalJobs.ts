@@ -13,6 +13,7 @@ import {
 import type {
 	ExternalJob,
 	ExternalJobDocument,
+	ExternalJobDiaryEntry,
 	ExternalInvoice,
 	ExternalTimeLog,
 } from "@/lib/types";
@@ -51,6 +52,7 @@ interface ExternalJobDetailResponse {
 	time_logs: ExternalTimeLog[];
 	documents: ExternalJobDocument[];
 	invoices: ExternalInvoice[];
+	diary_entries: ExternalJobDiaryEntry[];
 }
 
 interface ExternalJobResponse {
@@ -81,6 +83,14 @@ interface ExternalInvoiceResponse {
 	invoice: ExternalInvoice;
 }
 
+interface ExternalDiaryEntriesResponse {
+	entries: ExternalJobDiaryEntry[];
+}
+
+interface ExternalDiaryEntryResponse {
+	entry: ExternalJobDiaryEntry;
+}
+
 // ---------------------------------------------------------------------------
 // Query keys
 // ---------------------------------------------------------------------------
@@ -95,6 +105,8 @@ export const externalJobsKeys = {
 		[...externalJobsKeys.detail(jobId), "documents"] as const,
 	invoices: (jobId: string) =>
 		[...externalJobsKeys.detail(jobId), "invoices"] as const,
+	diary: (jobId: string) =>
+		[...externalJobsKeys.detail(jobId), "diary"] as const,
 };
 
 // ---------------------------------------------------------------------------
@@ -398,6 +410,101 @@ export function useDeleteExternalDocument(
 			});
 			queryClient.invalidateQueries({
 				queryKey: externalJobsKeys.documents(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Diary mutations
+// ---------------------------------------------------------------------------
+
+type CreateDiaryEntryBody = {
+	entry_date: string;
+	notes?: string | null;
+	weather_conditions?: string | null;
+	photos?: string[];
+};
+
+type UpdateDiaryEntryBody = Partial<CreateDiaryEntryBody>;
+
+export function useCreateExternalDiaryEntry(
+	jobId: string,
+	options?: UseMutationOptions<ExternalJobDiaryEntry, Error, CreateDiaryEntryBody>,
+) {
+	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
+	return useMutation({
+		mutationFn: async (body: CreateDiaryEntryBody) => {
+			const data = await fetchApi<ExternalDiaryEntryResponse>(
+				`/api/external-jobs/${jobId}/diary`,
+				{ getHeaders, method: "POST", body },
+			);
+			return data.entry;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.diary(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useUpdateExternalDiaryEntry(
+	jobId: string,
+	entryId: string,
+	options?: UseMutationOptions<
+		ExternalJobDiaryEntry,
+		Error,
+		UpdateDiaryEntryBody
+	>,
+) {
+	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
+	return useMutation({
+		mutationFn: async (body: UpdateDiaryEntryBody) => {
+			const data = await fetchApi<ExternalDiaryEntryResponse>(
+				`/api/external-jobs/${jobId}/diary/${entryId}`,
+				{ getHeaders, method: "PATCH", body },
+			);
+			return data.entry;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.diary(jobId),
+			});
+		},
+		...options,
+	});
+}
+
+export function useDeleteExternalDiaryEntry(
+	jobId: string,
+	options?: UseMutationOptions<void, Error, string>,
+) {
+	const queryClient = useQueryClient();
+	const { getHeaders } = useAuthHeaders();
+	return useMutation({
+		mutationFn: async (entryId: string) => {
+			await fetchApi<{ success: boolean }>(
+				`/api/external-jobs/${jobId}/diary/${entryId}`,
+				{ getHeaders, method: "DELETE" },
+			);
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.detail(jobId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: externalJobsKeys.diary(jobId),
 			});
 		},
 		...options,

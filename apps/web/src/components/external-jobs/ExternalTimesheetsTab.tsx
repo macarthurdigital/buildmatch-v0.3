@@ -7,6 +7,7 @@ import {
 	CheckCircle2,
 	ChevronDown,
 	ChevronUp,
+	Download,
 	ExternalLink,
 	FileText,
 	Plus,
@@ -46,6 +47,7 @@ import {
 } from "@/hooks/useExternalJobs";
 import { MaterialItemsField } from "@/components/time-tracking/MaterialItemsField";
 import { ReceiptUploadField } from "@/components/time-tracking/ReceiptUploadField";
+import { usePdfDownload } from "@/hooks/usePdfDownload";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -107,15 +109,20 @@ interface ExternalTimesheetsTabProps {
 	jobId: string;
 	timeLogs: ExternalTimeLog[];
 	hourlyRate?: number;
+	jobTitle?: string;
+	clientName?: string | null;
 }
 
 export function ExternalTimesheetsTab({
 	jobId,
 	timeLogs,
 	hourlyRate = 0,
+	jobTitle = "External Job",
+	clientName,
 }: ExternalTimesheetsTabProps) {
 	const { profile } = useAuth();
 	const queryClient = useQueryClient();
+	const { downloadPdf, generating } = usePdfDownload();
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editingLog, setEditingLog] = useState<ExternalTimeLog | null>(null);
 	const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
@@ -333,7 +340,8 @@ export function ExternalTimesheetsTab({
 
 	return (
 		<div className="space-y-4">
-			<Dialog
+			<div className="flex flex-wrap items-center gap-2">
+				<Dialog
 				open={dialogOpen || !!editingLog}
 				onOpenChange={(open) => {
 					setDialogOpen(open);
@@ -632,6 +640,80 @@ export function ExternalTimesheetsTab({
 					</form>
 				</DialogContent>
 			</Dialog>
+				<Button
+					variant="outline"
+					className="gap-2"
+					onClick={() =>
+						downloadPdf("external-timesheet-pdf", {
+							filename: `Timesheet-${(jobTitle || "External-Job").replace(/[^a-zA-Z0-9-]/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
+						})
+					}
+					disabled={generating || timeLogs.length === 0}
+				>
+					<Download className="h-4 w-4" />
+					{generating ? "Generating…" : "Generate timesheet PDF"}
+				</Button>
+			</div>
+
+			{/* Hidden printable div for PDF export */}
+			<div
+				id="external-timesheet-pdf"
+				className="sr-only bg-white p-8 text-black"
+				aria-hidden
+			>
+				<div className="space-y-4">
+					<div>
+						<h2 className="text-xl font-bold">Timesheet</h2>
+						<p className="font-medium text-gray-700">{jobTitle}</p>
+						{clientName && (
+							<p className="text-sm text-gray-600">Client: {clientName}</p>
+						)}
+						<p className="text-sm text-gray-500">
+							Generated: {format(new Date(), "dd MMM yyyy")}
+						</p>
+					</div>
+					<table className="w-full border-collapse text-sm">
+						<thead>
+							<tr className="border-b border-gray-300">
+								<th className="text-left py-2 font-semibold">Date</th>
+								<th className="text-left py-2 font-semibold">Description</th>
+								<th className="text-right py-2 font-semibold">Hours</th>
+								<th className="text-right py-2 font-semibold">Workers</th>
+								<th className="text-right py-2 font-semibold">Amount</th>
+							</tr>
+						</thead>
+						<tbody>
+							{timeLogs.map((log) => (
+								<tr key={log.id} className="border-b border-gray-100">
+									<td className="py-2">
+										{format(new Date(log.work_date + "T00:00:00"), "dd MMM yyyy")}
+									</td>
+									<td className="py-2 text-gray-700">
+										{log.description ?? "—"}
+									</td>
+									<td className="py-2 text-right">{log.hours_worked}</td>
+									<td className="py-2 text-right">{log.workers_count ?? 1}</td>
+									<td className="py-2 text-right">
+										${(log.total_amount ?? 0).toLocaleString()}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+					<div className="flex justify-end border-t border-gray-200 pt-3">
+						<div className="w-48 space-y-1 text-sm">
+							<div className="flex justify-between font-medium">
+								<span>Total hours:</span>
+								<span>{totalHours.toFixed(1)}</span>
+							</div>
+							<div className="flex justify-between font-bold">
+								<span>Total amount:</span>
+								<span>${totalApproved.toLocaleString()}</span>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
 
 			<Card>
 				<CardHeader>
