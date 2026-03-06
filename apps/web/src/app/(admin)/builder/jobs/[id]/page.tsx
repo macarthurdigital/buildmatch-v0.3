@@ -37,7 +37,8 @@ import ShareableLinkGenerator from "@/components/invites/ShareableLinkGenerator"
 import InviteContactsDialog from "@/components/jobs/InviteContactsDialog";
 import JobDepository from "@/components/jobs/JobDepository";
 import JobDocumentsSection from "@/components/jobs/JobDocumentsSection";
-import { Link2 } from "lucide-react";
+import JobInvoicesTab from "@/components/jobs/JobInvoicesTab";
+import { Link2, Receipt } from "lucide-react";
 
 export default function BuilderJobDetail() {
 	const { id } = useParams<{ id: string }>();
@@ -97,6 +98,10 @@ export default function BuilderJobDetail() {
 							</TabsTrigger>
 							<TabsTrigger value="documents" className="shrink-0">
 								Documents
+							</TabsTrigger>
+							<TabsTrigger value="invoices" className="shrink-0">
+								<Receipt className="mr-1.5 h-4 w-4" />
+								Invoices
 							</TabsTrigger>
 							<TabsTrigger value="job-history" className="shrink-0">
 								Job history
@@ -242,6 +247,9 @@ export default function BuilderJobDetail() {
 							/>
 							<JobDepository jobId={data.job.id} ownerType="builder" />
 						</div>
+					</TabsContent>
+					<TabsContent value="invoices" className="mt-4">
+						<JobInvoicesTab jobId={data.job.id} onRefresh={data.fetchJobDetails} />
 					</TabsContent>
 					<TabsContent value="job-history" className="mt-4">
 						<JobHistoryTabContent

@@ -27,6 +27,7 @@ import { useSubcontractorJobDetail } from "@/app/(admin)/subcontractor/jobs/[id]
 import { SubcontractorDocumentsTabContent } from "@/app/(admin)/subcontractor/jobs/[id]/SubcontractorDocumentsTabContent";
 import { SubcontractorTimeLogsSection } from "@/app/(admin)/subcontractor/jobs/[id]/SubcontractorTimeLogsSection";
 import SubcontractorInvoicesTab from "@/components/invoices/SubcontractorInvoicesTab";
+import JobInvoicesTab from "@/components/jobs/JobInvoicesTab";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SubcontractorProjectDetailPage() {
@@ -245,6 +246,10 @@ export default function SubcontractorProjectDetailPage() {
 									<Receipt className="mr-1.5 h-4 w-4" />
 									Invoicing
 								</TabsTrigger>
+								<TabsTrigger value="payment-invoices">
+									<Receipt className="mr-1.5 h-4 w-4" />
+									Payment invoices
+								</TabsTrigger>
 								<TabsTrigger value="timesheets">
 									<Clock className="mr-1.5 h-4 w-4" />
 									Timesheets
@@ -293,6 +298,14 @@ export default function SubcontractorProjectDetailPage() {
 											</p>
 										</CardContent>
 									</Card>
+								)}
+							</TabsContent>
+
+							<TabsContent value="payment-invoices" className="mt-4">
+								{jobLoading || !job ? (
+									<Skeleton className="h-32 w-full" />
+								) : (
+									<JobInvoicesTab jobId={project.jobId} onRefresh={fetchJobDetails} />
 								)}
 							</TabsContent>
 

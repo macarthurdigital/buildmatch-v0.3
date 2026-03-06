@@ -5,6 +5,7 @@
  */
 
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { PLATFORM_FEE_LABEL, type PlatformFeeCents } from "@/lib/platform-fees";
 import { A4_SIZE, formatCurrency, formatDate } from "./pdf-utils";
 
 export interface StripeReceiptPayload {
@@ -13,7 +14,7 @@ export interface StripeReceiptPayload {
   description?: string;
   stripePaymentIntentId: string;
   /** Platform fee in cents; when present and > 0, receipt shows itemised work + fee + total */
-  applicationFeeAmountCents?: number;
+  applicationFeeAmountCents?: PlatformFeeCents;
 }
 
 /**
@@ -125,7 +126,7 @@ export async function generateStripeReceiptPdf(
     y -= 20;
 
     // Line 2: BuildMatch platform fee
-    page.drawText("BuildMatch platform fee", {
+    page.drawText(PLATFORM_FEE_LABEL, {
       x: 50,
       y,
       size: 11,

@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getCommissionRate } from "@/lib/commission";
 import { calculateCommissionWithGST, calculateGST } from "@/lib/gst";
 import { getBidTotalAmount } from "@/lib/bid-utils";
+import { platformFeeCentsToDollars } from "@/lib/platform-fees";
 import { logger } from "@/lib/logger";
 
 interface NetEarningsResult {
@@ -183,7 +184,9 @@ export function useNetEarnings(
 					totalNet += commission.netToSubcontractor;
 				} else {
 					// Hourly: use stored application_fee
-					const feeDollars = Number(pi.application_fee_amount ?? 0) / 100;
+					const feeDollars = platformFeeCentsToDollars(
+						Number(pi.application_fee_amount ?? 0),
+					);
 					totalGross += netReceived;
 					totalCommission += feeDollars;
 					totalNet += netReceived - feeDollars;

@@ -8,6 +8,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Info } from "lucide-react";
+import { PLATFORM_FEE_LABEL } from "@/lib/platform-fees";
 import {
 	Tooltip,
 	TooltipContent,
@@ -109,7 +110,7 @@ export function CommissionBreakdown({
 
 				{/* Platform Fee */}
 				<div className="flex items-center justify-between border-t pt-2">
-					<span className="text-muted-foreground text-sm">Platform Fee</span>
+					<span className="text-muted-foreground text-sm">{PLATFORM_FEE_LABEL}</span>
 					<span className="font-medium">
 						-${(feeAmount / 100).toLocaleString()}
 					</span>

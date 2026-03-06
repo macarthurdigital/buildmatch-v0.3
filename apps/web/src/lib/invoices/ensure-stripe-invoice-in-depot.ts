@@ -9,6 +9,7 @@ import { stripe } from "@/lib/stripe/server";
 import { generatePaymentInvoicePdf } from "./generate-payment-invoice-pdf";
 import { ensureDepotFileForJob } from "./depot";
 import type { ContractPdfBuilder, ContractPdfSubcontractor } from "@/lib/contract-pdf-types";
+import type { PlatformFeeCents } from "@/lib/platform-fees";
 
 const BUCKET = "job-depot-files";
 const FOLDER_NAME = "Invoices & Payments";
@@ -112,7 +113,7 @@ export async function ensureStripeInvoiceInDepot(
 		paidAt: piRow.created_at,
 		description,
 		stripePaymentIntentId,
-		applicationFeeAmountCents: Number(piRow.application_fee_amount ?? 0),
+		applicationFeeAmountCents: Number(piRow.application_fee_amount ?? 0) as PlatformFeeCents,
 		stripeFeeAmountCents,
 		builder: (builder as ContractPdfBuilder | null) ?? null,
 		subcontractor: (subcontractor as ContractPdfSubcontractor | null) ?? null,

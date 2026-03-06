@@ -21,6 +21,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { executeRefund } from "@/lib/stripe/execute-refund";
+import { ensureStripeRefundInDepot } from "@/lib/invoices/ensure-stripe-refund-in-depot";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -78,6 +79,12 @@ export async function POST(req: NextRequest) {
 			reason: reason ?? null,
 			sendSubEmail: true,
 		});
+
+		try {
+			await ensureStripeRefundInDepot(admin, result.refund_id);
+		} catch (e) {
+			console.error("[refunds/create] ensureStripeRefundInDepot failed:", e);
+		}
 
 		return NextResponse.json({
 			success: true,

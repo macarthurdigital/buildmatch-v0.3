@@ -11,6 +11,7 @@ import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { executeRefund } from "@/lib/stripe/execute-refund";
 import { stripe } from "@/lib/stripe/server";
 import { sendTransactionalEmail } from "@/lib/transactional-email";
+import { ensureStripeRefundInDepot } from "@/lib/invoices/ensure-stripe-refund-in-depot";
 
 const BUILDER_ACTIONS = ["approve", "reject", "adjust"] as const;
 const SUB_ACTIONS = ["accept_adjustment", "decline_adjustment"] as const;
@@ -124,6 +125,12 @@ export async function PATCH(
 					reason,
 					sendSubEmail: false,
 				});
+
+				try {
+					await ensureStripeRefundInDepot(admin, result.refund_id);
+				} catch (e) {
+					console.error("[refund-requests] ensureStripeRefundInDepot failed:", e);
+				}
 
 				await admin
 					.from("refund_requests")
@@ -381,6 +388,12 @@ export async function PATCH(
 			reason: "Subcontractor refund request approved",
 			sendSubEmail: false,
 		});
+
+		try {
+			await ensureStripeRefundInDepot(admin, result.refund_id);
+		} catch (e) {
+			console.error("[refund-requests] ensureStripeRefundInDepot failed:", e);
+		}
 
 		await admin
 			.from("refund_requests")

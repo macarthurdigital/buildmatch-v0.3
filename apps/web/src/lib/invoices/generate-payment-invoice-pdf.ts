@@ -6,6 +6,11 @@
 
 import { PDFDocument, rgb, StandardFonts, type RGB, type PDFFont } from "pdf-lib";
 import { formatCurrency, formatDate } from "./pdf-utils";
+import {
+	type PlatformFeeCents,
+	PLATFORM_FEE_LABEL,
+	platformFeeCentsToDollars,
+} from "@/lib/platform-fees";
 import type {
 	ContractPdfBuilder,
 	ContractPdfSubcontractor,
@@ -24,7 +29,7 @@ export interface PaymentInvoicePdfParams {
 	description: string;
 	stripePaymentIntentId: string;
 	/** Platform fee in cents; when > 0 invoice shows itemised work + fee + total */
-	applicationFeeAmountCents?: number;
+	applicationFeeAmountCents?: PlatformFeeCents;
 	/** Stripe processing fee in cents; when present shown as separate line item */
 	stripeFeeAmountCents?: number;
 	/** Payer (builder) */
@@ -262,7 +267,7 @@ export async function generatePaymentInvoicePdf(
 	if (showItemised) {
 		const netToSubCents = totalCents - feeCents - stripeFeeCents;
 		const netToSubDollars = netToSubCents / 100;
-		const feeDollars = feeCents / 100;
+		const feeDollars = platformFeeCentsToDollars(feeCents);
 		const stripeFeeDollars = stripeFeeCents / 100;
 		const totalDollars = totalCents / 100;
 
@@ -289,7 +294,7 @@ export async function generatePaymentInvoicePdf(
 				height: rowH,
 				color: rgb(1, 1, 1),
 			});
-			drawText("BuildMatch platform fee", labelX, y, 9, helvetica, darkColor);
+			drawText(PLATFORM_FEE_LABEL, labelX, y, 9, helvetica, darkColor);
 			const feeStr = formatCurrency(feeDollars);
 			const feeW = helvetica.widthOfTextAtSize(feeStr, 9);
 			drawText(feeStr, valueX - feeW, y, 9, helvetica, darkColor);
