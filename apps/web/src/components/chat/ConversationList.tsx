@@ -1,5 +1,6 @@
 import { formatDistanceToNow } from "date-fns";
 import { MessageSquare } from "lucide-react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,6 +12,7 @@ interface ConversationListProps {
 	selectedId: string | null;
 	onSelect: (id: string) => void;
 	loading?: boolean;
+	userRole?: "builder" | "subcontractor";
 }
 
 export default function ConversationList({
@@ -18,6 +20,7 @@ export default function ConversationList({
 	selectedId,
 	onSelect,
 	loading,
+	userRole,
 }: ConversationListProps) {
 	if (loading) {
 		return (
@@ -91,9 +94,23 @@ export default function ConversationList({
 											</p>
 										)}
 										{conv.job && (
-											<p className="mt-0.5 truncate text-primary text-xs font-medium">
-												{conv.job.title}
-											</p>
+											userRole ? (
+												<Link
+													href={
+														userRole === "builder"
+															? `/builder/jobs/${conv.job.id}`
+															: `/subcontractor/jobs/${conv.job.id}`
+													}
+													onClick={(e) => e.stopPropagation()}
+													className="mt-0.5 block truncate text-primary text-xs font-medium hover:underline"
+												>
+													{conv.job.title}
+												</Link>
+											) : (
+												<p className="mt-0.5 truncate text-primary text-xs font-medium">
+													{conv.job.title}
+												</p>
+											)
 										)}
 									</div>
 									{conv.last_message && (

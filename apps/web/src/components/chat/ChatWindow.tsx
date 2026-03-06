@@ -1,11 +1,12 @@
 import { ArrowLeft, MessageSquare, Search } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/useAuth";
-import { Conversation, useConversations, useMessages } from "@/hooks/useChat";
+import { type Conversation, useConversations, useMessages } from "@/hooks/useChat";
 import { cn } from "@/lib/utils";
 import ConversationList from "./ConversationList";
 import MessageInput from "./MessageInput";
@@ -113,6 +114,7 @@ export default function ChatWindow({ initialConversationId }: ChatWindowProps) {
 							selectedId={selectedId}
 							onSelect={handleSelectConversation}
 							loading={convoLoading}
+							userRole={profile?.role === "builder" ? "builder" : "subcontractor"}
 						/>
 					)}
 				</div>
@@ -152,9 +154,16 @@ export default function ChatWindow({ initialConversationId }: ChatWindowProps) {
 											{selectedConversation.other_user?.company_name && (
 												<span className="text-muted-foreground">•</span>
 											)}
-											<p className="truncate text-primary text-sm font-medium">
+											<Link
+												href={
+													profile?.role === "builder"
+														? `/builder/jobs/${selectedConversation.job.id}`
+														: `/subcontractor/jobs/${selectedConversation.job.id}`
+												}
+												className="truncate text-primary text-sm font-medium hover:underline"
+											>
 												{selectedConversation.job.title}
-											</p>
+											</Link>
 										</>
 									)}
 								</div>
