@@ -5,9 +5,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 const STORAGE_URL_REGEX = /\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/;
 
+/** Buckets that are public: files are accessible via public URL without signing. */
+const PUBLIC_BUCKETS = new Set(["project-documents"]);
+
 /**
  * Creates a signed URL from a Supabase storage public URL.
- * If the URL does not match the expected format, returns the original URL.
+ * For public buckets, returns the URL as-is (no sign needed; avoids 400 for users without RLS).
  */
 async function createSignedUrlFromStorageUrl(
 	storageUrl: string,
@@ -18,6 +21,9 @@ async function createSignedUrlFromStorageUrl(
 		return storageUrl;
 	}
 	const [, bucket, path] = urlParts;
+	if (PUBLIC_BUCKETS.has(bucket)) {
+		return storageUrl;
+	}
 	const { data, error } = await supabase.storage
 		.from(bucket)
 		.createSignedUrl(decodeURIComponent(path), expiresIn);
