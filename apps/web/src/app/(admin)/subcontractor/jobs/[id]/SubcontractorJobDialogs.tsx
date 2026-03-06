@@ -2,7 +2,6 @@
 
 import MilestoneCompleteDialog from "@/components/milestones/MilestoneCompleteDialog";
 import DisputeResponseDialog from "@/components/disputes/DisputeResponseDialog";
-import { RefundRequestDialog } from "@/components/refunds/RefundRequestDialog";
 import SiteVisitRequestDialog from "@/components/site-visits/SiteVisitRequestDialog";
 import VariationRequestDialog from "@/components/variations/VariationRequestDialog";
 import { parseLocalDateString } from "@/components/site-visits/utils";
@@ -29,9 +28,6 @@ export function SubcontractorJobDialogs({
 	showMilestoneCompleteDialog,
 	setShowMilestoneCompleteDialog,
 	handleMarkMilestoneComplete,
-	refundRequestDialogOpen,
-	setRefundRequestDialogOpen,
-	onRefundSuccess,
 	disputeResponseDialogOpen,
 	selectedDispute,
 	closeDisputeResponseDialog,
@@ -72,15 +68,6 @@ export function SubcontractorJobDialogs({
 				onOpenChange={setShowMilestoneCompleteDialog}
 				onComplete={handleMarkMilestoneComplete}
 			/>
-
-			{job && (
-				<RefundRequestDialog
-					jobId={job.id}
-					open={refundRequestDialogOpen}
-					onOpenChange={setRefundRequestDialogOpen}
-					onSuccess={onRefundSuccess}
-				/>
-			)}
 
 			{selectedDispute && (
 				<DisputeResponseDialog

@@ -87,8 +87,8 @@ export interface SubcontractorJobHistoryTabContentProps {
 	job: Job | null;
 	jobHistoryEntries: Array<unknown>;
 	jobHistoryLoading: boolean;
-	onSuccess: () => Promise<void>;
-	onOpenRefundRequest: () => void;
+	onSuccess?: () => Promise<void>;
+	onOpenRefundRequest?: () => void;
 }
 
 export interface SubcontractorBidCardProps {
@@ -209,10 +209,6 @@ export interface SubcontractorJobDialogsProps {
 		milestone: JobMilestone,
 		photoUrls: string[],
 	) => Promise<void>;
-	// Refund
-	refundRequestDialogOpen: boolean;
-	setRefundRequestDialogOpen: (v: boolean) => void;
-	onRefundSuccess: () => Promise<void>;
 	// Dispute
 	disputeResponseDialogOpen: boolean;
 	selectedDispute: DisputeDetails | null;

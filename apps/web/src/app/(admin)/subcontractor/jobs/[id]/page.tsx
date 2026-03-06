@@ -139,8 +139,6 @@ export default function SubcontractorJobDetail() {
 		setShowCompletionConfirm,
 		variationDialogOpen,
 		setVariationDialogOpen,
-		refundRequestDialogOpen,
-		setRefundRequestDialogOpen,
 		disputeResponseDialogOpen,
 		selectedDispute,
 		setDisputeResponseDialogOpen,
@@ -428,8 +426,6 @@ export default function SubcontractorJobDetail() {
 							job={job}
 							jobHistoryEntries={jobHistoryEntries}
 							jobHistoryLoading={jobHistoryLoading}
-							onSuccess={fetchJobDetails}
-							onOpenRefundRequest={() => setRefundRequestDialogOpen(true)}
 						/>
 					</TabsContent>
 				</Tabs>
@@ -450,9 +446,6 @@ export default function SubcontractorJobDetail() {
 				showMilestoneCompleteDialog={showMilestoneCompleteDialog}
 				setShowMilestoneCompleteDialog={setShowMilestoneCompleteDialog}
 				handleMarkMilestoneComplete={handleMarkMilestoneComplete}
-				refundRequestDialogOpen={refundRequestDialogOpen}
-				setRefundRequestDialogOpen={setRefundRequestDialogOpen}
-				onRefundSuccess={fetchJobDetails}
 				disputeResponseDialogOpen={disputeResponseDialogOpen}
 				selectedDispute={selectedDispute}
 				closeDisputeResponseDialog={closeDisputeResponseDialog}

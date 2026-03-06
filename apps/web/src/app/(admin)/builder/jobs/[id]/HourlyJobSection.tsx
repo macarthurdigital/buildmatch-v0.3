@@ -10,7 +10,6 @@ import TimeLogList, {
 	type TimeLog,
 } from "@/components/time-tracking/TimeLogList";
 import {
-	canRefundPaymentIntent,
 	canShowPayForPayment,
 	getHourlyPaymentDisplayState,
 } from "@/lib/stripe/payment-intents";
@@ -34,7 +33,7 @@ interface HourlyJobSectionProps {
 	getApprovedTimeLogsTotal: (logs: TimeLog[], hourlyRate: number) => number;
 	onApproveCompletion: () => void;
 	onPayHourly: () => void;
-	onRefundHourly: () => void;
+	onRefundHourly?: () => void;
 	onApproveTimeLog: (log: TimeLog) => void;
 	onRejectTimeLog: (log: TimeLog) => void;
 	processingTimeLog: boolean;
@@ -134,19 +133,6 @@ export function HourlyJobSection({
 							approved total
 						</div>
 						<div className="flex gap-2">
-							{hourlyPaymentIntent &&
-							canRefundPaymentIntent(hourlyPaymentIntent.status) &&
-							(refundableRemainingByStripePiId[
-								hourlyPaymentIntent.stripe_payment_intent_id
-							] ?? 1) > 0 ? (
-								<Button
-									variant="outline"
-									onClick={onRefundHourly}
-									disabled={refunding}
-								>
-									Refund
-								</Button>
-							) : null}
 							{canShowPayForPayment(hourlyPaymentIntent?.status) && (
 								<Button onClick={onPayHourly} disabled={payingHourly}>
 									{payingHourly ? "Processing…" : "Pay for timesheets"}

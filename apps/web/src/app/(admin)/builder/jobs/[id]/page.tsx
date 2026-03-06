@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import TenderComparisonDialog from "@/components/bids/TenderComparisonDialog";
-import { RefundRequestsDialog } from "@/components/refunds/RefundRequestsDialog";
 import ReviewPromptCard from "@/components/reviews/ReviewPromptCard";
 import { PendingReviewsRequiredDialog } from "@/components/reviews/PendingReviewsRequiredDialog";
 import { EscalationBanner } from "@/components/trust-safety/EscalationBanner";
@@ -29,7 +28,6 @@ import { BidsSection } from "./BidsSection";
 import { JobStatisticsCard } from "./JobStatisticsCard";
 import { SiteVisitsSection } from "./SiteVisitsSection";
 import { JobHistoryTabContent } from "./JobHistoryTabContent";
-import { RefundConfirmDialog } from "./RefundConfirmDialog";
 import { AddPaymentMethodRequiredDialog } from "@/components/stripe/AddPaymentMethodRequiredDialog";
 import { TimeLogRejectDialog } from "@/components/time-tracking/TimeLogRejectDialog";
 import JobDefectsSection from "@/components/defects/JobDefectsSection";
@@ -126,7 +124,6 @@ export default function BuilderJobDetail() {
 									onApproveAndPay={data.handleApproveAndPayMilestone}
 									onDispute={data.handleDisputeMilestone}
 									onPay={data.handlePayMilestone}
-									onRefund={data.handleRefundMilestone}
 									loading={data.processingMilestone}
 								/>
 
@@ -144,7 +141,6 @@ export default function BuilderJobDetail() {
 									getApprovedTimeLogsTotal={data.getApprovedTimeLogsTotal}
 									onApproveCompletion={data.handleApproveHourlyJobCompletion}
 									onPayHourly={data.handlePayHourly}
-									onRefundHourly={data.handleRefundHourly}
 									onApproveTimeLog={data.handleApproveTimeLog}
 									onRejectTimeLog={data.handleRejectTimeLog}
 									processingTimeLog={data.processingTimeLog}
@@ -253,10 +249,6 @@ export default function BuilderJobDetail() {
 					</TabsContent>
 					<TabsContent value="job-history" className="mt-4">
 						<JobHistoryTabContent
-							pendingRefundRequestsCount={data.pendingRefundRequestsCount}
-							onOpenRefundRequests={() =>
-								data.setRefundRequestsDialogOpen(true)
-							}
 							jobHistoryEntries={jobHistoryEntries}
 							jobHistoryLoading={jobHistoryLoading}
 						/>
@@ -291,26 +283,6 @@ export default function BuilderJobDetail() {
 				bids={data.bids}
 				ratings={data.subcontractorRatings}
 				insuranceRequired={data.job?.insurance_required ?? undefined}
-			/>
-
-			{data.job && (
-				<RefundRequestsDialog
-					jobId={data.job.id}
-					open={data.refundRequestsDialogOpen}
-					onOpenChange={data.setRefundRequestsDialogOpen}
-					onSuccess={() => {
-						data.fetchPendingRefundRequests();
-						data.fetchJobDetails();
-					}}
-				/>
-			)}
-
-			<RefundConfirmDialog
-				refundConfirm={data.refundConfirm}
-				onClose={() => data.setRefundConfirm(null)}
-				refunding={data.refunding}
-				onConfirm={data.confirmRefund}
-				setRefundAmount={data.setRefundAmount}
 			/>
 
 			<AddPaymentMethodRequiredDialog
