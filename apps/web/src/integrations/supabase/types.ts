@@ -2681,6 +2681,7 @@ export type Database = {
         Args: { p_builder_profile_id: string }
         Returns: {
           bio: string
+          company_documents: string[] | null
           company_name: string
           full_name: string
           id: string

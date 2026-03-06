@@ -271,7 +271,7 @@ export default function BuilderProfilePage() {
 						</div>
 					)}
 
-					<div className="grid gap-6 lg:grid-cols-2">
+					<div className="grid lg:grid-cols-2 gap-6">
 						<Card>
 							<CardHeader>
 								<CardTitle className="flex items-center gap-2">
@@ -455,8 +455,7 @@ export default function BuilderProfilePage() {
 								/>
 								{!isSiteManager && (
 									<p className="text-xs text-muted-foreground">
-										This information will be visible to subcontractors when they
-										view your profile.
+										This information will be visible to subcontractors when they view your profile.
 									</p>
 								)}
 							</div>
@@ -486,12 +485,11 @@ export default function BuilderProfilePage() {
 									<CreditCard className="h-5 w-5" /> Payment Details
 								</CardTitle>
 								<CardDescription>
-									These details will appear on your client invoices so clients know
-									where to pay
+									These details will appear on your client invoices so clients know where to pay
 								</CardDescription>
 							</CardHeader>
 							<CardContent className="space-y-4">
-								<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+								<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 									<div className="space-y-2">
 										<Label htmlFor="paymentAccountName">Account Name</Label>
 										<Input
@@ -533,8 +531,7 @@ export default function BuilderProfilePage() {
 										className="resize-none"
 									/>
 									<p className="text-xs text-muted-foreground">
-										Include PayID, payment terms, or any other instructions for your
-										clients
+										Include PayID, payment terms, or any other instructions for your clients
 									</p>
 								</div>
 							</CardContent>

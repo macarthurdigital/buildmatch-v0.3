@@ -1,6 +1,7 @@
 "use client";
 
-import { Building, MessageSquare } from "lucide-react";
+import { Building, MessageSquare, User } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -60,6 +61,13 @@ export function SubcontractorPostedByCard({
 						<p className="text-muted-foreground text-sm">
 							{job.builder.full_name}
 						</p>
+						<Link
+							href={`/subcontractor/builder/${job.builder_id}`}
+							className="mt-2 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+						>
+							<User className="h-4 w-4" />
+							View full profile
+						</Link>
 					</div>
 				</div>
 				<Button
