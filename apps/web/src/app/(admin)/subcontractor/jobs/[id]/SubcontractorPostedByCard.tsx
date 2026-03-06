@@ -9,7 +9,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import BuilderProfileDialog from "@/components/profile/BuilderProfileDialog";
+import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import type { SubcontractorPostedByCardProps } from "./types";
 
@@ -36,33 +36,34 @@ export function SubcontractorPostedByCard({
 					</div>
 					<div className="flex-1">
 						<div className="flex flex-wrap items-center gap-2">
-							<BuilderProfileDialog
-								builderProfileId={job.builder_id}
-								trigger={
-									<div className="inline-flex cursor-pointer items-center gap-2">
-										<p className="font-medium hover:underline">
-											{job.builder.company_name ||
-												job.builder.full_name}
-										</p>
-										<ProfileRatingBadge
-											avgRating={builderRating.avgRating}
-											totalReviews={builderRating.totalReviews}
-											size="sm"
-											profileId={job.builder_id}
-											profileName={
-												job.builder.company_name ||
-												job.builder.full_name
-											}
-										/>
-									</div>
+							<BuilderProfileLink
+								profileId={job.builder_id}
+								displayName={
+									(job.builder.company_name || job.builder.full_name) ?? "Builder"
+								}
+								companyName={
+									job.builder.company_name ? job.builder.full_name : null
+								}
+							/>
+							<ProfileRatingBadge
+								avgRating={builderRating.avgRating ?? 0}
+								totalReviews={builderRating.totalReviews}
+								size="sm"
+								profileId={job.builder_id}
+								profileName={
+									job.builder.company_name || job.builder.full_name
 								}
 							/>
 						</div>
 						<p className="text-muted-foreground text-sm">
-							{job.builder.full_name}
+							<BuilderProfileLink
+								profileId={job.builder_id}
+								displayName={job.builder.full_name ?? "Builder"}
+								className="text-muted-foreground hover:text-primary text-sm"
+							/>
 						</p>
 						<Link
-							href={`/subcontractor/builder/${job.builder_id}`}
+							href={`/subcontractor/builder/${job.builder_id}` as any}
 							className="mt-2 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
 						>
 							<User className="h-4 w-4" />

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
 
 interface BuilderSubscriptionData {
 	id: string;
@@ -325,7 +326,13 @@ export default function BuilderSubscriptionsTab() {
 												<AccordionTrigger className="min-w-0 px-4">
 													<div className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
 														<div className="min-w-0">
-															<p className="truncate font-medium">{builder.full_name}</p>
+															<p className="truncate font-medium">
+																<BuilderProfileLink
+																	profileId={builder.id}
+																	displayName={builder.full_name}
+																	companyName={builder.company_name}
+																/>
+															</p>
 															<p className="truncate text-muted-foreground text-xs">
 																{builder.email}
 															</p>
@@ -420,7 +427,13 @@ export default function BuilderSubscriptionsTab() {
 												<TableRow key={builder.id}>
 													<TableCell>
 														<div>
-															<p className="font-medium">{builder.full_name}</p>
+															<p className="font-medium">
+																<BuilderProfileLink
+																	profileId={builder.id}
+																	displayName={builder.full_name}
+																	companyName={builder.company_name}
+																/>
+															</p>
 															<p className="text-muted-foreground text-xs">
 																{builder.email}
 															</p>

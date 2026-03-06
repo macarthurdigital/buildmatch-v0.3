@@ -462,6 +462,7 @@ export default function SubcontractorJobDetail() {
 								otherPartyName={
 									job.builder.company_name || job.builder.full_name
 								}
+								otherPartyProfileId={job.builder_id}
 								userType="subcontractor"
 								hasSubmittedReview={!!myReview}
 								isReviewVisible={myReview?.is_visible ?? false}

@@ -35,6 +35,7 @@ import {
 	type Review,
 	type UserBadge,
 } from "@/lib/types";
+import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
 
 type ReviewWithDetails = Review & { job?: Job; reviewer?: PublicProfile };
 type CompletedJob = Job & { builder?: PublicProfile };
@@ -289,7 +290,23 @@ export default function SubcontractorReviews() {
 										<div>
 											<p className="font-medium">{job.title}</p>
 											<p className="text-muted-foreground text-sm">
-												Builder: {job.builder?.full_name}
+												Builder:{" "}
+												{job.builder?.id || (job as { builder_id?: string }).builder_id ? (
+													<BuilderProfileLink
+														profileId={
+															job.builder?.id ??
+															(job as { builder_id: string }).builder_id
+														}
+														displayName={
+															job.builder?.full_name ?? job.builder?.company_name ?? "Builder"
+														}
+														companyName={
+															job.builder?.company_name ?? null
+														}
+													/>
+												) : (
+													job.builder?.full_name
+												)}
 											</p>
 										</div>
 										<Button size="sm" onClick={() => setSelectedJob(job)}>
@@ -308,8 +325,25 @@ export default function SubcontractorReviews() {
 						<CardHeader>
 							<CardTitle>Review for {selectedJob.title}</CardTitle>
 							<p className="text-muted-foreground text-sm">
-								Rate {selectedJob.builder?.full_name} - Payment rating is
-								auto-calculated
+								Rate{" "}
+								{selectedJob.builder?.id ||
+								(selectedJob as { builder_id?: string }).builder_id ? (
+									<BuilderProfileLink
+										profileId={
+											selectedJob.builder?.id ??
+											(selectedJob as { builder_id: string }).builder_id
+										}
+										displayName={
+											selectedJob.builder?.full_name ??
+											selectedJob.builder?.company_name ??
+											"Builder"
+										}
+										companyName={selectedJob.builder?.company_name ?? null}
+									/>
+								) : (
+									selectedJob.builder?.full_name
+								)}{" "}
+								- Payment rating is auto-calculated
 							</p>
 						</CardHeader>
 						<CardContent className="space-y-6">

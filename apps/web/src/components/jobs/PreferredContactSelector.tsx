@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 interface PreferredContact {
 	id: string;
@@ -158,12 +159,24 @@ export default function PreferredContactSelector({
 							/>
 							<div className="flex-1">
 								<div className="font-medium text-sm">
-									{contact.subcontractor?.full_name}
+									{contact.subcontractor?.id ? (
+										<SubcontractorProfileLink
+											profileId={contact.subcontractor.id}
+											displayName={contact.subcontractor.full_name ?? "Subcontractor"}
+											companyName={contact.subcontractor.company_name}
+										/>
+									) : (
+										contact.subcontractor?.full_name
+									)}
 								</div>
 								{contact.subcontractor?.company_name && (
 									<div className="flex items-center gap-1 text-muted-foreground text-xs">
 										<Building2 className="h-3 w-3" />
-										{contact.subcontractor.company_name}
+										<SubcontractorProfileLink
+											profileId={contact.subcontractor_id}
+											displayName={contact.subcontractor.company_name}
+											className="text-muted-foreground hover:text-primary"
+										/>
 									</div>
 								)}
 							</div>

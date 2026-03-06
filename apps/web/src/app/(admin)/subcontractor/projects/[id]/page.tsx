@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
 import { ContractPreviewDialog } from "@/components/contracts/ContractPreviewDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -171,7 +172,21 @@ export default function SubcontractorProjectDetailPage() {
 								Builder
 							</div>
 							<p className="truncate font-bold text-lg">
-								{project.builderCompany || project.builderName || "—"}
+								{project.builderId ? (
+									<BuilderProfileLink
+										profileId={project.builderId}
+										displayName={
+											project.builderCompany || project.builderName || "Builder"
+										}
+										companyName={
+											project.builderCompany && project.builderName
+												? project.builderName
+												: null
+										}
+									/>
+								) : (
+									project.builderCompany || project.builderName || "—"
+								)}
 							</p>
 						</CardContent>
 					</Card>

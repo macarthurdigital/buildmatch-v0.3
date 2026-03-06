@@ -8,11 +8,14 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 interface ReviewPromptCardProps {
 	jobId: string;
 	jobTitle: string;
 	otherPartyName: string;
+	otherPartyProfileId?: string;
 	userType: "builder" | "subcontractor";
 	hasSubmittedReview: boolean;
 	isReviewVisible: boolean;
@@ -23,6 +26,7 @@ export default function ReviewPromptCard({
 	jobId,
 	jobTitle,
 	otherPartyName,
+	otherPartyProfileId,
 	userType,
 	hasSubmittedReview,
 	isReviewVisible,
@@ -30,6 +34,24 @@ export default function ReviewPromptCard({
 }: ReviewPromptCardProps) {
 	const reviewsPath =
 		userType === "builder" ? "/builder/reviews" : "/subcontractor/reviews";
+
+	const otherPartyLabel = otherPartyProfileId ? (
+		userType === "builder" ? (
+			<SubcontractorProfileLink
+				profileId={otherPartyProfileId}
+				displayName={otherPartyName}
+				className="font-medium"
+			/>
+		) : (
+			<BuilderProfileLink
+				profileId={otherPartyProfileId}
+				displayName={otherPartyName}
+				className="font-medium"
+			/>
+		)
+	) : (
+		<span className="font-medium">{otherPartyName}</span>
+	);
 
 	if (hasSubmittedReview && isReviewVisible) {
 		return (
@@ -59,7 +81,7 @@ export default function ReviewPromptCard({
 				<CardHeader className="pb-3">
 					<CardTitle className="flex items-center gap-2 text-amber-700 text-lg dark:text-amber-400">
 						<Clock className="h-5 w-5" />
-						Waiting for {otherPartyName}'s Review
+						Waiting for {otherPartyLabel}'s Review
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
@@ -85,7 +107,7 @@ export default function ReviewPromptCard({
 					Leave a Review
 				</CardTitle>
 				<CardDescription>
-					Share your experience working with {otherPartyName}
+					Share your experience working with {otherPartyLabel}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>

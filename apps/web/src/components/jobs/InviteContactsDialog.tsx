@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { UserPlus, Check, Loader2 } from 'lucide-react';
 import { createNotification, getUserIdFromProfileId } from '@/lib/notifications';
+import { SubcontractorProfileLink } from '@/components/profile/SubcontractorProfileLink';
 
 interface PreferredContact {
   id: string;
@@ -191,13 +192,12 @@ export default function InviteContactsDialog({
                     />
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">
-                        {contact.subcontractor.full_name}
+                        <SubcontractorProfileLink
+                          profileId={contact.subcontractor.id}
+                          displayName={contact.subcontractor.full_name}
+                          companyName={contact.subcontractor.company_name}
+                        />
                       </p>
-                      {contact.subcontractor.company_name && (
-                        <p className="text-sm text-muted-foreground truncate">
-                          {contact.subcontractor.company_name}
-                        </p>
-                      )}
                     </div>
                   </label>
                 ))}

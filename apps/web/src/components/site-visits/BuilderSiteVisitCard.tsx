@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SiteVisitRequest } from "./SiteVisitStatus";
 import { toDateKey, parseLocalDateString } from "./utils";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 // Helper to format time slot string (e.g., "09:00-12:00" -> "9am - 12pm")
 const formatTimeSlot = (slot: string): string => {
@@ -83,9 +84,21 @@ export default function BuilderSiteVisitCard({
 								<User className="h-5 w-5" />
 							</div>
 							<div>
-								<p className="font-medium">
-									{request.subcontractor?.full_name}
-								</p>
+								{request.subcontractor?.id ? (
+									<>
+										<p className="font-medium">
+											<SubcontractorProfileLink
+												profileId={request.subcontractor.id}
+												displayName={request.subcontractor.full_name}
+												companyName={request.subcontractor.company_name}
+											/>
+										</p>
+									</>
+								) : (
+									<p className="font-medium">
+										{request.subcontractor?.full_name}
+									</p>
+								)}
 								<p className="text-muted-foreground text-sm">
 									{request.status === "accepted"
 										? `Visit: ${format(parseLocalDateString(request.accepted_date!), "MMM d, yyyy")}`
@@ -114,13 +127,36 @@ export default function BuilderSiteVisitCard({
 								<User className="h-5 w-5 text-primary" />
 							</div>
 							<div>
-								<p className="font-medium">
-									{request.subcontractor?.full_name}
-								</p>
-								{request.subcontractor?.company_name && (
-									<p className="text-muted-foreground text-sm">
-										{request.subcontractor.company_name}
-									</p>
+								{request.subcontractor?.id ? (
+									<>
+										<p className="font-medium">
+											<SubcontractorProfileLink
+												profileId={request.subcontractor.id}
+												displayName={request.subcontractor.full_name}
+												companyName={request.subcontractor.company_name}
+											/>
+										</p>
+										{request.subcontractor?.company_name && (
+											<p className="text-muted-foreground text-sm">
+												<SubcontractorProfileLink
+													profileId={request.subcontractor.id}
+													displayName={request.subcontractor.company_name}
+													className="text-muted-foreground hover:text-primary text-sm"
+												/>
+											</p>
+										)}
+									</>
+								) : (
+									<>
+										<p className="font-medium">
+											{request.subcontractor?.full_name}
+										</p>
+										{request.subcontractor?.company_name && (
+											<p className="text-muted-foreground text-sm">
+												{request.subcontractor.company_name}
+											</p>
+										)}
+									</>
 								)}
 							</div>
 						</div>

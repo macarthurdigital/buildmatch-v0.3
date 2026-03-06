@@ -12,6 +12,7 @@ import { toast } from '@/hooks/use-toast';
 import { TRADE_TYPE_LABELS } from '@/lib/types';
 import { logger } from '@/lib/logger';
 import { toDateKey, parseLocalDateString } from '@/components/site-visits/utils';
+import { BuilderProfileLink } from '@/components/profile/BuilderProfileLink';
 
 interface SiteVisitWithJob {
   id: string;
@@ -25,6 +26,7 @@ interface SiteVisitWithJob {
   created_at: string;
   job?: {
     id: string;
+    builder_id?: string;
     title: string;
     trade_type: string;
     suburb: string | null;
@@ -70,7 +72,7 @@ export default function SubcontractorSiteVisitsTab() {
     try {
       const { data, error } = await supabase
         .from('site_visit_requests')
-        .select('*, job:jobs(id, title, trade_type, suburb, state, location, builder:profiles!jobs_builder_id_fkey(full_name, company_name))')
+        .select('*, job:jobs(id, builder_id, title, trade_type, suburb, state, location, builder:profiles!jobs_builder_id_fkey(full_name, company_name))')
         .eq('subcontractor_id', profile.id)
         .order('created_at', { ascending: false });
 
@@ -161,7 +163,22 @@ export default function SubcontractorSiteVisitsTab() {
                 {visit.job?.builder && (
                   <span className="flex items-center gap-1">
                     <Building className="h-4 w-4" />
-                    {visit.job.builder.company_name || visit.job.builder.full_name}
+                    {visit.job.builder_id ? (
+                      <BuilderProfileLink
+                        profileId={visit.job.builder_id}
+                        displayName={
+                          visit.job.builder.company_name || visit.job.builder.full_name
+                        }
+                        companyName={
+                          visit.job.builder.company_name
+                            ? visit.job.builder.full_name
+                            : null
+                        }
+                        className="text-sm"
+                      />
+                    ) : (
+                      (visit.job.builder.company_name || visit.job.builder.full_name)
+                    )}
                   </span>
                 )}
                 <span className="flex items-center gap-1">

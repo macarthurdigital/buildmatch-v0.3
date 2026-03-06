@@ -122,13 +122,20 @@
          },
          debouncedCallback
        )
-       .subscribe((status) => {
-         if (status === 'SUBSCRIBED') {
-           logger.info(`Subscribed to realtime updates for job ${jobId}`);
-         } else if (status === 'CHANNEL_ERROR') {
-           logger.error(`Failed to subscribe to realtime updates for job ${jobId}`);
-         }
-       });
+      .subscribe((status, err?) => {
+        if (status === 'SUBSCRIBED') {
+          logger.info(`Subscribed to realtime updates for job ${jobId}`);
+        } else if (status === 'CHANNEL_ERROR') {
+          if (err) {
+            logger.error(`Failed to subscribe to realtime updates for job ${jobId}`, err);
+          } else {
+            // Connection closed or transient error; realtime may reconnect
+            logger.warn(
+              `Realtime connection lost for job ${jobId}; updates may resume when reconnected.`
+            );
+          }
+        }
+      });
  
      return () => {
        if (debounceTimer) clearTimeout(debounceTimer);

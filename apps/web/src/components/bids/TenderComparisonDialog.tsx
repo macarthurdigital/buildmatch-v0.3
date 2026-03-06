@@ -16,6 +16,7 @@ import { calculateGST, formatCurrency } from '@/lib/gst';
 import { getBidTotalAmount } from '@/lib/bid-utils';
 import { format } from 'date-fns';
 import { PRICING_TYPE_LABELS } from '@/lib/types';
+import { SubcontractorProfileLink } from '@/components/profile/SubcontractorProfileLink';
 
 interface ComparisonBid {
   id: string;
@@ -90,7 +91,7 @@ export default function TenderComparisonDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl max-h-[90vh]">
+      <DialogContent className=" max-h-[90vh] sm:w-1/2">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
@@ -110,7 +111,12 @@ export default function TenderComparisonDialog({
                   checked={selectedBidIds.has(bid.id)}
                   onCheckedChange={() => toggleBid(bid.id)}
                 />
-                <span>{bid.subcontractor.company_name || bid.subcontractor.full_name}</span>
+                <SubcontractorProfileLink
+                  profileId={bid.subcontractor_id}
+                  displayName={bid.subcontractor.company_name || bid.subcontractor.full_name}
+                  companyName={bid.subcontractor.company_name ? bid.subcontractor.full_name : null}
+                  className="text-sm"
+                />
               </label>
             ))}
           </div>
@@ -132,9 +138,12 @@ export default function TenderComparisonDialog({
                         <div className="space-y-1">
                           <div className="flex items-center gap-1.5">
                             <User className="h-3.5 w-3.5 text-muted-foreground" />
-                            <span className="font-semibold text-foreground truncate">
-                              {bid.subcontractor.company_name || bid.subcontractor.full_name}
-                            </span>
+                            <SubcontractorProfileLink
+                              profileId={bid.subcontractor_id}
+                              displayName={bid.subcontractor.company_name || bid.subcontractor.full_name}
+                              companyName={bid.subcontractor.company_name ? bid.subcontractor.full_name : null}
+                              className="font-semibold truncate"
+                            />
                           </div>
                           {bid.subcontractor.company_name && (
                             <p className="text-xs text-muted-foreground truncate">{bid.subcontractor.full_name}</p>

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 interface SubcontractorData {
 	id: string;
@@ -337,7 +338,12 @@ export default function SubcontractorDetailsTab() {
 											<AccordionItem key={sub.id} value={sub.id}>
 												<AccordionTrigger className="min-w-0 px-4">
 													<div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
-														<span className="truncate font-medium">{sub.full_name}</span>
+														<SubcontractorProfileLink
+															profileId={sub.profile_id}
+															displayName={sub.full_name}
+															companyName={sub.company_name}
+															className="truncate font-medium"
+														/>
 														<span className="text-muted-foreground text-xs">
 															{sub.company_name || sub.email}
 														</span>
@@ -459,7 +465,13 @@ export default function SubcontractorDetailsTab() {
 										<TableRow key={sub.id}>
 											<TableCell>
 												<div>
-													<p className="font-medium">{sub.full_name}</p>
+													<p className="font-medium">
+														<SubcontractorProfileLink
+															profileId={sub.profile_id}
+															displayName={sub.full_name}
+															companyName={sub.company_name}
+														/>
+													</p>
 													<p className="text-muted-foreground text-xs">
 														{sub.company_name || sub.email}
 													</p>

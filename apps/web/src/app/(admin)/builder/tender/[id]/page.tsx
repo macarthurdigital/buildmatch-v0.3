@@ -15,6 +15,7 @@ import { TRADE_TYPE_LABELS, type TradeType } from '@/lib/types';
 import { format } from 'date-fns';
 import { ArrowLeft, FileText, Users, Calendar, ExternalLink, Loader2, MapPin, Clock, Shield, Eye, DollarSign, Check, X, ListOrdered } from 'lucide-react';
 import ShareableLinkGenerator from '@/components/invites/ShareableLinkGenerator';
+import { SubcontractorProfileLink } from '@/components/profile/SubcontractorProfileLink';
 import {
   Accordion,
   AccordionContent,
@@ -313,8 +314,18 @@ export default function TenderDetail() {
               <div className="space-y-2">
                 {invitedSubs.map((inv: any) => (
                   <div key={inv.id} className="flex items-center gap-2 text-sm p-2 border rounded-lg">
-                    <span className="font-medium">{inv.subcontractor?.full_name || 'Unknown'}</span>
-                    {inv.subcontractor?.company_name && <span className="text-muted-foreground">· {inv.subcontractor.company_name}</span>}
+                    {inv.subcontractor_id ? (
+                      <SubcontractorProfileLink
+                        profileId={inv.subcontractor_id}
+                        displayName={inv.subcontractor?.full_name || 'Unknown'}
+                        companyName={inv.subcontractor?.company_name}
+                      />
+                    ) : (
+                      <>
+                        <span className="font-medium">{inv.subcontractor?.full_name || 'Unknown'}</span>
+                        {inv.subcontractor?.company_name && <span className="text-muted-foreground">· {inv.subcontractor.company_name}</span>}
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
@@ -365,9 +376,21 @@ export default function TenderDetail() {
                         >
                           <div className="flex items-center justify-between w-full pr-2">
                             <div className="text-left">
-                              <p className="font-medium">{r.subcontractor?.full_name || 'Unknown'}</p>
-                              {r.subcontractor?.company_name && (
-                                <p className="text-xs text-muted-foreground">{r.subcontractor.company_name}</p>
+                              {r.subcontractor_id ? (
+                                <p className="font-medium">
+                                  <SubcontractorProfileLink
+                                    profileId={r.subcontractor_id}
+                                    displayName={r.subcontractor?.full_name || 'Unknown'}
+                                    companyName={r.subcontractor?.company_name}
+                                  />
+                                </p>
+                              ) : (
+                                <>
+                                  <p className="font-medium">{r.subcontractor?.full_name || 'Unknown'}</p>
+                                  {r.subcontractor?.company_name && (
+                                    <p className="text-xs text-muted-foreground">{r.subcontractor.company_name}</p>
+                                  )}
+                                </>
                               )}
                             </div>
                             <div className="flex items-center gap-2">
@@ -399,9 +422,21 @@ export default function TenderDetail() {
                       {/* Response header */}
                       <div className="flex items-center justify-between">
                         <div>
-                          <h3 className="font-bold text-lg">{selectedResponse.subcontractor?.full_name}</h3>
-                          {selectedResponse.subcontractor?.company_name && (
-                            <p className="text-sm text-muted-foreground">{selectedResponse.subcontractor.company_name}</p>
+                          {selectedResponse.subcontractor_id ? (
+                            <h3 className="font-bold text-lg">
+                              <SubcontractorProfileLink
+                                profileId={selectedResponse.subcontractor_id}
+                                displayName={selectedResponse.subcontractor?.full_name ?? 'Unknown'}
+                                companyName={selectedResponse.subcontractor?.company_name}
+                              />
+                            </h3>
+                          ) : (
+                            <>
+                              <h3 className="font-bold text-lg">{selectedResponse.subcontractor?.full_name}</h3>
+                              {selectedResponse.subcontractor?.company_name && (
+                                <p className="text-sm text-muted-foreground">{selectedResponse.subcontractor.company_name}</p>
+                              )}
+                            </>
                           )}
                         </div>
                         <div className="flex items-center gap-2">

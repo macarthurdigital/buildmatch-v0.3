@@ -108,7 +108,7 @@ export default function BuilderJobDetail() {
 					</div>
 					<TabsContent value="overview" className="mt-4">
 						<div className="grid min-w-0 gap-6 lg:grid-cols-3 ">
-							<div className="min-w-0 space-y-6 lg:col-span-2 ">
+							<div className="min-w-0 space-y-6 lg:col-span-2 h-[calc(100vh-20rem)] overflow-y-auto py-2">
 								<JobOverviewCard job={data.job} />
 
 								{(data.job.status === "in_progress" ||
@@ -165,6 +165,7 @@ export default function BuilderJobDetail() {
 										jobId={data.job.id}
 										jobTitle={data.job.title}
 										otherPartyName={data.acceptedBid.subcontractor.full_name}
+										otherPartyProfileId={data.acceptedBid.subcontractor_id}
 										userType="builder"
 										hasSubmittedReview={!!data.myReview}
 										isReviewVisible={data.myReview?.is_visible ?? false}

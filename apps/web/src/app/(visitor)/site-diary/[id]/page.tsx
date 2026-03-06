@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { usePdfDownload } from '@/hooks/usePdfDownload';
+import { BuilderProfileLink } from '@/components/profile/BuilderProfileLink';
 
 interface ShareData {
   id: string;
@@ -25,6 +26,7 @@ interface ShareData {
     state: string;
   };
   builder: {
+    id?: string;
     full_name: string;
     company_name: string | null;
   };
@@ -120,7 +122,9 @@ export default function SharedSiteDiary() {
           end_date: shareRow.end_date,
           client_name: shareRow.client_name,
           project: project || { name: '', address: '', suburb: '', state: '' },
-          builder: builder || { full_name: '', company_name: null },
+          builder: builder
+            ? { id: shareRow.builder_id, ...builder }
+            : { full_name: '', company_name: null },
         };
 
         setShareData(shareData);
@@ -301,7 +305,15 @@ export default function SharedSiteDiary() {
               </div>
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4" />
-                {shareData.builder.company_name || shareData.builder.full_name}
+                {shareData.builder.id ? (
+                  <BuilderProfileLink
+                    profileId={shareData.builder.id}
+                    displayName={shareData.builder.company_name || shareData.builder.full_name}
+                    companyName={shareData.builder.company_name ? shareData.builder.full_name : null}
+                  />
+                ) : (
+                  shareData.builder.company_name || shareData.builder.full_name
+                )}
               </div>
             </div>
           </div>
@@ -419,7 +431,16 @@ export default function SharedSiteDiary() {
           <Separator className="my-8 print:my-4" />
           <div className="text-center text-sm text-muted-foreground print:text-xs">
             <p>Site Diary Report generated on {format(new Date(), 'PPP')}</p>
-            <p>Prepared by {shareData.builder.company_name || shareData.builder.full_name}</p>
+            <p>Prepared by {shareData.builder.id ? (
+              <BuilderProfileLink
+                profileId={shareData.builder.id}
+                displayName={shareData.builder.company_name || shareData.builder.full_name}
+                companyName={shareData.builder.company_name ? shareData.builder.full_name : null}
+                className="text-primary hover:underline"
+              />
+            ) : (
+              shareData.builder.company_name || shareData.builder.full_name
+            )}</p>
           </div>
         </div>
       </div>

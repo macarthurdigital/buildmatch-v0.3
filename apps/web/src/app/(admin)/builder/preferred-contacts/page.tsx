@@ -32,6 +32,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 const MAX_VISIBLE_TRADES = 2;
 
@@ -625,7 +626,13 @@ export default function PreferredContacts() {
 										<div className="min-w-0 flex-1">
 											<div className="flex flex-wrap items-center gap-2">
 												<CardTitle className="text-lg">
-													{contact.subcontractor?.full_name}
+													<SubcontractorProfileLink
+														profileId={contact.subcontractor_id}
+														displayName={
+															contact.subcontractor?.full_name ?? "Subcontractor"
+														}
+														companyName={contact.subcontractor?.company_name}
+													/>
 												</CardTitle>
 												<ProfileRatingBadge
 													avgRating={
@@ -643,7 +650,11 @@ export default function PreferredContacts() {
 											</div>
 											{contact.subcontractor?.company_name && (
 												<p className="text-muted-foreground text-sm">
-													{contact.subcontractor.company_name}
+													<SubcontractorProfileLink
+														profileId={contact.subcontractor_id}
+														displayName={contact.subcontractor.company_name}
+														className="text-muted-foreground hover:text-primary"
+													/>
 												</p>
 											)}
 										</div>

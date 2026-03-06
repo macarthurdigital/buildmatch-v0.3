@@ -15,7 +15,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
-import BuilderProfileDialog from "@/components/profile/BuilderProfileDialog";
+import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -388,32 +388,34 @@ export default function SubcontractorJobs() {
 													{job.builder && (
 														<span className="flex items-center gap-1">
 															<Building className="h-4 w-4" />
-															<BuilderProfileDialog
-																builderProfileId={job.builder_id}
-																trigger={
-																	<span className="inline-flex cursor-pointer items-center gap-2">
-																		<span className="hover:underline">
-																			{job.builder.company_name ||
-																				job.builder.full_name}
-																		</span>
-																		<ProfileRatingBadge
-																			avgRating={
-																				builderRatings.get(job.builder_id)
-																					?.avgRating || 0
-																			}
-																			totalReviews={
-																				builderRatings.get(job.builder_id)
-																					?.totalReviews || 0
-																			}
-																			size="sm"
-																			showCount={false}
-																			profileId={job.builder_id}
-																			profileName={
-																				job.builder.company_name ||
-																				job.builder.full_name
-																			}
-																		/>
-																	</span>
+															<BuilderProfileLink
+																profileId={job.builder_id}
+																displayName={
+																	job.builder.company_name ||
+																	job.builder.full_name
+																}
+																companyName={
+																	job.builder.company_name
+																		? job.builder.full_name
+																		: null
+																}
+																className="text-sm"
+															/>
+															<ProfileRatingBadge
+																avgRating={
+																	builderRatings.get(job.builder_id)
+																		?.avgRating || 0
+																}
+																totalReviews={
+																	builderRatings.get(job.builder_id)
+																		?.totalReviews || 0
+																}
+																size="sm"
+																showCount={false}
+																profileId={job.builder_id}
+																profileName={
+																	job.builder.company_name ||
+																	job.builder.full_name
 																}
 															/>
 														</span>

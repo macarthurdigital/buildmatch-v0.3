@@ -20,6 +20,7 @@ import { validateFile } from '@/lib/fileValidation';
 import { TRADE_TYPE_LABELS } from '@/lib/types';
 import type { TradeType } from '@/lib/types';
 import type { BuilderProject } from '@/lib/projectTypes';
+import { SubcontractorProfileLink } from '@/components/profile/SubcontractorProfileLink';
 import { Upload, X, Loader2, FileText, Plus, Users, MapPin, Clock, Shield, Eye, Lock, ListOrdered, Trash2 } from 'lucide-react';
 
 const PRICING_TYPES = [
@@ -664,8 +665,13 @@ export default function PostTender() {
                       onCheckedChange={() => toggleInvite(pc.subcontractor_id)}
                     />
                     <div>
-                      <p className="text-sm font-medium">{pc.profile.full_name}</p>
-                      {pc.profile.company_name && <p className="text-xs text-muted-foreground">{pc.profile.company_name}</p>}
+                      <p className="text-sm font-medium">
+                        <SubcontractorProfileLink
+                          profileId={pc.profile.id}
+                          displayName={pc.profile.full_name}
+                          companyName={pc.profile.company_name}
+                        />
+                      </p>
                     </div>
                   </label>
                 ))}

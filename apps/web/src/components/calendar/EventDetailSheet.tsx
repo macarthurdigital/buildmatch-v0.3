@@ -4,6 +4,7 @@ import { Calendar, Clock, MapPin, Pencil, Trash2, Briefcase, User, Truck, FileTe
 import { parseLocalDateString } from '@/components/site-visits/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { SubcontractorProfileLink } from '@/components/profile/SubcontractorProfileLink';
 import {
   Sheet,
   SheetContent,
@@ -167,8 +168,19 @@ export default function EventDetailSheet({
                 <div className={detailRow}>
                   <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <span>
-                    {data.subcontractor.full_name}
-                    {data.subcontractor.company_name && ` (${data.subcontractor.company_name})`}
+                    {data.subcontractor.id ? (
+                      <SubcontractorProfileLink
+                        profileId={data.subcontractor.id}
+                        displayName={data.subcontractor.full_name ?? 'Subcontractor'}
+                        companyName={data.subcontractor.company_name}
+                        className="text-sm"
+                      />
+                    ) : (
+                      <>
+                        {data.subcontractor.full_name}
+                        {data.subcontractor.company_name && ` (${data.subcontractor.company_name})`}
+                      </>
+                    )}
                   </span>
                 </div>
               )}
@@ -195,8 +207,19 @@ export default function EventDetailSheet({
                 <div className={detailRow}>
                   <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <span>
-                    {data.accepted_subcontractor.full_name}
-                    {data.accepted_subcontractor.company_name && ` (${data.accepted_subcontractor.company_name})`}
+                    {data.accepted_subcontractor.id ? (
+                      <SubcontractorProfileLink
+                        profileId={data.accepted_subcontractor.id}
+                        displayName={data.accepted_subcontractor.full_name ?? 'Subcontractor'}
+                        companyName={data.accepted_subcontractor.company_name}
+                        className="text-sm"
+                      />
+                    ) : (
+                      <>
+                        {data.accepted_subcontractor.full_name}
+                        {data.accepted_subcontractor.company_name && ` (${data.accepted_subcontractor.company_name})`}
+                      </>
+                    )}
                   </span>
                 </div>
               )}

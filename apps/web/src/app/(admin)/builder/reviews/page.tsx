@@ -31,6 +31,7 @@ import {
 	SUBCONTRACTOR_REVIEW_CATEGORIES,
 	type SubcontractorReviewCategory,
 } from "@/lib/types";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 type ReviewWithDetails = Review & { job?: Job; reviewee?: PublicProfile };
 type CompletedJob = Job & {
@@ -217,7 +218,16 @@ export default function BuilderReviews() {
 											<div>
 												<p className="font-medium">{job.title}</p>
 												<p className="text-muted-foreground text-sm">
-													Completed by {subcontractor?.full_name}
+													Completed by{" "}
+													{subcontractor?.id ? (
+														<SubcontractorProfileLink
+															profileId={subcontractor.id}
+															displayName={subcontractor.full_name ?? "Subcontractor"}
+															companyName={subcontractor.company_name}
+														/>
+													) : (
+														subcontractor?.full_name
+													)}
 												</p>
 											</div>
 											<Button size="sm" onClick={() => setSelectedJob(job)}>
@@ -236,7 +246,21 @@ export default function BuilderReviews() {
 						<CardHeader>
 							<CardTitle>Review for {selectedJob.title}</CardTitle>
 							<p className="text-muted-foreground text-sm">
-								Rate {selectedJob.accepted_bid[0]?.subcontractor?.full_name}{" "}
+								Rate{" "}
+								{selectedJob.accepted_bid[0]?.subcontractor?.id ? (
+									<SubcontractorProfileLink
+										profileId={selectedJob.accepted_bid[0].subcontractor.id}
+										displayName={
+											selectedJob.accepted_bid[0].subcontractor.full_name ??
+											"Subcontractor"
+										}
+										companyName={
+											selectedJob.accepted_bid[0].subcontractor.company_name
+										}
+									/>
+								) : (
+									selectedJob.accepted_bid[0]?.subcontractor?.full_name
+								)}{" "}
 								across 4 categories
 							</p>
 						</CardHeader>
@@ -386,7 +410,17 @@ export default function BuilderReviews() {
 												</div>
 												<div>
 													<p className="font-medium">
-														{review.reviewee?.full_name}
+														{review.reviewee?.id ? (
+															<SubcontractorProfileLink
+																profileId={review.reviewee.id}
+																displayName={
+																	review.reviewee.full_name ?? "Subcontractor"
+																}
+																companyName={review.reviewee.company_name}
+															/>
+														) : (
+															review.reviewee?.full_name
+														)}
 													</p>
 													<p className="text-muted-foreground text-sm">
 														{review.job?.title}

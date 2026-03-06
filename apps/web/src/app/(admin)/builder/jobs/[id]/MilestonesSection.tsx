@@ -10,6 +10,7 @@ import MilestoneList, {
 } from "@/components/milestones/MilestoneList";
 import type { BidWithSubcontractor } from "./types";
 import type { Job } from "@/lib/types";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 interface MilestonesSectionProps {
 	job: Job;
@@ -48,8 +49,12 @@ export function MilestonesSection({
 				<CardTitle className="text-lg">Payment Milestones</CardTitle>
 				<CardDescription>
 					Review completed work and release payments for{" "}
-					{acceptedBid.subcontractor.full_name}. You have 48 hours to approve
-					or dispute each milestone.
+					<SubcontractorProfileLink
+						profileId={acceptedBid.subcontractor_id}
+						displayName={acceptedBid.subcontractor.full_name ?? "Subcontractor"}
+						companyName={acceptedBid.subcontractor.company_name}
+					/>
+					. You have 48 hours to approve or dispute each milestone.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>

@@ -6,8 +6,10 @@ import {
 	FileText,
 	MessageSquare,
 	Star,
+	User,
 	XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -15,7 +17,7 @@ import {
 	GSTRegistrationBadge,
 } from "@/components/gst-breakdown";
 import ProposedMilestonesList from "@/components/milestones/ProposedMilestonesList";
-import SubcontractorProfileDialog from "@/components/profile/SubcontractorProfileDialog";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -156,16 +158,14 @@ export function BidCard({
 				<div className="min-w-0 flex-1">
 					{/* Name Row with Rating */}
 					<div className="mb-1 flex flex-wrap items-center gap-1.5 sm:gap-2">
-						<SubcontractorProfileDialog
+						<SubcontractorProfileLink
 							profileId={bid.subcontractor_id}
-							profileName={bid.subcontractor.full_name}
-							companyName={bid.subcontractor.company_name}
-							trigger={
-								<button className="max-w-[180px] truncate text-left font-medium text-foreground text-sm transition-colors hover:text-primary hover:underline sm:max-w-none sm:text-base">
-									{bid.subcontractor.full_name}
-								</button>
-							}
-						/>
+							displayName={bid.subcontractor.full_name ?? "Subcontractor"}
+							companyName={null}
+							className="max-w-[180px] truncate text-left text-sm sm:max-w-none sm:text-base"
+						>
+							<span className="font-medium">{bid.subcontractor.full_name}</span>
+						</SubcontractorProfileLink>
 						<div className="flex items-center gap-1 text-amber-500">
 							<Star className="h-3 w-3 fill-current" />
 							<span className="text-xs">
@@ -192,9 +192,20 @@ export function BidCard({
 					{/* Company Name */}
 					{bid.subcontractor.company_name && (
 						<p className="mb-2 truncate text-muted-foreground text-xs sm:text-sm">
-							{bid.subcontractor.company_name}
+							<SubcontractorProfileLink
+								profileId={bid.subcontractor_id}
+								displayName={bid.subcontractor.company_name}
+								className="text-muted-foreground hover:text-primary"
+							/>
 						</p>
 					)}
+					<Link
+						href={`/builder/subcontractor/${bid.subcontractor_id}` as any}
+						className="mb-2 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+					>
+						<User className="h-4 w-4" />
+						View full profile
+					</Link>
 
 					{/* Price & Days - Compact Row */}
 					<div className="flex flex-col gap-0.5">

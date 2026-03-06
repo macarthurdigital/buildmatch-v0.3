@@ -6,6 +6,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Conversation } from "@/hooks/useChat";
 import { cn } from "@/lib/utils";
+import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
+import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 interface ConversationListProps {
 	conversations: Conversation[];
@@ -71,14 +73,42 @@ export default function ConversationList({
 								<div className="flex min-w-0 items-start justify-between gap-2">
 									<div className="min-w-0 flex-1 overflow-hidden">
 										<div className="flex min-w-0 items-center gap-2">
-											<span
-												className={cn(
-													"block truncate font-medium",
-													selectedId === conv.id && "font-semibold",
-												)}
-											>
-												{conv.other_user?.full_name || "Unknown User"}
-											</span>
+											{conv.other_user?.id && userRole ? (
+												userRole === "builder" ? (
+													<SubcontractorProfileLink
+														profileId={conv.other_user.id}
+														displayName={
+															conv.other_user.full_name || "Unknown User"
+														}
+														companyName={conv.other_user.company_name}
+														className={cn(
+															"block truncate font-medium",
+															selectedId === conv.id && "font-semibold",
+														)}
+													/>
+												) : (
+													<BuilderProfileLink
+														profileId={conv.other_user.id}
+														displayName={
+															conv.other_user.full_name || "Unknown User"
+														}
+														companyName={conv.other_user.company_name}
+														className={cn(
+															"block truncate font-medium",
+															selectedId === conv.id && "font-semibold",
+														)}
+													/>
+												)
+											) : (
+												<span
+													className={cn(
+														"block truncate font-medium",
+														selectedId === conv.id && "font-semibold",
+													)}
+												>
+													{conv.other_user?.full_name || "Unknown User"}
+												</span>
+											)}
 											{(conv.unread_count ?? 0) > 0 && (
 												<Badge
 													variant="default"
@@ -90,7 +120,23 @@ export default function ConversationList({
 										</div>
 										{conv.other_user?.company_name && (
 											<p className="truncate text-muted-foreground text-xs">
-												{conv.other_user.company_name}
+												{conv.other_user.id && userRole ? (
+													userRole === "builder" ? (
+														<SubcontractorProfileLink
+															profileId={conv.other_user.id}
+															displayName={conv.other_user.company_name}
+															className="text-muted-foreground hover:text-primary text-xs"
+														/>
+													) : (
+														<BuilderProfileLink
+															profileId={conv.other_user.id}
+															displayName={conv.other_user.company_name}
+															className="text-muted-foreground hover:text-primary text-xs"
+														/>
+													)
+												) : (
+													conv.other_user.company_name
+												)}
 											</p>
 										)}
 										{conv.job && (

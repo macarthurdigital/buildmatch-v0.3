@@ -40,6 +40,7 @@ import { getBidTotalAmount } from "@/lib/bid-utils";
 interface CompletedJobForReview {
 	job: Job;
 	builderName: string;
+	builderId?: string;
 	hasReviewed: boolean;
 }
 
@@ -82,7 +83,7 @@ export default function SubcontractorDashboard() {
 				.eq("status", "open")
 				.order("created_at", { ascending: false })
 				.limit(5);
-			if (jobsData) setAvailableJobs(jobsData as Job[]);
+			if (jobsData) setAvailableJobs(jobsData as unknown as Job[]);
 
 			const { data: bidsData } = await supabase
 				.from("bids")
@@ -90,7 +91,7 @@ export default function SubcontractorDashboard() {
 				.eq("subcontractor_id", profile.id)
 				.order("created_at", { ascending: false })
 				.limit(5);
-			if (bidsData) setMyBids(bidsData as (Bid & { job: Job })[]);
+			if (bidsData) setMyBids(bidsData as unknown as (Bid & { job: Job })[]);
 
 			// Fetch accepted bids (in progress jobs)
 			const { data: acceptedBidsData } = await supabase
@@ -104,7 +105,7 @@ export default function SubcontractorDashboard() {
 			if (acceptedBidsData) {
 				const activeJobsWithMilestones: AcceptedJobWithMilestones[] = [];
 
-				for (const bid of acceptedBidsData as (Bid & { job: Job })[]) {
+				for (const bid of acceptedBidsData as unknown as (Bid & { job: Job })[]) {
 					if (
 						bid.job?.status === "in_progress" ||
 						bid.job?.status === "completed"
@@ -170,6 +171,7 @@ export default function SubcontractorDashboard() {
 							bid.job?.builder?.company_name ||
 							bid.job?.builder?.full_name ||
 							"Builder",
+						builderId: bid.job?.builder?.id ?? bid.job?.builder_id,
 						hasReviewed: false,
 					}));
 
