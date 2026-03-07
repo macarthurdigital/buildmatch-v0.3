@@ -116,17 +116,20 @@ export default function BuilderJobDetail() {
 									<JobDefectsSection jobId={data.job.id} />
 								)}
 
-								<MilestonesSection
-									job={data.job}
-									acceptedBid={data.acceptedBid}
-									milestones={data.milestones}
-									onApprove={data.handleApproveMilestone}
-									onApproveAndPay={data.handleApproveAndPayMilestone}
-									onDispute={data.handleDisputeMilestone}
-									onPay={data.handlePayMilestone}
-									onRefund={data.handleRefundMilestone}
-									loading={data.processingMilestone}
-								/>
+						<MilestonesSection
+							job={data.job}
+							acceptedBid={data.acceptedBid}
+							milestones={data.milestones}
+							onApprove={data.handleApproveMilestone}
+							onApproveAndPay={data.handleApproveAndPayMilestone}
+							onDispute={data.handleDisputeMilestone}
+							onPay={data.handlePayMilestone}
+							onRefund={data.handleRefundMilestone}
+							loading={data.processingMilestone}
+							processingMilestoneId={data.processingMilestoneId}
+							milestonePaymentError={data.milestonePaymentError}
+							onDismissPaymentError={data.handleDismissMilestonePaymentError}
+						/>
 
 								<HourlyJobSection
 									job={data.job}

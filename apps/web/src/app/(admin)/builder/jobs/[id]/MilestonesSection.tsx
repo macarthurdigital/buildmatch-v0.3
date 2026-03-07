@@ -22,6 +22,9 @@ interface MilestonesSectionProps {
 	onPay: (milestone: JobMilestone) => void;
 	onRefund: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
 	loading: boolean;
+	processingMilestoneId?: string | null;
+	milestonePaymentError?: { id: string; message: string } | null;
+	onDismissPaymentError?: () => void;
 }
 
 export function MilestonesSection({
@@ -34,6 +37,9 @@ export function MilestonesSection({
 	onPay,
 	onRefund,
 	loading,
+	processingMilestoneId,
+	milestonePaymentError,
+	onDismissPaymentError,
 }: MilestonesSectionProps) {
 	if (
 		!acceptedBid ||
@@ -58,16 +64,19 @@ export function MilestonesSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<MilestoneList
-					milestones={milestones}
-					userType="builder"
-					onApprove={onApprove}
-					onApproveAndPay={onApproveAndPay}
-					onDispute={onDispute}
-					onPay={onPay}
-					onRefund={onRefund}
-					loading={loading}
-				/>
+			<MilestoneList
+				milestones={milestones}
+				userType="builder"
+				onApprove={onApprove}
+				onApproveAndPay={onApproveAndPay}
+				onDispute={onDispute}
+				onPay={onPay}
+				onRefund={onRefund}
+				loading={loading}
+				processingMilestoneId={processingMilestoneId}
+				milestonePaymentError={milestonePaymentError}
+				onDismissPaymentError={onDismissPaymentError}
+			/>
 			</CardContent>
 		</Card>
 	);

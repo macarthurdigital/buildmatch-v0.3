@@ -83,6 +83,8 @@ export function useBuilderJobDetail(id: string | undefined) {
 	const [loading, setLoading] = useState(true);
 	const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 	const [processingMilestone, setProcessingMilestone] = useState(false);
+	const [processingMilestoneId, setProcessingMilestoneId] = useState<string | null>(null);
+	const [milestonePaymentError, setMilestonePaymentError] = useState<{ id: string; message: string } | null>(null);
 	const [processingSiteVisit, setProcessingSiteVisit] = useState(false);
 	const [processingTimeLog, setProcessingTimeLog] = useState(false);
 	const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
@@ -291,6 +293,16 @@ export function useBuilderJobDetail(id: string | undefined) {
 	}, [id, profile?.id, fetchJobDetails]);
 
 	useJobRealtimeUpdates(id, fetchJobDetails, !loading && !!job);
+
+	// When the milestone we're waiting on goes to "paid", clear the processing state.
+	useEffect(() => {
+		if (!processingMilestoneId) return;
+		const m = milestones.find((m) => m.id === processingMilestoneId);
+		if (m?.status === "paid") {
+			setProcessingMilestoneId(null);
+			setMilestonePaymentError(null);
+		}
+	}, [milestones, processingMilestoneId]);
 
 	useEffect(() => {
 		if (id && profile) fetchPendingRefundRequests();
@@ -672,6 +684,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 	const handleApproveAndPayMilestone = useCallback(
 		async (milestone: JobMilestone) => {
 			setProcessingMilestone(true);
+			setProcessingMilestoneId(milestone.id);
 			try {
 				// 1. Approve the milestone (required before create payment intent)
 				const { error: updateError } = await supabase
@@ -778,26 +791,28 @@ export function useBuilderJobDetail(id: string | undefined) {
 					}
 				}
 
-				toast({
-					title: "Work approved and payment released",
-					description: `$${milestone.amount.toLocaleString()} for "${milestone.title}"`,
-				});
-				fetchJobDetails();
-			} catch (error: any) {
-				logger.error("Error approving and paying milestone:", error);
-				toast({
-					title: "Error",
-					description: error.message,
-					variant: "destructive",
-				});
-			} finally {
-				setProcessingMilestone(false);
-			}
-		},
-		[milestones, bids, job, id, fetchJobDetails],
-	);
+			toast({
+				title: "Work approved and payment released",
+				description: `$${milestone.amount.toLocaleString()} for "${milestone.title}"`,
+			});
+			fetchJobDetails();
+		} catch (error: any) {
+			logger.error("Error approving and paying milestone:", error);
+			setProcessingMilestoneId(null);
+			setMilestonePaymentError({ id: milestone.id, message: error.message });
+			toast({
+				title: "Payment Failed",
+				description: error.message,
+				variant: "destructive",
+			});
+		} finally {
+			setProcessingMilestone(false);
+		}
+	},
+	[milestones, bids, job, id, fetchJobDetails],
+);
 
-	const handleDisputeMilestone = useCallback(
+const handleDisputeMilestone = useCallback(
 		async (milestone: JobMilestone) => {
 			setProcessingMilestone(true);
 			try {
@@ -971,6 +986,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 	const handlePayMilestone = useCallback(
 		async (milestone: JobMilestone) => {
 			setProcessingMilestone(true);
+			setProcessingMilestoneId(milestone.id);
 			try {
 				// Get payment intent for this milestone
 				let { data: paymentIntent } = await (supabase as any)
@@ -1080,25 +1096,27 @@ export function useBuilderJobDetail(id: string | undefined) {
 					}
 				}
 
-				toast({
-					title: "Payment Released",
-					description: `$${milestone.amount.toLocaleString()} paid for "${milestone.title}"`,
-				});
+			toast({
+				title: "Payment Released",
+				description: `$${milestone.amount.toLocaleString()} paid for "${milestone.title}"`,
+			});
 
-				fetchJobDetails();
-			} catch (error: any) {
-				logger.error("Error paying milestone:", error);
-				toast({
-					title: "Error",
-					description: error.message,
-					variant: "destructive",
-				});
-			} finally {
-				setProcessingMilestone(false);
-			}
-		},
-		[milestones, bids, job, id, profile?.id, fetchJobDetails],
-	);
+			fetchJobDetails();
+		} catch (error: any) {
+			logger.error("Error paying milestone:", error);
+			setProcessingMilestoneId(null);
+			setMilestonePaymentError({ id: milestone.id, message: error.message });
+			toast({
+				title: "Payment Failed",
+				description: error.message,
+				variant: "destructive",
+			});
+		} finally {
+			setProcessingMilestone(false);
+		}
+	},
+	[milestones, bids, job, id, profile?.id, fetchJobDetails],
+);
 
 	/** Sum of approved time log amounts for display and eligibility */
 	const getApprovedTimeLogsTotal = useCallback(
@@ -1530,6 +1548,8 @@ export function useBuilderJobDetail(id: string | undefined) {
 		subcontractorRatings,
 		loading,
 		processingMilestone,
+		processingMilestoneId,
+		milestonePaymentError,
 		processingSiteVisit,
 		processingTimeLog,
 		myReview,
@@ -1561,6 +1581,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 		handleRefundHourly,
 		confirmRefund,
 		handlePayMilestone,
+		handleDismissMilestonePaymentError: () => setMilestonePaymentError(null),
 		getApprovedTimeLogsTotal,
 		handlePayHourly,
 		handleAcceptSiteVisit,

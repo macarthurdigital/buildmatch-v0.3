@@ -13,6 +13,7 @@ import {
 	DollarSign,
 	Hammer,
 	Info,
+	Loader2,
 	Timer,
 	X,
 	XCircle,
@@ -70,6 +71,9 @@ interface MilestoneListProps {
 	onPay?: (milestone: JobMilestone) => void;
 	onRefund?: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
 	loading?: boolean;
+	processingMilestoneId?: string | null;
+	milestonePaymentError?: { id: string; message: string } | null;
+	onDismissPaymentError?: () => void;
 }
 
 const statusConfig = {
@@ -221,6 +225,9 @@ export default function MilestoneList({
 	onPay,
 	onRefund,
 	loading = false,
+	processingMilestoneId,
+	milestonePaymentError,
+	onDismissPaymentError,
 }: MilestoneListProps) {
 	const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
 	const [signedPhotos, setSignedPhotos] = useState<Record<string, string[]>>(
@@ -335,6 +342,64 @@ export default function MilestoneList({
 				{milestones
 					.sort((a, b) => a.order_index - b.order_index)
 					.map((milestone, index) => {
+						const isProcessing =
+							processingMilestoneId === milestone.id &&
+							milestone.status !== "paid";
+						const hasError = milestonePaymentError?.id === milestone.id;
+
+						if (isProcessing) {
+							return (
+								<Card key={milestone.id} className="min-w-0 overflow-hidden">
+									<CardContent className="flex items-center gap-3 p-4">
+										<div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+											<Loader2 className="h-4 w-4 animate-spin text-primary" />
+										</div>
+										<div className="flex-1 min-w-0">
+											<p className="font-medium">{milestone.title}</p>
+											<p className="text-sm text-muted-foreground animate-pulse">
+												Processing payment — please wait…
+											</p>
+										</div>
+										<span className="font-semibold text-green-600 shrink-0">
+											${milestone.amount.toLocaleString()}
+										</span>
+									</CardContent>
+								</Card>
+							);
+						}
+
+						if (hasError) {
+							return (
+								<Card key={milestone.id} className="min-w-0 overflow-hidden border-destructive/50 bg-destructive/5">
+									<CardContent className="flex items-start gap-3 p-4">
+										<div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-destructive/10">
+											<XCircle className="h-4 w-4 text-destructive" />
+										</div>
+										<div className="flex-1 min-w-0">
+											<p className="font-medium">{milestone.title}</p>
+											<p className="text-sm text-destructive">
+												Payment failed: {milestonePaymentError.message}
+											</p>
+										</div>
+										<div className="flex flex-col items-end gap-2 shrink-0">
+											<span className="font-semibold">
+												${milestone.amount.toLocaleString()}
+											</span>
+											{onDismissPaymentError && (
+												<Button
+													size="sm"
+													variant="outline"
+													onClick={onDismissPaymentError}
+												>
+													Dismiss
+												</Button>
+											)}
+										</div>
+									</CardContent>
+								</Card>
+							);
+						}
+
 						const config = statusConfig[milestone.status];
 						const StatusIcon = config.icon;
 
