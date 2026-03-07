@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { logger } from "@/lib/logger";
 import type { Job, Review } from "@/lib/types";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
 import type { TimeLog } from "@/components/time-tracking/TimeLogList";
@@ -144,7 +145,7 @@ export async function fetchBuilderJobDetail(
 				0,
 				originalDollars - totalRefunded,
 			);
-		}
+		} 
 	}
 
 	// Split reviews into mine vs other
@@ -178,6 +179,10 @@ export async function getCachedBuilderJobDetail(
 ): Promise<BuilderJobDetailInitialData | null> {
 	const cached = unstable_cache(
 		async () => {
+			logger.debug("[getCachedBuilderJobDetail] cache miss, fetching", {
+				jobId,
+				profileId,
+			});
 			const supabase = await createServerSupabaseClient();
 			return fetchBuilderJobDetail(supabase, jobId, profileId);
 		},
@@ -186,8 +191,19 @@ export async function getCachedBuilderJobDetail(
 	);
 
 	try {
-		return await cached();
-	} catch {
+		const result = await cached();
+		const hasJob = result?.job != null;
+		logger.debug("[getCachedBuilderJobDetail] result", {
+			jobId,
+			hasData: hasJob,
+			bidsCount: result?.bids?.length ?? 0,
+		});
+		return result;
+	} catch (err) {
+		logger.debug("[getCachedBuilderJobDetail] error, returning null", {
+			jobId,
+			error: err instanceof Error ? err.message : String(err),
+		});
 		// If Supabase is unavailable or returns an error, fall back to client fetch.
 		return null;
 	}

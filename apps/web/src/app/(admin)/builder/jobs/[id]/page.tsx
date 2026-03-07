@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { logger } from "@/lib/logger";
 import { getCachedBuilderJobDetail } from "./getBuilderJobDetail";
 import BuilderJobDetailClient from "./BuilderJobDetailClient";
 
@@ -40,6 +41,11 @@ export default async function BuilderJobDetailPage({
 	}
 
 	const initialData = await getCachedBuilderJobDetail(jobId, profile.id);
+
+	logger.debug("[BuilderJobDetailPage] passing initialData to client", {
+		jobId,
+		hasData: initialData?.job != null,
+	});
 
 	return <BuilderJobDetailClient jobId={jobId} initialData={initialData} />;
 }
