@@ -152,4 +152,18 @@ export async function ensureStripeInvoiceInDepot(
 		ownerTypes: ["builder", "subcontractor"],
 		subFolderCreatedBy: bid?.subcontractor_id ?? undefined,
 	});
+
+	// Also show in Project Documents > Invoices tab (job_document_assignments)
+	const documentId = `stripe-invoice-${piRow.id}`;
+	await admin.from("job_document_assignments").upsert(
+		{
+			job_id: piRow.job_id,
+			document_id: documentId,
+			document_name: fileName,
+			document_url: fileUrl,
+			document_type: "invoice",
+			assigned_by: job.builder_id,
+		},
+		{ onConflict: "job_id,document_id" }
+	);
 }
