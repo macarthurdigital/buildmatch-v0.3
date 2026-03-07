@@ -238,7 +238,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={otherPortalPath} onClick={() => setOpenMobile(false)}>
+                  <Link href={otherPortalPath} prefetch={false} onClick={() => setOpenMobile(false)}>
                     {type === "builder" ? (
                       <HardHat className="size-4" />
                     ) : (

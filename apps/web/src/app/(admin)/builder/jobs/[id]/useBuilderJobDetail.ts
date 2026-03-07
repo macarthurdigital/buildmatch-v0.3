@@ -85,7 +85,11 @@ export function useBuilderJobDetail(
 	const [approvingCompletion, setApprovingCompletion] = useState(false);
 	const [subcontractorRatings, setSubcontractorRatings] = useState<
 		Map<string, { avgRating: number; totalReviews: number }>
-	>(new Map());
+	>(() =>
+		initialData?.subcontractorRatings
+			? new Map(Object.entries(initialData.subcontractorRatings))
+			: new Map(),
+	);
 	const [loading, setLoading] = useState(initialData == null);
 	const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 	const [processingMilestone, setProcessingMilestone] = useState(false);
@@ -119,7 +123,7 @@ export function useBuilderJobDetail(
 	const [refundableRemainingByStripePiId, setRefundableRemainingByStripePiId] =
 		useState<Record<string, number>>(initialData?.refundableRemainingByStripePiId ?? {});
 	const [pendingRefundRequestsCount, setPendingRefundRequestsCount] =
-		useState(0);
+		useState(initialData?.pendingRefundRequestsCount ?? 0);
 	const [refundRequestsDialogOpen, setRefundRequestsDialogOpen] =
 		useState(false);
 	const [paymentMethodRequiredOpen, setPaymentMethodRequiredOpen] =
@@ -132,145 +136,147 @@ export function useBuilderJobDetail(
 	const fetchJobDetails = useCallback(async () => {
 		if (!id) return;
 		try {
-			const { data: jobData } = await supabase
-				.from("jobs")
-				.select("*")
-				.eq("id", id)
-				.maybeSingle();
+			// Run all independent queries in parallel to avoid sequential waterfall.
+			// SECURITY: Only select public-safe fields from subcontractor profiles.
+			// Do NOT select: email, phone, abn, referred_by (sensitive fields).
+			const [
+				{ data: jobData },
+				{ data: bidsData },
+				{ data: milestonesData },
+				{ data: visitsData },
+				{ data: timeLogsData },
+				{ data: completionData },
+				{ data: allPis },
+				{ data: reviewsData },
+				{ data: variationsData },
+			] = await Promise.all([
+				supabase.from("jobs").select("*").eq("id", id).maybeSingle(),
 
-			if (jobData) setJob(jobData as unknown as Job);
+				supabase
+					.from("bids")
+					.select(
+						"*, subcontractor:profiles!bids_subcontractor_id_fkey(id, full_name, company_name, role, subcontractor_profile:subcontractor_profiles(id, trades, years_experience, hourly_rate, bio, service_areas, is_gst_registered)), bid_milestones(*), bid_rate_items(*)",
+					)
+					.eq("job_id", id)
+					.order("created_at", { ascending: false }),
 
-			// SECURITY: Only select public-safe fields from subcontractor profiles
-			// Do NOT select: email, phone, abn, referred_by (sensitive fields)
-			const { data: bidsData } = await supabase
-				.from("bids")
-				.select(
-					"*, subcontractor:profiles!bids_subcontractor_id_fkey(id, full_name, company_name, role, subcontractor_profile:subcontractor_profiles(id, trades, years_experience, hourly_rate, bio, service_areas, is_gst_registered)), bid_milestones(*), bid_rate_items(*)",
-				)
-				.eq("job_id", id)
-				.order("created_at", { ascending: false });
-
-			if (bidsData) {
-				setBids(bidsData as unknown as BidWithSubcontractor[]);
-
-				// Fetch ratings for all subcontractors
-				const subcontractorIds = bidsData.map((b: any) => b.subcontractor_id);
-				const ratings = await fetchProfileRatings(subcontractorIds);
-				setSubcontractorRatings(ratings);
-			}
-
-			// Fetch milestones
-			const { data: milestonesData } = await supabase
-				.from("job_milestones")
-				.select("*")
-				.eq("job_id", id)
-				.order("order_index", { ascending: true });
-
-			if (milestonesData) setMilestones(milestonesData as JobMilestone[]);
-
-			// Fetch site visit requests
-			const { data: visitsData } = await supabase
-				.from("site_visit_requests")
-				.select(
-					"*, subcontractor:profiles!site_visit_requests_subcontractor_id_fkey(id, full_name, company_name)",
-				)
-				.eq("job_id", id)
-				.order("created_at", { ascending: false });
-
-			if (visitsData)
-				setSiteVisits(visitsData as unknown as SiteVisitWithSubcontractor[]);
-
-			// Fetch time logs for hourly jobs
-			const { data: timeLogsData } = await supabase
-				.from("time_logs")
-				.select("*")
-				.eq("job_id", id)
-				.order("work_date", { ascending: false });
-
-			if (timeLogsData) setTimeLogs(timeLogsData as TimeLog[]);
-
-			// Fetch hourly job completion request (if any)
-			const { data: completionData } = await supabase
-				.from("job_completion_requests")
-				.select("*")
-				.eq("job_id", id)
-				.maybeSingle();
-			setCompletionRequest(completionData || null);
-
-			// Fetch all payment intents for this job (hourly + milestones) for refund remaining
-		const { data: allPis } = await (supabase as any)
-			.from("payment_intents")
-			.select("id, stripe_payment_intent_id, status, amount, milestone_id, updated_at")
-			.eq("job_id", id);
-		const piList = (allPis ?? []) as {
-			id: string;
-			stripe_payment_intent_id: string;
-			status: string;
-			amount: number;
-			milestone_id: string | null;
-			updated_at: string;
-		}[];
-		const hourlyRow = piList.find((p) => p.milestone_id == null) ?? null;
-		setHourlyPaymentIntent(
-			hourlyRow
-				? {
-						id: hourlyRow.id,
-						stripe_payment_intent_id: hourlyRow.stripe_payment_intent_id,
-						status: hourlyRow.status,
-						amount: hourlyRow.amount,
-						updated_at: hourlyRow.updated_at,
-					}
-				: null,
-		);
-			// Refunds: payment_intents.amount in cents, refunds.amount in dollars
-			const piIds = piList.map((p) => p.id);
-			const remainingByStripeId: Record<string, number> = {};
-			if (piIds.length > 0) {
-				const { data: refundsData } = await (supabase as any)
-					.from("refunds")
-					.select("payment_intent_id, amount")
-					.in("payment_intent_id", piIds);
-				const refundsList = (refundsData ?? []) as {
-					payment_intent_id: string;
-					amount: number;
-				}[];
-				for (const pi of piList) {
-					const originalDollars = Number(pi.amount) / 100;
-					const totalRefunded = refundsList
-						.filter((r) => r.payment_intent_id === pi.id)
-						.reduce((s, r) => s + Number(r.amount), 0);
-					remainingByStripeId[pi.stripe_payment_intent_id] = Math.max(
-						0,
-						originalDollars - totalRefunded,
-					);
-				}
-			}
-			setRefundableRemainingByStripePiId(remainingByStripeId);
-
-			// Fetch reviews for this job
-			if (profile) {
-				const { data: reviewsData } = await supabase
-					.from("reviews")
+				supabase
+					.from("job_milestones")
 					.select("*")
-					.eq("job_id", id);
+					.eq("job_id", id)
+					.order("order_index", { ascending: true }),
 
-				if (reviewsData) {
-					const mine = reviewsData.find((r) => r.reviewer_id === profile.id);
-					const other = reviewsData.find((r) => r.reviewee_id === profile.id);
-					setMyReview((mine as Review) || null);
-					setOtherReview((other as Review) || null);
-				}
+				supabase
+					.from("site_visit_requests")
+					.select(
+						"*, subcontractor:profiles!site_visit_requests_subcontractor_id_fkey(id, full_name, company_name)",
+					)
+					.eq("job_id", id)
+					.order("created_at", { ascending: false }),
+
+				supabase
+					.from("time_logs")
+					.select("*")
+					.eq("job_id", id)
+					.order("work_date", { ascending: false }),
+
+				supabase
+					.from("job_completion_requests")
+					.select("*")
+					.eq("job_id", id)
+					.maybeSingle(),
+
+				(supabase as any)
+					.from("payment_intents")
+					.select("id, stripe_payment_intent_id, status, amount, milestone_id, updated_at")
+					.eq("job_id", id),
+
+				supabase.from("reviews").select("*").eq("job_id", id),
+
+				supabase
+					.from("job_variations")
+					.select(
+						"*, requester:profiles!job_variations_requested_by_fkey(full_name, company_name), milestone:job_milestones!job_variations_milestone_id_fkey(id, title, amount)",
+					)
+					.eq("job_id", id)
+					.order("created_at", { ascending: false }),
+			]);
+
+			// Derive payment intent data from the batch results.
+			const piList = (allPis ?? []) as {
+				id: string;
+				stripe_payment_intent_id: string;
+				status: string;
+				amount: number;
+				milestone_id: string | null;
+				updated_at: string;
+			}[];
+			const piIds = piList.map((p) => p.id);
+			const subcontractorIds = (bidsData ?? []).map((b: any) => b.subcontractor_id as string);
+
+			// Run the two dependent queries in parallel: refunds (needs piIds) and
+			// profile ratings (needs subcontractorIds from bids).
+			const [refundsData, ratingsMap] = await Promise.all([
+				piIds.length > 0
+					? (supabase as any)
+							.from("refunds")
+							.select("payment_intent_id, amount")
+							.in("payment_intent_id", piIds)
+							.then((r: { data: unknown }) => r.data)
+					: Promise.resolve([]),
+				fetchProfileRatings(subcontractorIds),
+			]);
+
+			// Compute hourly payment intent.
+			const hourlyRow = piList.find((p) => p.milestone_id == null) ?? null;
+
+			// Compute refundable remaining amounts.
+			const refundsList = (refundsData ?? []) as {
+				payment_intent_id: string;
+				amount: number;
+			}[];
+			const remainingByStripeId: Record<string, number> = {};
+			for (const pi of piList) {
+				const originalDollars = Number(pi.amount) / 100;
+				const totalRefunded = refundsList
+					.filter((r) => r.payment_intent_id === pi.id)
+					.reduce((s, r) => s + Number(r.amount), 0);
+				remainingByStripeId[pi.stripe_payment_intent_id] = Math.max(
+					0,
+					originalDollars - totalRefunded,
+				);
 			}
 
-			// Fetch variations for this job
-			const { data: variationsData } = await supabase
-				.from("job_variations")
-				.select(
-					"*, requester:profiles!job_variations_requested_by_fkey(full_name, company_name), milestone:job_milestones!job_variations_milestone_id_fkey(id, title, amount)",
-				)
-				.eq("job_id", id)
-				.order("created_at", { ascending: false });
+			// Split reviews into mine vs other.
+			const myReviewResult = profile
+				? (reviewsData ?? []).find((r: any) => r.reviewer_id === profile.id) ?? null
+				: null;
+			const otherReviewResult = profile
+				? (reviewsData ?? []).find((r: any) => r.reviewee_id === profile.id) ?? null
+				: null;
 
+			// Apply all state updates together.
+			if (jobData) setJob(jobData as unknown as Job);
+			if (bidsData) setBids(bidsData as unknown as BidWithSubcontractor[]);
+			if (milestonesData) setMilestones(milestonesData as JobMilestone[]);
+			if (visitsData) setSiteVisits(visitsData as unknown as SiteVisitWithSubcontractor[]);
+			if (timeLogsData) setTimeLogs(timeLogsData as TimeLog[]);
+			setCompletionRequest(completionData || null);
+			setHourlyPaymentIntent(
+				hourlyRow
+					? {
+							id: hourlyRow.id,
+							stripe_payment_intent_id: hourlyRow.stripe_payment_intent_id,
+							status: hourlyRow.status,
+							amount: hourlyRow.amount,
+							updated_at: hourlyRow.updated_at,
+						}
+					: null,
+			);
+			setRefundableRemainingByStripePiId(remainingByStripeId);
+			setSubcontractorRatings(ratingsMap);
+			setMyReview((myReviewResult as Review) || null);
+			setOtherReview((otherReviewResult as Review) || null);
 			if (variationsData) setVariations(variationsData as JobVariation[]);
 		} catch (error) {
 			logger.error("Error fetching job:", error);
@@ -359,8 +365,10 @@ export function useBuilderJobDetail(
 	}, [hourlyPaymentIntent?.stripe_payment_intent_id, hourlyPaymentIntent?.status, fetchJobDetails]);
 
 	useEffect(() => {
+		// Skip initial fetch when server provided the count; refetches work normally.
+		if (initialData?.pendingRefundRequestsCount != null) return;
 		if (id && profile) fetchPendingRefundRequests();
-	}, [id, profile?.id, fetchPendingRefundRequests]);
+	}, [id, profile?.id, fetchPendingRefundRequests, initialData?.pendingRefundRequestsCount]);
 
 	/** Accept non-hourly bid and create job_milestones from subcontractor's proposed milestones. */
 	const acceptBidWithProposedMilestones = useCallback(

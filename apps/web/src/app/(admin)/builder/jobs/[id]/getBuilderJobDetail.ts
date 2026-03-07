@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
+import { buildJobHistoryEntries } from "@/lib/job-history/buildJobHistoryEntries";
 import type { Job, Review } from "@/lib/types";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
 import type { TimeLog } from "@/components/time-tracking/TimeLogList";
@@ -128,30 +129,158 @@ export async function fetchBuilderJobDetail(
 	const piIds = piList.map((p) => p.id);
 	const refundableRemainingByStripePiId: Record<string, number> = {};
 
-	if (piIds.length > 0) {
-		const { data: refundsData } = await (supabase as any)
-			.from("refunds")
-			.select("payment_intent_id, amount")
-			.in("payment_intent_id", piIds);
+	type RefundFullRow = RefundRow & { id: string; created_at: string };
+	let refundsList: RefundFullRow[] = [];
 
-		const refundsList = (refundsData ?? []) as RefundRow[];
+	// Run post-batch queries in parallel: refunds (for remaining calc + history),
+	// refund_requests (count + history), and subcontractor ratings.
+	const subcontractorIds = (bidsData ?? []).map((b: any) => b.subcontractor_id as string);
 
-		for (const pi of piList) {
-			const originalDollars = Number(pi.amount) / 100;
-			const totalRefunded = refundsList
-				.filter((r) => r.payment_intent_id === pi.id)
-				.reduce((s, r) => s + Number(r.amount), 0);
-			refundableRemainingByStripePiId[pi.stripe_payment_intent_id] = Math.max(
-				0,
-				originalDollars - totalRefunded,
-			);
-		} 
+	const [refundsResult, refundRequestsResult, ratingsResult] = await Promise.all([
+		piIds.length > 0
+			? (supabase as any)
+					.from("refunds")
+					.select("id, payment_intent_id, amount, created_at")
+					.in("payment_intent_id", piIds)
+			: Promise.resolve({ data: [] }),
+
+		(supabase as any)
+			.from("refund_requests")
+			.select("id, created_at, responded_at, status, amount_dollars, payment_intent_id")
+			.eq("job_id", jobId),
+
+		subcontractorIds.length > 0
+			? supabase
+					.from("reviews")
+					.select("reviewee_id, rating")
+					.in("reviewee_id", subcontractorIds)
+					.eq("is_visible", true)
+			: Promise.resolve({ data: [] }),
+	]);
+
+	refundsList = (refundsResult.data ?? []) as RefundFullRow[];
+
+	for (const pi of piList) {
+		const originalDollars = Number(pi.amount) / 100;
+		const totalRefunded = refundsList
+			.filter((r) => r.payment_intent_id === pi.id)
+			.reduce((s, r) => s + Number(r.amount), 0);
+		refundableRemainingByStripePiId[pi.stripe_payment_intent_id] = Math.max(
+			0,
+			originalDollars - totalRefunded,
+		);
 	}
+
+	// Aggregate subcontractor ratings
+	const subcontractorRatings: Record<string, { avgRating: number; totalReviews: number }> = {};
+	if (ratingsResult.data && ratingsResult.data.length > 0) {
+		const grouped: Record<string, number[]> = {};
+		for (const r of ratingsResult.data as { reviewee_id: string; rating: number }[]) {
+			if (!grouped[r.reviewee_id]) grouped[r.reviewee_id] = [];
+			grouped[r.reviewee_id].push(r.rating);
+		}
+		for (const [id, ratings] of Object.entries(grouped)) {
+			const avg = ratings.reduce((s, v) => s + v, 0) / ratings.length;
+			subcontractorRatings[id] = {
+				avgRating: Math.round(avg * 10) / 10,
+				totalReviews: ratings.length,
+			};
+		}
+	}
+
+	// Pending refund requests count (from the same query result)
+	const allRefundRequests = (refundRequestsResult.data ?? []) as {
+		id: string;
+		created_at: string;
+		responded_at: string | null;
+		status: string;
+		amount_dollars: number;
+		payment_intent_id: string;
+	}[];
+	const pendingRefundRequestsCount = allRefundRequests.filter((r) => r.status === "pending").length;
 
 	// Split reviews into mine vs other
 	const reviews = reviewsData ?? [];
 	const myReview = (reviews.find((r: any) => r.reviewer_id === profileId) as Review) ?? null;
 	const otherReview = (reviews.find((r: any) => r.reviewee_id === profileId) as Review) ?? null;
+
+	// Build job history entries on the server using the shared pure function.
+	// Build subcontractor name map from the embedded relation on bids.
+	const nameBySubcontractorId = new Map<string, string>(
+		(bidsData ?? []).map((b: any) => [
+			b.subcontractor_id as string,
+			(b.subcontractor?.full_name as string) ?? "Subcontractor",
+		]),
+	);
+
+	const milestonesForHistory = (milestonesData ?? []) as {
+		id: string;
+		title: string;
+		created_at: string;
+		updated_at: string;
+		status: string;
+		requested_at: string | null;
+		paid_at: string | null;
+	}[];
+
+	// Only include paid/refunded payment intents in the history timeline.
+	const historyPis = piList.filter((p) =>
+		["succeeded", "partially_refunded", "refunded"].includes(p.status),
+	);
+
+	const jobHistoryEntries = buildJobHistoryEntries({
+		jobCreatedAt: (jobData as any)?.created_at ?? null,
+		bids: (bidsData ?? []).map((b: any) => ({
+			id: b.id,
+			created_at: b.created_at,
+			updated_at: b.updated_at,
+			status: b.status,
+			subcontractor_id: b.subcontractor_id,
+		})),
+		milestones: milestonesForHistory,
+		siteVisits: (visitsData ?? []).map((v: any) => ({
+			id: v.id,
+			created_at: v.created_at,
+			updated_at: v.updated_at,
+			status: v.status,
+		})),
+		variations: (variationsData ?? []).map((v: any) => ({
+			id: v.id,
+			title: v.title,
+			created_at: v.created_at,
+			updated_at: v.updated_at,
+			status: v.status,
+		})),
+		completion: completionData
+			? {
+					id: (completionData as any).id,
+					created_at: (completionData as any).created_at,
+					updated_at: (completionData as any).updated_at,
+					approved_at: (completionData as any).approved_at ?? null,
+					status: (completionData as any).status,
+				}
+			: null,
+		timeLogs: (timeLogsData ?? []).map((t: any) => ({
+			id: t.id,
+			created_at: t.created_at,
+			approved_at: t.approved_at ?? null,
+			status: t.status,
+		})),
+		paymentIntents: historyPis.map((p) => ({
+			id: p.id,
+			milestone_id: p.milestone_id,
+			amount: p.amount,
+			updated_at: p.updated_at,
+		})),
+		refundRequests: allRefundRequests,
+		refunds: refundsList.map((r) => ({
+			id: r.id,
+			payment_intent_id: r.payment_intent_id,
+			amount: r.amount,
+			created_at: r.created_at,
+		})),
+		nameBySubcontractorId,
+	});
 
 	return {
 		job: jobData as unknown as Job | null,
@@ -165,13 +294,20 @@ export async function fetchBuilderJobDetail(
 		myReview,
 		otherReview,
 		variations: (variationsData ?? []) as JobVariation[],
+		subcontractorRatings,
+		pendingRefundRequestsCount,
+		jobHistoryEntries,
 	};
 }
 
 /**
  * Returns cached builder job detail data using Next.js unstable_cache.
  * Cache key is per-job and revalidates every 60 seconds.
- * Returns null on error so the caller can fall back to the client fetch.
+ *
+ * If the cache throws (e.g. serverless cold-start, cookie/session edge case on
+ * staging), falls back to a direct uncached fetch before returning null, so the
+ * client does not have to run the full sequential fetchJobDetails waterfall.
+ * Returns null only when both the cached and direct fetches fail.
  */
 export async function getCachedBuilderJobDetail(
 	jobId: string,
@@ -192,19 +328,31 @@ export async function getCachedBuilderJobDetail(
 
 	try {
 		const result = await cached();
-		const hasJob = result?.job != null;
 		logger.debug("[getCachedBuilderJobDetail] result", {
 			jobId,
-			hasData: hasJob,
+			hasData: result?.job != null,
 			bidsCount: result?.bids?.length ?? 0,
 		});
 		return result;
-	} catch (err) {
-		logger.debug("[getCachedBuilderJobDetail] error, returning null", {
+	} catch (cacheErr) {
+		logger.debug("[getCachedBuilderJobDetail] cache error, trying direct fetch", {
 			jobId,
-			error: err instanceof Error ? err.message : String(err),
+			error: cacheErr instanceof Error ? cacheErr.message : String(cacheErr),
 		});
-		// If Supabase is unavailable or returns an error, fall back to client fetch.
-		return null;
+		try {
+			const supabase = await createServerSupabaseClient();
+			const result = await fetchBuilderJobDetail(supabase, jobId, profileId);
+			logger.debug("[getCachedBuilderJobDetail] direct fetch succeeded", {
+				jobId,
+				hasData: result?.job != null,
+			});
+			return result;
+		} catch (directErr) {
+			logger.debug("[getCachedBuilderJobDetail] direct fetch also failed, returning null", {
+				jobId,
+				error: directErr instanceof Error ? directErr.message : String(directErr),
+			});
+			return null;
+		}
 	}
 }

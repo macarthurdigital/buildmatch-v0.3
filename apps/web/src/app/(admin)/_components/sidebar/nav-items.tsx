@@ -60,7 +60,7 @@ export function NavItems({ items, groupLabel }: NavItemsProps) {
               return (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton asChild isActive={isActive}>
-                    <Link href={item.href as any} onClick={() => setOpenMobile(false)}>
+                    <Link href={item.href as any} prefetch={false} onClick={() => setOpenMobile(false)}>
                       <ItemIcon />
                       <span>{item.label}</span>
                       {item.badge !== undefined && item.badge > 0 && (

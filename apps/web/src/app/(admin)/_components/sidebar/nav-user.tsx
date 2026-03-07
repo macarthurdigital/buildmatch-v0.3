@@ -97,7 +97,7 @@ export function NavUser({
             <DropdownMenuGroup>
               {profileHref && (
                 <DropdownMenuItem asChild>
-                  <Link href={profileHref as any} onClick={() => setOpenMobile(false)}>
+                  <Link href={profileHref as any} prefetch={false} onClick={() => setOpenMobile(false)}>
                     <UserCircle />
                     Profile
                   </Link>
@@ -105,7 +105,7 @@ export function NavUser({
               )}
               {subscriptionHref && (
                 <DropdownMenuItem asChild>
-                  <Link href={subscriptionHref as any} onClick={() => setOpenMobile(false)}>
+                  <Link href={subscriptionHref as any} prefetch={false} onClick={() => setOpenMobile(false)}>
                     <CreditCard />
                     Subscription
                   </Link>

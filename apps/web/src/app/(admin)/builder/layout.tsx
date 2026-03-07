@@ -2,60 +2,20 @@
 import { Building2, Clock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect } from "react";
 import Sidebar from "@/app/(admin)/_components/sidebar/Sidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
 
 export default function BuilderLayout({ children }: { children: ReactNode }) {
 	const { user, profile, loading, hasDualAccess, signOut } = useAuth();
 	const router = useRouter();
-	const [builderApprovalStatus, setBuilderApprovalStatus] = useState<
-		string | null
-	>(null);
-	const [checkingApproval, setCheckingApproval] = useState(false);
 
-	// Check builder approval status (only when profile id/role changes, not on every profile refetch e.g. tab return)
-	const profileId = profile?.id;
-	const profileRole = profile?.role;
-	useEffect(() => {
-		async function checkBuilderApproval() {
-			if (!profile || profile.role !== "builder") {
-				setCheckingApproval(false);
-				return;
-			}
-
-			setCheckingApproval(true);
-			try {
-				const { data, error } = await supabase
-					.from("profiles")
-					.select("application_status")
-					.eq("id", profile.id)
-					.single();
-
-				if (error) {
-					logger.error("Error checking builder approval:", error);
-					setBuilderApprovalStatus(null);
-				} else {
-					setBuilderApprovalStatus(data?.application_status || null);
-				}
-			} catch (err) {
-				logger.error("Error checking builder approval:", err);
-				setBuilderApprovalStatus(null);
-			} finally {
-				setCheckingApproval(false);
-			}
-		}
-
-		if (profile && profile.role === "builder") {
-			checkBuilderApproval();
-		} else {
-			setCheckingApproval(false);
-		}
-	}, [profileId, profileRole]);
+	// useAuth fetches the full profile with select("*"), which includes
+	// application_status. No separate Supabase request is needed.
+	const builderApprovalStatus =
+		profile?.role === "builder" ? (profile.application_status ?? null) : null;
 
 	// Redirect if not authenticated
 	useEffect(() => {
@@ -73,7 +33,7 @@ export default function BuilderLayout({ children }: { children: ReactNode }) {
 		}
 	}, [profile, loading, hasDualAccess, router]);
 
-	// Full-screen loading only for initial auth load; don't block UI when re-checking approval (e.g. tab return)
+	// Full-screen loading only for initial auth load
 	if (loading) {
 		return (
 			<div className="flex min-h-screen items-center justify-center bg-background">
@@ -110,20 +70,6 @@ export default function BuilderLayout({ children }: { children: ReactNode }) {
 			<div className="flex min-h-screen items-center justify-center bg-background">
 				<div className="animate-pulse text-muted-foreground">
 					Redirecting...
-				</div>
-			</div>
-		);
-	}
-
-	// Do not render dashboard until approval status is known (prevents flash)
-	if (
-		profile.role === "builder" &&
-		(checkingApproval || builderApprovalStatus === null)
-	) {
-		return (
-			<div className="flex min-h-screen items-center justify-center bg-background">
-				<div className="animate-pulse text-muted-foreground">
-					Checking access...
 				</div>
 			</div>
 		);

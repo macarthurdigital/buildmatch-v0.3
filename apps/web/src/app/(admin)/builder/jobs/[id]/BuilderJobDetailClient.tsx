@@ -52,7 +52,7 @@ export default function BuilderJobDetailClient({
 	const { profile } = useAuth();
 	const data = useBuilderJobDetail(jobId, { initialData });
 	const { entries: jobHistoryEntries, loading: jobHistoryLoading } =
-		useJobHistory(jobId);
+		useJobHistory(jobId, { initialEntries: initialData?.jobHistoryEntries });
 
 	const handleBack = () => {
 		router.push("/builder/jobs" as Parameters<typeof router.push>[0]);

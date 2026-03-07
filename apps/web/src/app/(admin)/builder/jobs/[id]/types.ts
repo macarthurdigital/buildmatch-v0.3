@@ -1,4 +1,4 @@
-import type { Bid, Job, Profile, Review, SubcontractorProfile } from "@/lib/types";
+import type { Bid, Job, JobHistoryEntry, Profile, Review, SubcontractorProfile } from "@/lib/types";
 import type { BidMilestone } from "@/components/milestones/ProposedMilestonesList";
 import type { SiteVisitRequest } from "@/components/site-visits/SiteVisitStatus";
 import type { BidRateItem } from "@/lib/types";
@@ -54,4 +54,10 @@ export type BuilderJobDetailInitialData = {
 	myReview?: Review | null;
 	otherReview?: Review | null;
 	variations?: JobVariation[];
+	/** Ratings keyed by subcontractor profile id */
+	subcontractorRatings?: Record<string, { avgRating: number; totalReviews: number }>;
+	/** Count of pending refund requests for the job */
+	pendingRefundRequestsCount?: number;
+	/** Pre-computed chronological activity timeline for the job */
+	jobHistoryEntries?: JobHistoryEntry[];
 };
