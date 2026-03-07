@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { syncSessionToCookies } from "@/lib/supabase/sync-session";
 
 const loginSchema = z.object({
 	email: z.string().email("Invalid email address"),
@@ -133,6 +134,10 @@ export default function Login() {
 				toast.success("Welcome back!", {
 					description: "You have been logged in successfully.",
 				});
+
+				// Sync session to cookies BEFORE redirecting so the server page
+				// can read the session on the very first request after login.
+				await syncSessionToCookies(authData.session);
 
 				if (profileData?.role === "builder") {
 					router.push("/builder/dashboard");

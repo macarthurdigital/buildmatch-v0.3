@@ -27,6 +27,7 @@ import type { TimeLog } from "@/components/time-tracking/TimeLogList";
 import type { JobVariation } from "@/components/variations/VariationList";
 import type {
 	BidWithSubcontractor,
+	BuilderJobDetailInitialData,
 	SiteVisitWithSubcontractor,
 } from "./types";
 import { toDateKey } from "@/components/site-visits/utils";
@@ -67,21 +68,25 @@ async function triggerContractGenerationAfterAccept(
 	}
 }
 
-export function useBuilderJobDetail(id: string | undefined) {
+export function useBuilderJobDetail(
+	id: string | undefined,
+	options?: { initialData?: BuilderJobDetailInitialData | null },
+) {
+	const initialData = options?.initialData ?? null;
 	const { profile } = useAuth();
-	const [job, setJob] = useState<Job | null>(null);
-	const [bids, setBids] = useState<BidWithSubcontractor[]>([]);
-	const [milestones, setMilestones] = useState<JobMilestone[]>([]);
+	const [job, setJob] = useState<Job | null>(initialData?.job ?? null);
+	const [bids, setBids] = useState<BidWithSubcontractor[]>(initialData?.bids ?? []);
+	const [milestones, setMilestones] = useState<JobMilestone[]>(initialData?.milestones ?? []);
 	const [siteVisits, setSiteVisits] = useState<SiteVisitWithSubcontractor[]>(
-		[],
+		initialData?.siteVisits ?? [],
 	);
-	const [timeLogs, setTimeLogs] = useState<TimeLog[]>([]);
-	const [completionRequest, setCompletionRequest] = useState<any | null>(null);
+	const [timeLogs, setTimeLogs] = useState<TimeLog[]>(initialData?.timeLogs ?? []);
+	const [completionRequest, setCompletionRequest] = useState<any | null>(initialData?.completionRequest ?? null);
 	const [approvingCompletion, setApprovingCompletion] = useState(false);
 	const [subcontractorRatings, setSubcontractorRatings] = useState<
 		Map<string, { avgRating: number; totalReviews: number }>
 	>(new Map());
-	const [loading, setLoading] = useState(true);
+	const [loading, setLoading] = useState(initialData == null);
 	const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 	const [processingMilestone, setProcessingMilestone] = useState(false);
 	const [processingMilestoneId, setProcessingMilestoneId] = useState<string | null>(null);
@@ -90,9 +95,9 @@ export function useBuilderJobDetail(id: string | undefined) {
 	const [processingTimeLog, setProcessingTimeLog] = useState(false);
 	const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
 	const [rejectingLog, setRejectingLog] = useState<TimeLog | null>(null);
-	const [myReview, setMyReview] = useState<Review | null>(null);
-	const [otherReview, setOtherReview] = useState<Review | null>(null);
-	const [variations, setVariations] = useState<JobVariation[]>([]);
+	const [myReview, setMyReview] = useState<Review | null>(initialData?.myReview ?? null);
+	const [otherReview, setOtherReview] = useState<Review | null>(initialData?.otherReview ?? null);
+	const [variations, setVariations] = useState<JobVariation[]>(initialData?.variations ?? []);
 	const [variationDialogOpen, setVariationDialogOpen] = useState(false);
 	const [compareDialogOpen, setCompareDialogOpen] = useState(false);
 	const [hourlyPaymentIntent, setHourlyPaymentIntent] = useState<{
@@ -101,7 +106,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 		status: string;
 		amount: number;
 		updated_at: string;
-	} | null>(null);
+	} | null>(initialData?.hourlyPaymentIntent ?? null);
 	const [payingHourly, setPayingHourly] = useState(false);
 	const [hourlyPaymentError, setHourlyPaymentError] = useState<string | null>(null);
 	const [refundConfirm, setRefundConfirm] = useState<{
@@ -112,7 +117,7 @@ export function useBuilderJobDetail(id: string | undefined) {
 	} | null>(null);
 	const [refunding, setRefunding] = useState(false);
 	const [refundableRemainingByStripePiId, setRefundableRemainingByStripePiId] =
-		useState<Record<string, number>>({});
+		useState<Record<string, number>>(initialData?.refundableRemainingByStripePiId ?? {});
 	const [pendingRefundRequestsCount, setPendingRefundRequestsCount] =
 		useState(0);
 	const [refundRequestsDialogOpen, setRefundRequestsDialogOpen] =
@@ -294,8 +299,10 @@ export function useBuilderJobDetail(id: string | undefined) {
 	}, [id]);
 
 	useEffect(() => {
+		// Skip initial fetch when server provided initialData; refetches still work normally.
+		if (initialData != null) return;
 		if (id && profile) fetchJobDetails();
-	}, [id, profile?.id, fetchJobDetails]);
+	}, [id, profile?.id, fetchJobDetails, initialData]);
 
 	useJobRealtimeUpdates(id, fetchJobDetails, !loading && !!job);
 

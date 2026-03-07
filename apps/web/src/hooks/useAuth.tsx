@@ -13,6 +13,7 @@ import {
 } from "@/hooks/useSubcontractorSubscription";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { syncSessionToCookies } from "@/lib/supabase/sync-session";
 
 interface Profile {
     avatar_url: string;
@@ -152,6 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			setUser(session?.user ?? null);
 
 			if (session?.user) {
+				syncSessionToCookies(session);
 				fetchProfileAndDualAccess(session.user.id).finally(() =>
 					setLoading(false),
 				);
@@ -181,6 +183,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			setSession(newSession);
 			setUser(newSession?.user ?? null);
 
+			syncSessionToCookies(newSession ?? null);
+
 			if (newSession?.user) {
 				fetchProfileAndDualAccess(newSession.user.id);
 			} else {
@@ -201,6 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	const signOut = async () => {
 		await supabase.auth.signOut();
+		syncSessionToCookies(null);
 		setProfile(null);
 		setHasDualAccess(false);
 		setIsAdmin(false);
