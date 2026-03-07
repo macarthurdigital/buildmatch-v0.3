@@ -51,31 +51,35 @@ export function AddPaymentMethodRequiredDialog({
 						once.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="flex gap-2">
-					<Button
-						type="button"
-						variant={methodType === "card" ? "default" : "outline"}
-						className="flex-1 gap-2"
-						onClick={() => setMethodType("card")}
-					>
-						<CreditCard className="h-4 w-4" />
-						Add card
-					</Button>
-					<Button
-						type="button"
-						variant={methodType === "au_becs_debit" ? "default" : "outline"}
-						className="flex-1 gap-2"
-						onClick={() => setMethodType("au_becs_debit")}
-					>
-						<Landmark className="h-4 w-4" />
-						Add bank account
-					</Button>
-				</div>
-				<PaymentMethodForm
-					methodType={methodType}
-					onSuccess={handleSuccess}
-					onCancel={handleCancel}
-				/>
+				{open && (
+					<>
+						<div className="flex gap-2">
+							<Button
+								type="button"
+								variant={methodType === "card" ? "default" : "outline"}
+								className="flex-1 gap-2"
+								onClick={() => setMethodType("card")}
+							>
+								<CreditCard className="h-4 w-4" />
+								Add card
+							</Button>
+							<Button
+								type="button"
+								variant={methodType === "au_becs_debit" ? "default" : "outline"}
+								className="flex-1 gap-2"
+								onClick={() => setMethodType("au_becs_debit")}
+							>
+								<Landmark className="h-4 w-4" />
+								Add bank account
+							</Button>
+						</div>
+						<PaymentMethodForm
+							methodType={methodType}
+							onSuccess={handleSuccess}
+							onCancel={handleCancel}
+						/>
+					</>
+				)}
 			</DialogContent>
 		</Dialog>
 	);
