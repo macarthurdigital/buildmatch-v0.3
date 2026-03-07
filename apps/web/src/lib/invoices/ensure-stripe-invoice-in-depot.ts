@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { stripe } from "@/lib/stripe/server";
-import { generatePaymentInvoicePdf } from "./generate-payment-invoice-pdf";
+import { generatePaymentInvoicePdf, type InvoiceLineItem } from "./generate-payment-invoice-pdf";
 import { ensureDepotFileForJob } from "./depot";
 import type { ContractPdfBuilder, ContractPdfSubcontractor } from "@/lib/contract-pdf-types";
 import type { PlatformFeeCents } from "@/lib/platform-fees";
@@ -57,7 +57,7 @@ export async function ensureStripeInvoiceInDepot(
 
 	const { data: bid } = await admin
 		.from("bids")
-		.select("subcontractor_id")
+		.select("id, subcontractor_id, pricing_type")
 		.eq("job_id", piRow.job_id)
 		.eq("status", "accepted")
 		.limit(1)
@@ -89,6 +89,27 @@ export async function ensureStripeInvoiceInDepot(
 		description = "Timesheet payment";
 	}
 
+	// Load rate items for schedule_of_rates and cost_plus bids so the invoice
+	// PDF includes an itemised breakdown instead of a single description line.
+	let lineItems: InvoiceLineItem[] | undefined;
+	if (bid && (bid.pricing_type === "schedule_of_rates" || bid.pricing_type === "cost_plus")) {
+		const { data: rateItems } = await admin
+			.from("bid_rate_items")
+			.select("description, unit, unit_rate, estimated_quantity, order_index")
+			.eq("bid_id", bid.id)
+			.order("order_index", { ascending: true });
+
+		if (rateItems && rateItems.length > 0) {
+			lineItems = rateItems.map((r) => ({
+				description: r.description,
+				unit: r.unit ?? undefined,
+				unitRate: Number(r.unit_rate),
+				quantity: Number(r.estimated_quantity),
+				lineTotal: Number(r.unit_rate) * Number(r.estimated_quantity),
+			}));
+		}
+	}
+
 	let stripeFeeAmountCents: number | undefined;
 	try {
 		const pi = await stripe.paymentIntents.retrieve(stripePaymentIntentId, {
@@ -118,6 +139,7 @@ export async function ensureStripeInvoiceInDepot(
 		builder: (builder as ContractPdfBuilder | null) ?? null,
 		subcontractor: (subcontractor as ContractPdfSubcontractor | null) ?? null,
 		jobId: piRow.job_id,
+		lineItems,
 	});
 
 	const path = `stripe-invoices/${piRow.job_id}/${stripePaymentIntentId}.pdf`;

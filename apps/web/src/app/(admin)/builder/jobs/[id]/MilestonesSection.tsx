@@ -20,7 +20,6 @@ interface MilestonesSectionProps {
 	onApproveAndPay: (milestone: JobMilestone) => void;
 	onDispute: (milestone: JobMilestone) => void;
 	onPay: (milestone: JobMilestone) => void;
-	onRefund: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
 	loading: boolean;
 	processingMilestoneId?: string | null;
 	milestonePaymentError?: { id: string; message: string } | null;
@@ -35,7 +34,6 @@ export function MilestonesSection({
 	onApproveAndPay,
 	onDispute,
 	onPay,
-	onRefund,
 	loading,
 	processingMilestoneId,
 	milestonePaymentError,
@@ -71,7 +69,6 @@ export function MilestonesSection({
 				onApproveAndPay={onApproveAndPay}
 				onDispute={onDispute}
 				onPay={onPay}
-				onRefund={onRefund}
 				loading={loading}
 				processingMilestoneId={processingMilestoneId}
 				milestonePaymentError={milestonePaymentError}

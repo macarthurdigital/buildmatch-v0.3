@@ -124,32 +124,34 @@ export default function BuilderJobDetail() {
 							onApproveAndPay={data.handleApproveAndPayMilestone}
 							onDispute={data.handleDisputeMilestone}
 							onPay={data.handlePayMilestone}
-							onRefund={data.handleRefundMilestone}
 							loading={data.processingMilestone}
 							processingMilestoneId={data.processingMilestoneId}
 							milestonePaymentError={data.milestonePaymentError}
 							onDismissPaymentError={data.handleDismissMilestonePaymentError}
 						/>
 
-								<HourlyJobSection
-									job={data.job}
-									acceptedBid={data.acceptedBid}
-									timeLogs={data.timeLogs}
-									completionRequest={data.completionRequest}
-									approvingCompletion={data.approvingCompletion}
-									hourlyPaymentIntent={data.hourlyPaymentIntent}
-									payingHourly={data.payingHourly}
-									refundableRemainingByStripePiId={
-										data.refundableRemainingByStripePiId
-									}
-									getApprovedTimeLogsTotal={data.getApprovedTimeLogsTotal}
-									onApproveCompletion={data.handleApproveHourlyJobCompletion}
-									onPayHourly={data.handlePayHourly}
-									onApproveTimeLog={data.handleApproveTimeLog}
-									onRejectTimeLog={data.handleRejectTimeLog}
-									processingTimeLog={data.processingTimeLog}
-									refunding={data.refunding}
-								/>
+							<HourlyJobSection
+								job={data.job}
+								acceptedBid={data.acceptedBid}
+								timeLogs={data.timeLogs}
+								completionRequest={data.completionRequest}
+								approvingCompletion={data.approvingCompletion}
+								hourlyPaymentIntent={data.hourlyPaymentIntent}
+								payingHourly={data.payingHourly}
+								hourlyPaymentError={data.hourlyPaymentError}
+								onDismissPaymentError={data.handleDismissHourlyPaymentError}
+								refundableRemainingByStripePiId={
+									data.refundableRemainingByStripePiId
+								}
+								getApprovedTimeLogsTotal={data.getApprovedTimeLogsTotal}
+								onApproveCompletion={data.handleApproveHourlyJobCompletion}
+							onPayHourly={data.handlePayHourly}
+							onRefundHourly={data.handleRefundHourly}
+							onApproveTimeLog={data.handleApproveTimeLog}
+							onRejectTimeLog={data.handleRejectTimeLog}
+							processingTimeLog={data.processingTimeLog}
+							refunding={data.refunding}
+						/>
 
 								<VariationsSection
 									job={data.job}

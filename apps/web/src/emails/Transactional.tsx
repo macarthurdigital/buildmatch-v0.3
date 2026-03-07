@@ -1,5 +1,6 @@
 import { Section, Text } from "@react-email/components";
 import EmailLayout from "./components/EmailLayout";
+import { emailTheme } from "./theme";
 
 export interface TransactionalProps {
 	name: string;
@@ -20,11 +21,12 @@ export default function Transactional({
 		<EmailLayout ctaLabel={ctaLabel} ctaUrl={ctaUrl}>
 			<Text
 				style={{
-					color: "#1e293b",
+					color: emailTheme.heading,
 					fontSize: 18,
 					fontWeight: 600,
 					marginTop: 0,
 					marginBottom: 16,
+					fontFamily: emailTheme.fontFamily,
 				}}
 			>
 				{greeting}
@@ -32,10 +34,11 @@ export default function Transactional({
 			<Section style={{ marginBottom: 0 }}>
 				<Text
 					style={{
-						color: "#475569",
+						color: emailTheme.text,
 						fontSize: 16,
 						lineHeight: 1.6,
 						margin: 0,
+						fontFamily: emailTheme.fontFamily,
 					}}
 					// eslint-disable-next-line react/no-danger
 					dangerouslySetInnerHTML={{ __html: safeMessage }}

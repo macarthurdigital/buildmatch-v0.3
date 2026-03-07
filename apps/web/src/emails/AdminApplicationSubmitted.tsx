@@ -1,5 +1,6 @@
 import { Text } from "@react-email/components";
 import EmailLayout from "./components/EmailLayout";
+import { emailTheme } from "./theme";
 
 export interface AdminApplicationSubmittedProps {
 	applicantName: string;
@@ -28,17 +29,26 @@ export default function AdminApplicationSubmitted({
 			ctaLabel="Review applications"
 			ctaUrl={applicationsUrl}
 		>
-			<Text style={{ color: "#475569", fontSize: 16, lineHeight: 1.6, margin: 0 }}>
+			<Text
+				style={{
+					color: emailTheme.text,
+					fontSize: 16,
+					lineHeight: 1.6,
+					margin: 0,
+					fontFamily: emailTheme.fontFamily,
+				}}
+			>
 				A new {roleLabel[role]} sign-up application has been submitted and is
 				awaiting review.
 			</Text>
 			<Text
 				style={{
-					color: "#475569",
+					color: emailTheme.text,
 					fontSize: 16,
 					lineHeight: 1.6,
 					marginTop: 16,
 					marginBottom: 0,
+					fontFamily: emailTheme.fontFamily,
 				}}
 			>
 				<strong>Applicant:</strong> {applicantName}
@@ -49,11 +59,12 @@ export default function AdminApplicationSubmitted({
 			</Text>
 			<Text
 				style={{
-					color: "#64748b",
+					color: emailTheme.muted,
 					fontSize: 14,
 					lineHeight: 1.5,
 					marginTop: 20,
 					marginBottom: 0,
+					fontFamily: emailTheme.fontFamily,
 				}}
 			>
 				Use the button above to open the admin dashboard and approve or reject

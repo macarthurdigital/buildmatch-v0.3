@@ -12,6 +12,7 @@
  * Note: User-provided strings (clientName, invoiceNumber, projectName, etc.) are
  * interpolated into HTML without sanitization; invoice data is builder-controlled.
  */
+import { emailTheme } from "@/emails/theme";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL =
@@ -62,12 +63,12 @@ export function buildClientInvoiceEmailHtml(
 	}).format(total);
 
 	const dueDateText = dueDate
-		? `<p style="margin: 4px 0; color: #666;">Due Date: <strong>${new Date(dueDate).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}</strong></p>`
+		? `<p style="margin: 4px 0; color: ${emailTheme.text}; font-family: ${emailTheme.fontFamily};">Due Date: <strong>${new Date(dueDate).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}</strong></p>`
 		: "";
 
 	const attachmentNote = bundledPdfUrl
-		? '<p style="margin: 20px 0 0 0; color: #666; font-size: 14px;">The invoice summary and supporting documents are attached to this email.</p>'
-		: '<p style="margin: 20px 0 0 0; color: #666; font-size: 14px;">Click the button above to view the full invoice with supporting documents.</p>';
+		? `<p style="margin: 20px 0 0 0; color: ${emailTheme.muted}; font-size: 14px; font-family: ${emailTheme.fontFamily};">The invoice summary and supporting documents are attached to this email.</p>`
+		: `<p style="margin: 20px 0 0 0; color: ${emailTheme.muted}; font-size: 14px; font-family: ${emailTheme.fontFamily};">Click the button above to view the full invoice with supporting documents.</p>`;
 
 	return `
 <!DOCTYPE html>
@@ -75,29 +76,29 @@ export function buildClientInvoiceEmailHtml(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="${emailTheme.interFontUrl}" rel="stylesheet">
 </head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow: hidden;">
-    <div style="background-color: #1a1a1a; padding: 30px; text-align: center;">
-      <h1 style="color: white; margin: 0; font-size: 24px;">Invoice ${invoiceNumber}</h1>
-      <p style="color: #999; margin: 10px 0 0 0;">${projectName}</p>
+<body style="font-family: ${emailTheme.fontFamily}; background-color: ${emailTheme.bodyBg}; margin: 0; padding: 20px;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: ${emailTheme.card}; border-radius: 8px; overflow: hidden;">
+    <div style="background-color: ${emailTheme.primary}; padding: 24px 32px; text-align: center;">
+      <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700; font-family: ${emailTheme.fontFamily};">BuildMatch</h1>
+      <p style="color: rgba(255,255,255,0.7); margin: 8px 0 0 0; font-size: 14px; font-family: ${emailTheme.fontFamily};">Invoice ${invoiceNumber} — ${projectName}</p>
     </div>
-    <div style="padding: 30px;">
-      <p style="margin: 0 0 20px 0; font-size: 16px;">Hi ${clientName || "there"},</p>
-      <p style="margin: 0 0 20px 0; color: #444;">Please find attached your invoice for the work completed on your project.</p>
-      <div style="background-color: #f9f9f9; border-radius: 8px; padding: 20px; margin: 20px 0;">
-        <p style="margin: 4px 0; color: #666;">Invoice Number: <strong>${invoiceNumber}</strong></p>
-        <p style="margin: 4px 0; color: #666;">Amount Due: <strong style="color: #1a1a1a; font-size: 20px;">${formattedTotal}</strong></p>
+    <div style="padding: 32px;">
+      <p style="margin: 0 0 16px 0; font-size: 16px; color: ${emailTheme.heading}; font-family: ${emailTheme.fontFamily};">Hi ${clientName || "there"},</p>
+      <p style="margin: 0 0 20px 0; color: ${emailTheme.text}; font-size: 16px; line-height: 1.6; font-family: ${emailTheme.fontFamily};">Please find your invoice for the work completed on your project below.</p>
+      <div style="background-color: ${emailTheme.infoBlock}; border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid ${emailTheme.border};">
+        <p style="margin: 4px 0; color: ${emailTheme.text}; font-family: ${emailTheme.fontFamily};">Invoice Number: <strong>${invoiceNumber}</strong></p>
+        <p style="margin: 4px 0; color: ${emailTheme.text}; font-family: ${emailTheme.fontFamily};">Amount Due: <strong style="color: ${emailTheme.heading}; font-size: 20px;">${formattedTotal}</strong></p>
         ${dueDateText}
       </div>
-      <div style="text-align: center; margin: 30px 0;">
-        <a href="${shareUrl}" style="display: inline-block; background-color: #1a1a1a; color: white; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-weight: 500;">View Invoice Online</a>
+      <div style="text-align: center; margin: 28px 0;">
+        <a href="${shareUrl}" style="display: inline-block; background-color: ${emailTheme.accent}; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; font-family: ${emailTheme.fontFamily};">View Invoice Online</a>
       </div>
       ${attachmentNote}
-      <p style="margin: 20px 0 0 0; color: #666; font-size: 14px;">If you have any questions about this invoice, please don't hesitate to reach out.</p>
-    </div>
-    <div style="background-color: #f9f9f9; padding: 20px; text-align: center; border-top: 1px solid #eee;">
-      <p style="margin: 0; color: #999; font-size: 12px;">This invoice was sent via BuildMatch</p>
+      <p style="margin: 20px 0 0 0; color: ${emailTheme.muted}; font-size: 14px; line-height: 1.5; font-family: ${emailTheme.fontFamily};">If you have any questions about this invoice, please don't hesitate to reach out.</p>
+      <hr style="border: none; border-top: 1px solid ${emailTheme.border}; margin: 28px 0 20px 0;">
+      <p style="margin: 0; color: ${emailTheme.muted}; font-size: 14px; line-height: 1.5; font-family: ${emailTheme.fontFamily};">You're receiving this because you use BuildMatch.<br>The BuildMatch Team</p>
     </div>
   </div>
 </body>

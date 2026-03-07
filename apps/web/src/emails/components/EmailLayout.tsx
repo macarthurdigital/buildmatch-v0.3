@@ -6,11 +6,13 @@ import {
 	Heading,
 	Hr,
 	Html,
+	Link,
 	Preview,
 	Section,
 	Text,
 } from "@react-email/components";
 import type { ReactNode } from "react";
+import { emailTheme } from "../theme";
 
 export interface EmailLayoutProps {
 	preview?: string;
@@ -22,9 +24,9 @@ export interface EmailLayoutProps {
 }
 
 const variantStyles = {
-	default: { bg: "#0f172a", accent: "#f97316" },
-	success: { bg: "#14532d", accent: "#22c55e" },
-	warning: { bg: "#713f12", accent: "#eab308" },
+	default: { bg: emailTheme.primary, accent: emailTheme.accent },
+	success: { bg: emailTheme.success, accent: emailTheme.accent },
+	warning: { bg: emailTheme.warning, accent: emailTheme.accentWarning },
 } as const;
 
 export default function EmailLayout({
@@ -38,9 +40,18 @@ export default function EmailLayout({
 	const style = variantStyles[variant];
 	return (
 		<Html>
-			<Head />
+			<Head>
+				<Link href={emailTheme.interFontUrl} rel="stylesheet" />
+			</Head>
 			{preview ? <Preview>{preview}</Preview> : null}
-			<Body style={{ fontFamily: "system-ui, -apple-system, sans-serif", backgroundColor: "#f1f5f9", margin: 0, padding: 0 }}>
+			<Body
+				style={{
+					fontFamily: emailTheme.fontFamily,
+					backgroundColor: emailTheme.bodyBg,
+					margin: 0,
+					padding: 0,
+				}}
+			>
 				<Container style={{ maxWidth: 600, margin: "0 auto", padding: 0 }}>
 					<Section
 						style={{
@@ -55,6 +66,7 @@ export default function EmailLayout({
 								margin: 0,
 								fontSize: 24,
 								fontWeight: 700,
+								fontFamily: emailTheme.fontFamily,
 							}}
 						>
 							BuildMatch
@@ -62,7 +74,7 @@ export default function EmailLayout({
 					</Section>
 					<Section
 						style={{
-							backgroundColor: "#ffffff",
+							backgroundColor: emailTheme.card,
 							padding: "32px 32px",
 							borderRadius: "0 0 8px 8px",
 						}}
@@ -70,11 +82,12 @@ export default function EmailLayout({
 						{title ? (
 							<Heading
 								style={{
-									color: "#1e293b",
+									color: emailTheme.heading,
 									fontSize: 20,
 									fontWeight: 600,
 									marginTop: 0,
 									marginBottom: 16,
+									fontFamily: emailTheme.fontFamily,
 								}}
 							>
 								{title}
@@ -82,7 +95,13 @@ export default function EmailLayout({
 						) : null}
 						{children}
 						{ctaLabel && ctaUrl ? (
-							<Section style={{ textAlign: "center" as const, marginTop: 28, marginBottom: 28 }}>
+							<Section
+								style={{
+									textAlign: "center" as const,
+									marginTop: 28,
+									marginBottom: 28,
+								}}
+							>
 								<Button
 									href={ctaUrl}
 									style={{
@@ -93,19 +112,27 @@ export default function EmailLayout({
 										borderRadius: 8,
 										fontWeight: 600,
 										fontSize: 16,
+										fontFamily: emailTheme.fontFamily,
 									}}
 								>
 									{ctaLabel}
 								</Button>
 							</Section>
 						) : null}
-						<Hr style={{ borderColor: "#e2e8f0", marginTop: 28, marginBottom: 20 }} />
+						<Hr
+							style={{
+								borderColor: emailTheme.border,
+								marginTop: 28,
+								marginBottom: 20,
+							}}
+						/>
 						<Text
 							style={{
-								color: "#64748b",
+								color: emailTheme.muted,
 								fontSize: 14,
 								margin: 0,
 								lineHeight: 1.5,
+								fontFamily: emailTheme.fontFamily,
 							}}
 						>
 							You're receiving this because you use BuildMatch.

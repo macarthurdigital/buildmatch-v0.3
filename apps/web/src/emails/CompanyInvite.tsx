@@ -1,5 +1,6 @@
 import { Text } from "@react-email/components";
 import EmailLayout from "./components/EmailLayout";
+import { emailTheme } from "./theme";
 
 export interface CompanyInviteProps {
 	inviteLink: string;
@@ -22,10 +23,27 @@ export default function CompanyInvite({
 			ctaLabel="Accept invite"
 			ctaUrl={inviteLink}
 		>
-			<Text style={{ color: "#475569", fontSize: 16, lineHeight: 1.6, margin: 0 }}>
+			<Text
+				style={{
+					color: emailTheme.text,
+					fontSize: 16,
+					lineHeight: 1.6,
+					margin: 0,
+					fontFamily: emailTheme.fontFamily,
+				}}
+			>
 				{greeting}
 			</Text>
-			<Text style={{ color: "#475569", fontSize: 16, lineHeight: 1.6, marginTop: 16, marginBottom: 0 }}>
+			<Text
+				style={{
+					color: emailTheme.text,
+					fontSize: 16,
+					lineHeight: 1.6,
+					marginTop: 16,
+					marginBottom: 0,
+					fontFamily: emailTheme.fontFamily,
+				}}
+			>
 				Create your account or log in using the link below to get started.
 			</Text>
 		</EmailLayout>

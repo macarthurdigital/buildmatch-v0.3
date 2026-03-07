@@ -22,6 +22,17 @@ const MARGIN = 50;
 const LABEL_WIDTH = 130;
 const contentWidth = PAGE_WIDTH - MARGIN * 2;
 
+/** A single line item from a rate schedule or cost-plus bid */
+export interface InvoiceLineItem {
+	description: string;
+	unit?: string;
+	/** Unit rate in dollars */
+	unitRate: number;
+	quantity: number;
+	/** Pre-computed line total in dollars (unitRate * quantity) */
+	lineTotal: number;
+}
+
 export interface PaymentInvoicePdfParams {
 	/** Amount in cents */
 	amount: number;
@@ -38,6 +49,8 @@ export interface PaymentInvoicePdfParams {
 	subcontractor: ContractPdfSubcontractor | null;
 	/** Optional: for invoice reference e.g. INV-ABC12345 */
 	jobId?: string;
+	/** Rate schedule or cost-plus line items; when present replaces single description row */
+	lineItems?: InvoiceLineItem[];
 }
 
 /**
@@ -57,6 +70,7 @@ export async function generatePaymentInvoicePdf(
 		builder,
 		subcontractor,
 		jobId,
+		lineItems,
 	} = params;
 
 	const doc = await PDFDocument.create();
@@ -248,7 +262,48 @@ export async function generatePaymentInvoicePdf(
 	drawSectionHeader("3. DESCRIPTION");
 	const descLine =
 		description.length > 70 ? description.slice(0, 67) + "..." : description;
-	drawFieldPair("Payment for", descLine);
+
+	if (lineItems && lineItems.length > 0) {
+		// Column x positions for the rate schedule table
+		const colDesc = MARGIN + 4;
+		const colUnit = MARGIN + 220;
+		const colRate = MARGIN + 285;
+		const colQty  = MARGIN + 345;
+		const colAmt  = MARGIN + contentWidth - 4;
+
+		// Header row
+		page.drawRectangle({ x: MARGIN, y: y - 6, width: contentWidth, height: 18, color: rgb(0.93, 0.94, 0.95) });
+		drawText("Description", colDesc, y, 8, helveticaBold, grayColor);
+		drawText("Unit",        colUnit, y, 8, helveticaBold, grayColor);
+		drawText("Rate",        colRate, y, 8, helveticaBold, grayColor);
+		drawText("Qty",         colQty,  y, 8, helveticaBold, grayColor);
+		const amtHdr = "Amount";
+		drawText(amtHdr, colAmt - helveticaBold.widthOfTextAtSize(amtHdr, 8), y, 8, helveticaBold, grayColor);
+		y -= 20;
+
+		// Item rows (alternating background)
+		lineItems.forEach((item, idx) => {
+			const rowColor = idx % 2 === 0 ? rgb(0.97, 0.98, 0.99) : rgb(1, 1, 1);
+			page.drawRectangle({ x: MARGIN, y: y - 6, width: contentWidth, height: 18, color: rowColor });
+
+			// Truncate description to fit column width (~160pt)
+			const maxDescChars = 32;
+			const safeDesc = item.description.length > maxDescChars
+				? item.description.slice(0, maxDescChars - 1) + "…"
+				: item.description;
+			drawText(safeDesc,                                           colDesc, y, 8, helvetica, darkColor);
+			drawText(item.unit ?? "—",                                   colUnit, y, 8, helvetica, darkColor);
+			const rateStr = formatCurrency(item.unitRate);
+			drawText(rateStr,                                             colRate, y, 8, helvetica, darkColor);
+			drawText(String(item.quantity),                              colQty,  y, 8, helvetica, darkColor);
+			const amtStr = formatCurrency(item.lineTotal);
+			drawText(amtStr, colAmt - helvetica.widthOfTextAtSize(amtStr, 8), y, 8, helvetica, darkColor);
+			y -= 20;
+		});
+		y -= 4;
+	} else {
+		drawFieldPair("Payment for", descLine);
+	}
 	y -= 8;
 
 	// ── 4. AMOUNT ──

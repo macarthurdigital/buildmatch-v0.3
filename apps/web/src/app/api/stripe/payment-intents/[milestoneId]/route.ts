@@ -15,6 +15,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import { isTerminalStatus } from "@/lib/stripe/payment-intents";
+import { syncPaymentIntentFromStripe } from "@/lib/stripe/sync-payment-intent";
 
 export async function GET(
 	req: NextRequest,
@@ -109,6 +111,18 @@ export async function GET(
 				success: false,
 				payment_intent: null,
 			});
+		}
+
+		// If the stored status is non-terminal, fetch live status from Stripe to
+		// correct any stale state caused by a missed webhook.
+		if (!isTerminalStatus(paymentIntent.status)) {
+			const synced = await syncPaymentIntentFromStripe(
+				admin,
+				paymentIntent.stripe_payment_intent_id,
+			);
+			if (synced) {
+				paymentIntent.status = synced.status;
+			}
 		}
 
 		// Build response based on user role

@@ -148,8 +148,13 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 	/** Once initial load has applied server data to insurance toggles, don't overwrite on refetch (e.g. when closing contract preview). */
 	const hasInitializedInsuranceFromServer = useRef(false);
 
+	/** Keep profile in a ref so fetchJobDetails can be stable (deps [id] only). Avoids effect re-running when profile reference changes and prevents "Maximum update depth" when toggling bid form switches. */
+	const profileRef = useRef(profile);
+	profileRef.current = profile;
+
 	const fetchJobDetails = useCallback(async () => {
 		if (!id) return;
+		const profileForFetch = profileRef.current;
 		try {
 			const { data: jobData } = await supabase
 				.from("jobs")
@@ -166,13 +171,13 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				}
 			}
 
-			if (profile && jobData) {
+			if (profileForFetch && jobData) {
 				const { data: subProfile } = await supabase
 					.from("subcontractor_profiles")
 					.select(
 						"is_gst_registered, insurance_public_liability, insurance_workers_comp, insurance_policy_number, insurance_expiry, insurance_public_liability_url, insurance_workers_comp_url, insurance_workers_comp_expiry, insurance_workers_comp_policy_number, pi_insurance_held, pi_insurance_policy_number, pi_insurance_expiry, pi_insurance_url",
 					)
-					.eq("profile_id", profile.id)
+					.eq("profile_id", profileForFetch.id)
 					.maybeSingle();
 				if (subProfile) {
 					const sp = subProfile as unknown as Record<string, unknown>;
@@ -198,7 +203,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				const { data: previousJobs } = await supabase
 					.from("bids")
 					.select("id, job:jobs!inner(builder_id, status)")
-					.eq("subcontractor_id", profile.id)
+					.eq("subcontractor_id", profileForFetch.id)
 					.eq("status", "accepted");
 				if (previousJobs) {
 					const completedCount = (previousJobs as { job?: { builder_id?: string; status?: string } }[]).filter(
@@ -213,7 +218,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					.from("site_visit_requests")
 					.select("*")
 					.eq("job_id", id)
-					.eq("subcontractor_id", profile.id)
+					.eq("subcontractor_id", profileForFetch.id)
 					.maybeSingle();
 				if (visitData) setSiteVisitRequest(visitData as SiteVisitRequest);
 
@@ -221,7 +226,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					.from("bids")
 					.select("*")
 					.eq("job_id", id)
-					.eq("subcontractor_id", profile.id)
+					.eq("subcontractor_id", profileForFetch.id)
 					.maybeSingle();
 
 				if (bidData && bidData.status !== "withdrawn") {
@@ -337,14 +342,14 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				}
 			}
 
-			if (profile) {
+			if (profileForFetch) {
 				const { data: reviewsData } = await supabase
 					.from("reviews")
 					.select("*")
 					.eq("job_id", id);
 				if (reviewsData) {
-					const mine = reviewsData.find((r: { reviewer_id: string }) => r.reviewer_id === profile.id);
-					const other = reviewsData.find((r: { reviewee_id: string }) => r.reviewee_id === profile.id);
+					const mine = reviewsData.find((r: { reviewer_id: string }) => r.reviewer_id === profileForFetch.id);
+					const other = reviewsData.find((r: { reviewee_id: string }) => r.reviewee_id === profileForFetch.id);
 					setMyReview((mine as Review) || null);
 					setOtherReview((other as Review) || null);
 				}
@@ -369,11 +374,11 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		} finally {
 			setLoading(false);
 		}
-	}, [id, profile]);
+	}, [id]);
 
 	useEffect(() => {
 		if (id) fetchJobDetails();
-	}, [id, profile, fetchJobDetails]);
+	}, [id, profile?.id, fetchJobDetails]);
 
 	useJobRealtimeUpdates(
 		id,

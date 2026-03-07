@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,6 +11,7 @@ import {
 	canRefundPaymentIntent,
 	canShowPayForPayment,
 	getHourlyPaymentDisplayState,
+	isTerminalStatus,
 } from "@/lib/stripe/payment-intents";
 import {
 	createNotification,
@@ -99,8 +100,10 @@ export function useBuilderJobDetail(id: string | undefined) {
 		stripe_payment_intent_id: string;
 		status: string;
 		amount: number;
+		updated_at: string;
 	} | null>(null);
 	const [payingHourly, setPayingHourly] = useState(false);
+	const [hourlyPaymentError, setHourlyPaymentError] = useState<string | null>(null);
 	const [refundConfirm, setRefundConfirm] = useState<{
 		stripePaymentIntentId: string;
 		amount: number;
@@ -190,28 +193,30 @@ export function useBuilderJobDetail(id: string | undefined) {
 			setCompletionRequest(completionData || null);
 
 			// Fetch all payment intents for this job (hourly + milestones) for refund remaining
-			const { data: allPis } = await (supabase as any)
-				.from("payment_intents")
-				.select("id, stripe_payment_intent_id, status, amount, milestone_id")
-				.eq("job_id", id);
-			const piList = (allPis ?? []) as {
-				id: string;
-				stripe_payment_intent_id: string;
-				status: string;
-				amount: number;
-				milestone_id: string | null;
-			}[];
-			const hourlyRow = piList.find((p) => p.milestone_id == null) ?? null;
-			setHourlyPaymentIntent(
-				hourlyRow
-					? {
-							id: hourlyRow.id,
-							stripe_payment_intent_id: hourlyRow.stripe_payment_intent_id,
-							status: hourlyRow.status,
-							amount: hourlyRow.amount,
-						}
-					: null,
-			);
+		const { data: allPis } = await (supabase as any)
+			.from("payment_intents")
+			.select("id, stripe_payment_intent_id, status, amount, milestone_id, updated_at")
+			.eq("job_id", id);
+		const piList = (allPis ?? []) as {
+			id: string;
+			stripe_payment_intent_id: string;
+			status: string;
+			amount: number;
+			milestone_id: string | null;
+			updated_at: string;
+		}[];
+		const hourlyRow = piList.find((p) => p.milestone_id == null) ?? null;
+		setHourlyPaymentIntent(
+			hourlyRow
+				? {
+						id: hourlyRow.id,
+						stripe_payment_intent_id: hourlyRow.stripe_payment_intent_id,
+						status: hourlyRow.status,
+						amount: hourlyRow.amount,
+						updated_at: hourlyRow.updated_at,
+					}
+				: null,
+		);
 			// Refunds: payment_intents.amount in cents, refunds.amount in dollars
 			const piIds = piList.map((p) => p.id);
 			const remainingByStripeId: Record<string, number> = {};
@@ -303,6 +308,48 @@ export function useBuilderJobDetail(id: string | undefined) {
 			setMilestonePaymentError(null);
 		}
 	}, [milestones, processingMilestoneId]);
+
+	// When hourly payment_intent succeeds (via webhook + realtime), clear the processing state.
+	useEffect(() => {
+		if (!payingHourly) return;
+		if (hourlyPaymentIntent?.status === "succeeded") {
+			setPayingHourly(false);
+			setHourlyPaymentError(null);
+		}
+	}, [hourlyPaymentIntent, payingHourly]);
+
+	// If the hourly PI is in a non-terminal state, sync once from Stripe to recover
+	// from missed webhooks. Guard with a ref so we only sync once per PI id.
+	const syncedHourlyPiRef = useRef<string | null>(null);
+	useEffect(() => {
+		const piId = hourlyPaymentIntent?.stripe_payment_intent_id;
+		const status = hourlyPaymentIntent?.status;
+		if (!piId || !status) return;
+		if (isTerminalStatus(status)) return;
+		if (syncedHourlyPiRef.current === piId) return;
+		syncedHourlyPiRef.current = piId;
+
+		(async () => {
+			try {
+				const {
+					data: { session },
+				} = await supabase.auth.getSession();
+				if (!session?.access_token) return;
+				const res = await fetch(
+					`/api/stripe/payment-intents/sync?stripe_payment_intent_id=${encodeURIComponent(piId)}`,
+					{ headers: { Authorization: `Bearer ${session.access_token}` } },
+				);
+				if (res.ok) {
+					const { status: syncedStatus } = await res.json();
+					if (syncedStatus !== status) {
+						fetchJobDetails();
+					}
+				}
+			} catch (err) {
+				logger.error("[useBuilderJobDetail] hourly PI sync failed:", err);
+			}
+		})();
+	}, [hourlyPaymentIntent?.stripe_payment_intent_id, hourlyPaymentIntent?.status, fetchJobDetails]);
 
 	useEffect(() => {
 		if (id && profile) fetchPendingRefundRequests();
@@ -1180,12 +1227,13 @@ const handleDisputeMilestone = useCallback(
 					);
 				}
 				const data = await createRes.json();
-				pi = {
-					id: "",
-					stripe_payment_intent_id: data.payment_intent_id,
-					status: data.status,
-					amount: data.amount,
-				};
+			pi = {
+				id: "",
+				stripe_payment_intent_id: data.payment_intent_id,
+				status: data.status,
+				amount: data.amount,
+				updated_at: new Date().toISOString(),
+			};
 			}
 
 			// Capture only when payment requires capture (e.g. card); au_becs_debit is already captured
@@ -1209,22 +1257,23 @@ const handleDisputeMilestone = useCallback(
 				}
 			}
 
-			const amount = (pi!.amount ?? 0) / 100;
-			toast({
-				title: "Payment released",
-				description: `$${amount.toLocaleString()} paid for timesheets.`,
-			});
-			await fetchJobDetails();
-		} catch (e: unknown) {
-			logger.error("Error paying for timesheets:", e);
-			toast({
-				title: "Error",
-				description: e instanceof Error ? e.message : "Failed to pay",
-				variant: "destructive",
-			});
-		} finally {
-			setPayingHourly(false);
-		}
+		const amount = (pi!.amount ?? 0) / 100;
+		toast({
+			title: "Payment initiated",
+			description: `$${amount.toLocaleString()} payment for timesheets is being processed.`,
+		});
+		await fetchJobDetails();
+	} catch (e: unknown) {
+		logger.error("Error paying for timesheets:", e);
+		const message = e instanceof Error ? e.message : "Failed to pay";
+		setPayingHourly(false);
+		setHourlyPaymentError(message);
+		toast({
+			title: "Payment Failed",
+			description: message,
+			variant: "destructive",
+		});
+	}
 	}, [id, profile, job, bids, hourlyPaymentIntent, fetchJobDetails]);
 
 	const handleAcceptSiteVisit = useCallback(
@@ -1559,6 +1608,7 @@ const handleDisputeMilestone = useCallback(
 		compareDialogOpen,
 		hourlyPaymentIntent,
 		payingHourly,
+		hourlyPaymentError,
 		refundConfirm,
 		refunding,
 		refundableRemainingByStripePiId,
@@ -1582,6 +1632,9 @@ const handleDisputeMilestone = useCallback(
 		confirmRefund,
 		handlePayMilestone,
 		handleDismissMilestonePaymentError: () => setMilestonePaymentError(null),
+		handleDismissHourlyPaymentError: () => {
+			setHourlyPaymentError(null);
+		},
 		getApprovedTimeLogsTotal,
 		handlePayHourly,
 		handleAcceptSiteVisit,

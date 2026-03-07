@@ -41,7 +41,6 @@ import {
 } from "@/components/ui/dialog";
 import { getSignedUrls } from "@/hooks/useSignedUrl";
 import { usePaymentIntent, type PaymentIntentData } from "@/hooks/usePaymentIntent";
-import { canRefundPaymentIntent } from "@/lib/stripe/payment-intents";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 import { CommissionBreakdown } from "./CommissionBreakdown";
 
@@ -69,7 +68,6 @@ interface MilestoneListProps {
 	onApproveAndPay?: (milestone: JobMilestone) => void;
 	onDispute?: (milestone: JobMilestone) => void;
 	onPay?: (milestone: JobMilestone) => void;
-	onRefund?: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
 	loading?: boolean;
 	processingMilestoneId?: string | null;
 	milestonePaymentError?: { id: string; message: string } | null;
@@ -114,36 +112,6 @@ const statusConfig = {
 		color: "text-amber-600",
 	},
 };
-
-/** Refund button for builder when milestone is paid and PI can be refunded (succeeded or partially_refunded) */
-function MilestoneRefundButton({
-	milestone,
-	onRefund,
-	disabled,
-}: {
-	milestone: JobMilestone;
-	onRefund: (milestone: JobMilestone, stripePaymentIntentId: string) => void;
-	disabled?: boolean;
-}) {
-	const { paymentIntent } = usePaymentIntent(milestone.id);
-	if (
-		!paymentIntent ||
-		!canRefundPaymentIntent(paymentIntent.status) ||
-		!paymentIntent.stripe_payment_intent_id
-	)
-		return null;
-	return (
-		<Button
-			size="sm"
-			variant="outline"
-			className="mt-2"
-			onClick={() => onRefund(milestone, paymentIntent.stripe_payment_intent_id)}
-			disabled={disabled}
-		>
-			Refund
-		</Button>
-	);
-}
 
 // Component to display payment status for a milestone
 function MilestonePaymentStatus({
@@ -223,7 +191,6 @@ export default function MilestoneList({
 	onApproveAndPay,
 	onDispute,
 	onPay,
-	onRefund,
 	loading = false,
 	processingMilestoneId,
 	milestonePaymentError,
@@ -679,17 +646,6 @@ export default function MilestoneList({
 													Pay Now
 												</Button>
 											)}
-
-											{/* Builder: Refund paid milestone */}
-											{userType === "builder" &&
-												milestone.status === "paid" &&
-												onRefund && (
-													<MilestoneRefundButton
-														milestone={milestone}
-														onRefund={onRefund}
-														disabled={loading}
-													/>
-												)}
 										</div>
 									</div>
 								</CardContent>
