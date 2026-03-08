@@ -485,7 +485,7 @@ export default function SubcontractorJobDetail() {
 							/>
 						)}
 					</div>
-					<div className="space-y-6">
+					<div className="space-y-6 h-[calc(100vh-24rem)] overflow-y-auto py-2">
 						<SubcontractorBidCard
 							job={job}
 							existingBid={existingBid}

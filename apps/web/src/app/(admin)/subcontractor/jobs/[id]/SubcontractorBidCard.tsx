@@ -152,12 +152,30 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 						</p>
 						<p className="font-bold text-2xl">
 							${existingBid?.amount.toLocaleString()}
+							{existingBid?.pricing_type === "schedule_of_rates" && (
+								<span className="ml-2 font-normal text-muted-foreground text-sm">
+									(estimated total)
+								</span>
+							)}
 						</p>
-						<p className="text-muted-foreground text-sm">
-							{milestones.length > 0
-								? `${milestones.filter((m) => m.status === "paid").length} of ${milestones.length} milestones paid`
-								: "Waiting for builder to set up payment milestones"}
-						</p>
+						{existingBid?.pricing_type === "schedule_of_rates" && milestones.length > 0 && (
+							<p className="text-muted-foreground text-sm">
+								Rate schedule · {milestones.filter((m) => m.status === "paid").length} of{" "}
+								{milestones.length} payment milestones paid
+							</p>
+						)}
+						{existingBid?.pricing_type !== "schedule_of_rates" && (
+							<p className="text-muted-foreground text-sm">
+								{milestones.length > 0
+									? `${milestones.filter((m) => m.status === "paid").length} of ${milestones.length} milestones paid`
+									: "Waiting for builder to set up payment milestones"}
+							</p>
+						)}
+						{existingBid?.pricing_type === "schedule_of_rates" && milestones.length === 0 && (
+							<p className="text-muted-foreground text-sm">
+								Waiting for builder to set up payment milestones
+							</p>
+						)}
 					</div>
 				) : existingBid?.status === "withdrawn" ? (
 					<p className="py-4 text-center text-muted-foreground">

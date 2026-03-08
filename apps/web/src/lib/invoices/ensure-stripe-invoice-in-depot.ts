@@ -89,10 +89,14 @@ export async function ensureStripeInvoiceInDepot(
 		description = "Timesheet payment";
 	}
 
-	// Load rate items for schedule_of_rates and cost_plus bids so the invoice
-	// PDF includes an itemised breakdown instead of a single description line.
+	// For milestone payments: use description only (no full rate schedule on each invoice).
+	// For non-milestone (e.g. timesheet) schedule_of_rates/cost_plus: show rate items if useful.
 	let lineItems: InvoiceLineItem[] | undefined;
-	if (bid && (bid.pricing_type === "schedule_of_rates" || bid.pricing_type === "cost_plus")) {
+	if (
+		bid &&
+		(bid.pricing_type === "schedule_of_rates" || bid.pricing_type === "cost_plus") &&
+		!piRow.milestone_id
+	) {
 		const { data: rateItems } = await admin
 			.from("bid_rate_items")
 			.select("description, unit, unit_rate, estimated_quantity, order_index")

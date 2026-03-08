@@ -204,7 +204,7 @@ export default function BuilderJobDetailClient({
 								/>
 							</div>
 
-							<div className="min-w-0 space-y-6">
+							<div className="min-w-0 space-y-6 h-[calc(100vh-20rem)] overflow-y-auto py-2">
 								<JobStatisticsCard
 									job={data.job}
 									bids={data.bids}
