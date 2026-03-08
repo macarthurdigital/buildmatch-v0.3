@@ -142,9 +142,7 @@ export default function Pricing() {
 							<span className="text-gradient">Every Time.</span>
 						</h1>
 						<p className="mx-auto max-w-2xl text-lg text-primary-foreground/80 dark:text-primary/80">
-							We secure the payment when quotes are accepted — no money leaves
-							the builder's account until work is approved. Complete the work,
-							get paid instantly.
+							Work to agreed milestones. When the builder approves each one, they pay and you get paid — no chasing invoices.
 						</p>
 					</div>
 				</div>
@@ -236,8 +234,9 @@ export default function Pricing() {
 							</span>
 						</div>
 						<p className="text-muted-foreground text-sm">
-							Commission starts at 10%, drops to 7.5% after 3+ completed jobs
-							with the same builder, and is 5% for jobs $75k+ (ex GST).
+						Commission is tiered based on job size - bigger jobs mean lower rates. Plus, you earn
+						discounted rates for repeat work with the same builder. The more you use BuildMatch, the less
+						you pay.
 						</p>
 					</div>
 				</div>
@@ -337,11 +336,10 @@ export default function Pricing() {
 								<Shield className="h-6 w-6 text-accent" />
 							</div>
 							<h4 className="mb-2 font-bold text-foreground">
-								Secure Payments
+								Clear Payment Terms
 							</h4>
 							<p className="text-muted-foreground text-sm">
-								We secure the funds when quotes are accepted, protecting both
-								you and the subbie.
+								Builders pay when they approve each milestone. You get paid as soon as they approve. The platform tracks everything.
 							</p>
 						</div>
 					</div>

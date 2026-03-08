@@ -20,6 +20,8 @@ export const budgetKeys = {
 		["project", projectId, "budget", "actuals"] as const,
 	costRecords: (projectId: string) =>
 		["project", projectId, "budget", "costRecords"] as const,
+	summary: (projectId: string) =>
+		["project", projectId, "budget", "summary"] as const,
 };
 
 export const projectKeys = {

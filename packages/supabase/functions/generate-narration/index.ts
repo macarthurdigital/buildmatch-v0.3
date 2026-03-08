@@ -18,11 +18,11 @@ Next, vetted subcontractors in the area receive the job and can request a site v
 
 Once site visits are done, subbies submit their bids. The builder can compare quotes side by side — reviewing each contractor's track record, ratings, and what's included in the price.
 
-When a bid is accepted, this is where BuildMatch protects everyone. The full payment is secured immediately — locked in and ready to go. But the builder isn't charged a cent until work is approved. It's fair for both sides.
+When a bid is accepted, the job kicks off with agreed milestones. There's no upfront charge — the builder pays when they approve each completed phase. Fair for both sides.
 
 Now the job kicks off. The builder and subcontractor break the project into milestones — manageable chunks of work with clear deliverables and dollar amounts attached.
 
-As the subbie completes each milestone, they submit it for review with progress photos. The builder checks the work, and if they're happy, they approve it. The moment they hit approve, that milestone payment is released instantly. No chasing invoices. No waiting 30, 60, or 90 days.
+As the subbie completes each milestone, they submit it for review with progress photos. The builder checks the work, and if they're happy, they approve it. The moment they hit approve, the builder pays that milestone and the subbie is paid. No chasing invoices. No waiting 30, 60, or 90 days.
 
 Throughout the job, both parties can log time, share site diaries, manage documents, and communicate directly through the platform. Everything is tracked and timestamped.
 

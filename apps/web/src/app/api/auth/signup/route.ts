@@ -4,7 +4,7 @@ import { createProfileServer } from "@/lib/profile";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 const ADMIN_EMAIL =
-	process.env.ADMIN_EMAIL || "joshua.dicello@macarthurdigital.com.au";
+	process.env.ADMIN_EMAIL || "contact@buildmatch.au";
 
 export async function POST(req: NextRequest) {
 	console.log("[API:SIGNUP] POST /api/auth/signup called");

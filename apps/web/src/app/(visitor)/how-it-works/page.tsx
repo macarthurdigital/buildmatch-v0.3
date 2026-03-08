@@ -51,7 +51,7 @@ export default function HowItWorks() {
                 <span className="text-emerald-600 dark:text-emerald-400">Every Single Time.</span>
               </h2>
               <p className="text-muted-foreground text-base sm:text-lg max-w-2xl mx-auto">
-                When a builder accepts your quote, we secure the payment straight away. Complete a milestone, get it approved, get paid. No more chasing invoices.
+                When a builder accepts your quote, you work to agreed terms. Complete the work, get it approved, and get paid — the builder pays when they approve. No more chasing invoices.
               </p>
             </div>
 
@@ -59,11 +59,11 @@ export default function HowItWorks() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 md:gap-6 mb-8 sm:mb-12">
               {[
                 { step: 1, title: "Quote Accepted", description: "Builder accepts your $20,000 quote" },
-                { step: 2, title: "Payment Secured", description: "We lock in the payment — no money leaves until work is approved" },
-                { step: 3, title: "Job Starts", description: "You begin work with payment secured" },
-                { step: 4, title: "Milestone Submitted", description: "You complete a phase and submit for $5,000" },
+                { step: 2, title: "Payment on Approval", description: "Builder pays when they approve each milestone — no charge until then" },
+                { step: 3, title: "Job Starts", description: "You begin work to agreed milestones" },
+                { step: 4, title: "Milestone Submitted", description: "You complete a phase and submit for approval" },
                 { step: 5, title: "Builder Approves", description: "Builder reviews and clicks approve" },
-                { step: 6, title: "You Get Paid", description: "Only $5,000 is charged — you're paid once approved" },
+                { step: 6, title: "You Get Paid", description: "Builder pays that milestone andyou're paid as soon as they approve" },
               ].map((step, index) => (
                 <div key={index} className="relative">
                   <div className="bg-card border border-border rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center transition-colors h-full hover:border-emerald-500/30">
@@ -84,10 +84,9 @@ export default function HowItWorks() {
                   <Shield className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-foreground mb-2">How We Protect Your Payment</h3>
+                  <h3 className="text-lg sm:text-xl font-bold text-foreground mb-2">How Payments Work</h3>
                   <p className="text-sm sm:text-base text-muted-foreground">
-                    When a builder accepts your quote, we <span className="text-foreground font-medium">secure the full amount</span> — it's locked in and ready to go. 
-                    The builder isn't charged until you complete the work and they approve it. <span className="text-foreground font-medium">Simple as that.</span>
+                    Work to agreed terms — whether by milestones or timesheets. When you complete the work and the builder approves it, you're paid. Builders are rated on how fast they approve and pay — so you know who pays on time.
                   </p>
                 </div>
               </div>
@@ -95,15 +94,15 @@ export default function HowItWorks() {
                 <div className="flex items-start gap-3">
                   <CheckCircle className="w-5 h-5 text-emerald-500 mt-0.5 flex-shrink-0" />
                   <div>
-                    <div className="font-medium text-foreground text-sm sm:text-base">No upfront charge for builders</div>
-                    <p className="text-xs sm:text-sm text-muted-foreground">Money is only captured when milestones are approved</p>
+                    <div className="font-medium text-foreground text-sm sm:text-base">No charge until approval</div>
+                    <p className="text-xs sm:text-sm text-muted-foreground">Builder is only charged when they approves the work</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <CheckCircle className="w-5 h-5 text-emerald-500 mt-0.5 flex-shrink-0" />
                   <div>
                     <div className="font-medium text-foreground text-sm sm:text-base">Paid when approved</div>
-                    <p className="text-xs sm:text-sm text-muted-foreground">Get paid as soon as the builder approves your milestone</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground">Get paid as soon as the builder approves the work</p>
                   </div>
                 </div>
               </div>
@@ -166,12 +165,12 @@ export default function HowItWorks() {
             </div>
 
             {/* Key Benefits */}
-            <div className="bg-card border border-border rounded-xl sm:rounded-2xl p-5 sm:p-8 md:p-10">
+            {/* <div className="bg-card border border-border rounded-xl sm:rounded-2xl p-5 sm:p-8 md:p-10">
               <div className="grid grid-cols-3 gap-4 sm:gap-8">
                 <div className="text-center">
                   <div className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-600 dark:text-emerald-400 mb-1 sm:mb-2">$0</div>
                   <div className="text-foreground font-medium text-xs sm:text-sm md:text-base">Charged Upfront</div>
-                  <p className="text-xs text-muted-foreground mt-1 hidden sm:block">Payment secured — no money moves yet</p>
+                  <p className="text-xs text-muted-foreground mt-1 hidden sm:block">Builder pays when they approve each milestone</p>
                 </div>
                 <div className="text-center">
                   <div className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-600 dark:text-emerald-400 mb-1 sm:mb-2">Milestone</div>
@@ -184,7 +183,7 @@ export default function HowItWorks() {
                   <p className="text-xs text-muted-foreground mt-1 hidden sm:block">No waiting 30, 60, or 90 days</p>
                 </div>
               </div>
-            </div>
+            </div> */}
 
             {/* CTA */}
             <div className="text-center mt-8 sm:mt-10">

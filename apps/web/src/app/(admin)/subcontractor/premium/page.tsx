@@ -65,7 +65,7 @@ const standardFeatures = [
 	"Build your reputation with reviews",
 	"Get notified about relevant jobs",
 	"In-app messaging",
-	"Secure payments",
+	"Clear payment terms",
 ];
 
 export default function SubcontractorPremium() {

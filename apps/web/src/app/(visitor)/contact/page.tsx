@@ -226,7 +226,7 @@ export default function Contact() {
 
 								<Button
 									type="submit"
-									variant="accent"
+									variant="hero"
 									size="lg"
 									className="w-full"
 									disabled={isSubmitting}
