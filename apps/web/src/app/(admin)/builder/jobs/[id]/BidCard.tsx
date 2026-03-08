@@ -401,10 +401,9 @@ export function BidCard({
 						</div>
 					)}
 
-					{/* Proposed Milestones - Fixed Price */}
+					{/* Proposed Milestones - Fixed Price and Schedule of Rates */}
 					{bid.pricing_type !== "hourly" &&
 						bid.pricing_type !== "cost_plus" &&
-						bid.pricing_type !== "schedule_of_rates" &&
 						bid.bid_milestones &&
 						bid.bid_milestones.length > 0 && (
 							<div className="border-border/50 border-t pt-2">

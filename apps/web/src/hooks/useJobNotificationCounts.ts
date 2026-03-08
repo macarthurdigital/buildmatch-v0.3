@@ -5,7 +5,10 @@ import { useAuth } from '@/hooks/useAuth';
 /**
  * Returns a map of job_id → unread notification count
  * by parsing the `link` field of unread notifications.
- * Links follow the pattern: /builder/jobs/{jobId} or /subcontractor/projects/{jobId}
+ * Links follow the patterns:
+ *   /builder/jobs/{jobId}
+ *   /subcontractor/jobs/{jobId}
+ *   /subcontractor/projects/{jobId}  (legacy — kept for backwards compatibility)
  */
 export function useJobNotificationCounts() {
   const { user } = useAuth();
@@ -54,7 +57,7 @@ export function useJobNotificationCounts() {
       return;
     }
 
-    const jobPattern = /\/(?:builder|subcontractor)\/jobs\/([a-f0-9-]+)/;
+    const jobPattern = /\/(?:builder\/jobs|subcontractor\/jobs|subcontractor\/projects)\/([a-f0-9-]+)/;
     const map: Record<string, number> = {};
 
     for (const row of data) {

@@ -122,7 +122,7 @@ export function JobCancellationDialog({
             type: 'job_updated',
             title: 'Job Cancelled',
             message: `The job "${jobTitle}" has been cancelled by the ${cancellerRole}.`,
-            link: cancellerRole === 'builder' ? `/subcontractor/jobs` : `/builder/jobs/${jobId}`,
+            link: cancellerRole === 'builder' ? `/subcontractor/jobs/${jobId}` : `/builder/jobs/${jobId}`,
             jobId,
           });
         }

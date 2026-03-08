@@ -778,6 +778,25 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				});
 				return;
 			}
+			if (proposedMilestones.length > 0) {
+				const milestoneTotal = proposedMilestones.reduce(
+					(sum, m) => sum + (m.amount || 0),
+					0,
+				);
+				if (Math.abs(milestoneTotal - scheduleOfRatesTotal) >= 0.01) {
+					sonnerToast.error("Invalid Milestones", {
+						description: "Milestone amounts must equal your rate schedule total.",
+					});
+					return;
+				}
+				const emptyTitles = proposedMilestones.some((m) => !m.title.trim());
+				if (emptyTitles) {
+					sonnerToast.error("Missing Milestone Titles", {
+						description: "All milestones must have a title.",
+					});
+					return;
+				}
+			}
 		}
 		setSubmitting(true);
 		try {
@@ -898,6 +917,20 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 						.from("bid_rate_items")
 						.insert(itemsToInsert);
 					if (rateError) throw rateError;
+				}
+				await supabase.from("bid_milestones").delete().eq("bid_id", bidId);
+				if (proposedMilestones.length > 0) {
+					const milestonesToInsert = proposedMilestones.map((m, index) => ({
+						bid_id: bidId,
+						title: m.title,
+						description: m.description || null,
+						amount: m.amount,
+						order_index: index,
+					}));
+					const { error: milestoneError } = await supabase
+						.from("bid_milestones")
+						.insert(milestonesToInsert);
+					if (milestoneError) throw milestoneError;
 				}
 			}
 			sonnerToast.success(existingBid ? "Bid updated" : "Bid submitted", {

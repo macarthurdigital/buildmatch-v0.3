@@ -78,7 +78,7 @@ export function ReportNoShowDialog({
             type: 'no_show_reported',
             title: 'No-Show Report Filed',
             message: `A no-show has been reported for "${jobTitle}". You have 5 days to respond with your side of the story.`,
-            link: `/subcontractor/projects/${jobId}`,
+            link: `/subcontractor/jobs/${jobId}`,
             jobId: jobId,
           });
         }

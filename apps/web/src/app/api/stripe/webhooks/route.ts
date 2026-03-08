@@ -248,6 +248,11 @@ async function handlePaymentIntentSucceeded(
 		.eq("stripe_payment_intent_id", paymentIntent.id)
 		.maybeSingle();
 	if (piRow?.job_id) {
+		const { data: jobRow } = await admin
+			.from("jobs")
+			.select("title")
+			.eq("id", piRow.job_id)
+			.maybeSingle();
 		const { data: acceptedBid } = await admin
 			.from("bids")
 			.select("subcontractor_id")
@@ -262,11 +267,12 @@ async function handlePaymentIntentSucceeded(
 				.eq("id", acceptedBid.subcontractor_id)
 				.maybeSingle();
 			if (subProfile?.user_id) {
-				const link = `/subcontractor/projects/${piRow.job_id}`;
+				const link = `/subcontractor/jobs/${piRow.job_id}`;
 				const isHourly = !milestoneId;
+				const jobTitlePart = jobRow?.title ? ` for "${jobRow.title}"` : "";
 				const message = isHourly
-					? "Your timesheet payment for this job has been received."
-					: "Your milestone payment has been released.";
+					? `Your timesheet payment${jobTitlePart} has been received.`
+					: `Your milestone payment${jobTitlePart} has been released.`;
 				try {
 					await sendTransactionalEmail(admin, {
 						recipientUserId: subProfile.user_id,
@@ -381,13 +387,14 @@ async function notifyDisputeParties(
 	message: string,
 ) {
 	const link = `/builder/jobs/${jobId}`;
-	const subLink = `/subcontractor/projects/${jobId}`;
+	const subLink = `/subcontractor/jobs/${jobId}`;
 	const { data: job } = await admin
 		.from("jobs")
-		.select("builder_id")
+		.select("builder_id, title")
 		.eq("id", jobId)
 		.single();
 	if (!job) return;
+	const jobTitleSuffix = job.title ? ` — "${job.title}"` : "";
 	const { data: builderProfile } = await admin
 		.from("profiles")
 		.select("user_id")
@@ -409,12 +416,13 @@ async function notifyDisputeParties(
 			.maybeSingle();
 		subUserId = subProfile?.user_id ?? null;
 	}
+	const titleWithJob = `${title}${jobTitleSuffix}`;
 	const rows: { user_id: string; type: string; title: string; message: string; link: string | null }[] = [];
 	if (builderProfile?.user_id) {
 		rows.push({
 			user_id: builderProfile.user_id,
 			type: emailType,
-			title,
+			title: titleWithJob,
 			message,
 			link,
 		});
@@ -423,7 +431,7 @@ async function notifyDisputeParties(
 		rows.push({
 			user_id: subUserId,
 			type: emailType,
-			title,
+			title: titleWithJob,
 			message,
 			link: subLink,
 		});

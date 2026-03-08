@@ -205,7 +205,7 @@ export async function executeRefund(
 						type: "refund_processed",
 						title: "Refund processed",
 						message,
-						link: `/subcontractor/projects/${paymentIntent.job_id}`,
+						link: `/subcontractor/jobs/${paymentIntent.job_id}`,
 					});
 				}
 			}

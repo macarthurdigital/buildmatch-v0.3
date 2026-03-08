@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, Briefcase, Calendar, CheckCircle2, DollarSign, MapPin } from "lucide-react";
+import { ArrowRight, Bell, Briefcase, Calendar, CheckCircle2, DollarSign, MapPin } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useJobNotificationCounts } from "@/hooks/useJobNotificationCounts";
 import type { JobWithBid, MilestoneInfo } from "@/hooks/useSubcontractorJobs";
 import { format } from "date-fns";
 import { TRADE_TYPE_LABELS } from "@/lib/types";
@@ -24,9 +25,10 @@ interface JobCardProps {
 	job: JobWithBid;
 	milestones: Record<string, MilestoneInfo>;
 	showMilestones?: boolean;
+	notificationCount?: number;
 }
 
-function JobCard({ job, milestones, showMilestones = false }: JobCardProps) {
+function JobCard({ job, milestones, showMilestones = false, notificationCount = 0 }: JobCardProps) {
 	const milestoneInfo = milestones[job.id];
 	return (
 		<Card className="transition-shadow hover:shadow-md">
@@ -37,6 +39,12 @@ function JobCard({ job, milestones, showMilestones = false }: JobCardProps) {
 							<div className="mb-2 flex items-center gap-2">
 								<h3 className="font-semibold text-lg">{job.title}</h3>
 								{getStatusBadge(job.status)}
+								{notificationCount > 0 && (
+									<Badge variant="destructive" className="flex items-center gap-1 px-2 py-0.5 text-xs">
+										<Bell className="h-3 w-3" />
+										{notificationCount}
+									</Badge>
+								)}
 							</div>
 							<p className="mb-3 line-clamp-2 text-muted-foreground text-sm">
 								{job.description}
@@ -113,6 +121,8 @@ export interface ActiveJobsTabProps {
 }
 
 export function ActiveJobsTab({ activeJobs, milestones }: ActiveJobsTabProps) {
+	const notificationCounts = useJobNotificationCounts();
+
 	if (activeJobs.length === 0) {
 		return (
 			<Card>
@@ -137,6 +147,7 @@ export function ActiveJobsTab({ activeJobs, milestones }: ActiveJobsTabProps) {
 					job={job}
 					milestones={milestones}
 					showMilestones
+					notificationCount={notificationCounts[job.id] ?? 0}
 				/>
 			))}
 		</div>

@@ -83,13 +83,20 @@ export default function NotificationBell() {
 		);
 	};
 
+	const normalizeNotificationLink = (link: string): string => {
+		// Rewrite legacy /subcontractor/projects/{id} links to /subcontractor/jobs/{id}
+		// so old notifications stored before the link standardisation still work correctly.
+		return link.replace(/^\/subcontractor\/projects\//, "/subcontractor/jobs/");
+	};
+
 	const handleNotificationClick = async (notification: Notification) => {
 		if (!notification.read) {
 			await markAsRead(notification.id);
 		}
 		if (notification.link) {
 			setOpen(false);
-			router.push(notification.link as Parameters<typeof router.push>[0]);
+			const resolvedLink = normalizeNotificationLink(notification.link);
+			router.push(resolvedLink as Parameters<typeof router.push>[0]);
 		}
 	};
 

@@ -248,7 +248,7 @@ export default function DefectDetailSheet({
               userId: job.profiles.user_id,
               type: 'job_updated',
               title: 'Defect Fix Attempted',
-              message: `The subcontractor has attempted to fix the defect "${defect.title}". Please review and mark as resolved if satisfactory.`,
+              message: `The subcontractor has attempted to fix the defect "${defect.title}" on "${job.title}". Please review and mark as resolved if satisfactory.`,
               link: `/builder/jobs/${defect.job_id}`,
               jobId: defect.job_id!,
             });
@@ -307,8 +307,8 @@ export default function DefectDetailSheet({
             userId: acceptedBid.profiles.user_id,
             type: 'job_updated',
             title: 'New Defect Published',
-            message: `A defect "${defect.title}" has been published to your job.`,
-            link: `/subcontractor/projects/${selectedJobId}`,
+            message: `A defect "${defect.title}" has been published on "${jobTitle}". Please review and address it.`,
+            link: `/subcontractor/jobs/${selectedJobId}`,
             jobId: selectedJobId,
           });
         }
@@ -351,6 +351,7 @@ export default function DefectDetailSheet({
       // Notify subcontractor if published to a job
       if (defect.job_id) {
         try {
+          const resolvedJobTitle = jobs?.find((j) => j.id === defect.job_id)?.title || 'your job';
           const { data: acceptedBid } = await supabase
             .from('bids')
             .select('subcontractor_id, profiles!bids_subcontractor_id_fkey(user_id)')
@@ -363,8 +364,8 @@ export default function DefectDetailSheet({
               userId: acceptedBid.profiles.user_id,
               type: 'job_updated',
               title: 'Defect Resolved',
-              message: `The defect "${defect.title}" has been marked as resolved by the builder.`,
-              link: `/subcontractor/projects/${defect.job_id}`,
+              message: `The defect "${defect.title}" on "${resolvedJobTitle}" has been marked as resolved by the builder.`,
+              link: `/subcontractor/jobs/${defect.job_id}`,
               jobId: defect.job_id,
             });
           }

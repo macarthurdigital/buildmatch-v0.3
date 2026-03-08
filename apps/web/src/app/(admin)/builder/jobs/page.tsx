@@ -1,9 +1,10 @@
 "use client";
 import { format } from "date-fns";
-import { Briefcase, Calendar, MapPin, Plus, Search } from "lucide-react";
+import { Bell, Briefcase, Calendar, MapPin, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,12 +17,14 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
+import { useJobNotificationCounts } from "@/hooks/useJobNotificationCounts";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { type Job, type JobStatus, TRADE_TYPE_LABELS } from "@/lib/types";
 
 export default function BuilderJobs() {
 	const { profile } = useAuth();
+	const notificationCounts = useJobNotificationCounts();
 	const [jobs, setJobs] = useState<Job[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [searchTerm, setSearchTerm] = useState("");
@@ -155,6 +158,12 @@ export default function BuilderJobs() {
 													>
 														{job.status.replace("_", " ")}
 													</span>
+													{notificationCounts[job.id] > 0 && (
+														<Badge variant="destructive" className="flex items-center gap-1 px-2 py-0.5 text-xs">
+															<Bell className="h-3 w-3" />
+															{notificationCounts[job.id]}
+														</Badge>
+													)}
 												</div>
 												<div className="flex flex-wrap items-center gap-4 text-muted-foreground text-sm">
 													<span className="inline-flex items-center gap-1">

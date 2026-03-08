@@ -188,6 +188,7 @@ Use this document to redesign or update the bidding UI in v0.dev. It describes l
 ### 5.7 Rate schedule
 
 - **Rate schedule form:** List of items; each: Description, Unit, Unit rate, Estimated quantity; line total; add/remove rows. (Est. total derived from sum of line totals.)
+- **Optional proposed milestones:** After the rate schedule, subcontractors may add payment milestones (same as Fixed Fee); amounts must sum to the rate schedule estimated total. If provided, the builder sees them and they are used on accept; otherwise one milestone is created for the full amount.
 
 ### 5.8 Common (after amount > 0)
 
@@ -197,6 +198,7 @@ Use this document to redesign or update the bidding UI in v0.dev. It describes l
   - **Payout summary:** Builder pays (inc GST), BuildMatch fee (inc GST), You get paid (net). Optional breakdown list.
 - **Non-GST:** Message: "No GST applies to your quotes" + GST badge.
 - **Fixed only:** **Proposed milestones** — list of milestones (title + amount); must sum to bid total; all titles required.
+- **Rate schedule (optional):** **Proposed milestones** — optional payment milestones (title + amount); if provided, must sum to the estimated total from the rate schedule; all titles required. If provided, they are used on accept; otherwise a single milestone is created.
 
 ### 5.9 Scope & message
 

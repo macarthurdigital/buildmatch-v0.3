@@ -329,7 +329,9 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 							<RateScheduleForm items={rateItems} onChange={setRateItems} />
 						)}
 
-						{bidAmountNum > 0 && (
+						{bidAmountNum > 0 ||
+							(pricingType === "schedule_of_rates" &&
+								scheduleOfRatesTotal > 0) ? (
 							<div className="space-y-4">
 								{isGstRegistered && (
 									<div className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/10 p-3">
@@ -392,8 +394,18 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 										/>
 									</div>
 								)}
+								{pricingType === "schedule_of_rates" &&
+									scheduleOfRatesTotal > 0 && (
+									<div className="border-t pt-2">
+										<ProposedMilestonesForm
+											totalAmount={scheduleOfRatesTotal}
+											milestones={proposedMilestones}
+											onChange={setProposedMilestones}
+										/>
+									</div>
+								)}
 							</div>
-						)}
+						) : null}
 						{pricingType === "fixed" && (
 							<div className="space-y-2">
 								<Label htmlFor="days">Estimated Days to Complete</Label>

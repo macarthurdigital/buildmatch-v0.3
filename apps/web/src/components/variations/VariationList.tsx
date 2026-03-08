@@ -230,7 +230,7 @@ export default function VariationList({
 					message: `Your variation "${variation.title}" for "${jobTitle}" has been approved.${hadMilestoneUpdate ? " The milestone has been updated." : ""}`,
 					link: isBuilder
 						? `/builder/jobs/${variation.job_id}`
-						: `/subcontractor/projects/${variation.job_id}`,
+						: `/subcontractor/jobs/${variation.job_id}`,
 					jobId: variation.job_id,
 					callerProfileId: currentUserId,
 				});
@@ -306,7 +306,7 @@ export default function VariationList({
 					message: `Your variation "${selectedVariation.title}" for "${jobTitle}" was not approved.${rejectNotes ? ` Reason: ${rejectNotes}` : ""}`,
 					link: isBuilder
 						? `/builder/jobs/${selectedVariation.job_id}`
-						: `/subcontractor/projects/${selectedVariation.job_id}`,
+						: `/subcontractor/jobs/${selectedVariation.job_id}`,
 					jobId: selectedVariation.job_id,
 					callerProfileId: currentUserId,
 				});

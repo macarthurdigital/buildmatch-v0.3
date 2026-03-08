@@ -250,7 +250,7 @@ export function useBuilderJobDetail(
 						type: "bid_accepted",
 						title: "Bid Accepted! 🎉",
 						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
-						link: `/subcontractor/projects/${id}`,
+						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
 					});
 				}
@@ -321,7 +321,7 @@ export function useBuilderJobDetail(
 						type: "bid_accepted",
 						title: "Bid Accepted! 🎉",
 						message: `Your bid for "${job.title}" has been accepted. Check the payment milestones.`,
-						link: `/subcontractor/projects/${id}`,
+						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
 					});
 				}
@@ -384,7 +384,7 @@ export function useBuilderJobDetail(
 								type: "bid_accepted",
 								title: "Bid Accepted! 🎉",
 								message: `Your hourly bid for "${job.title}" has been accepted. You can now log your timesheets.`,
-								link: `/subcontractor/projects/${id}`,
+								link: `/subcontractor/jobs/${id}`,
 								jobId: id,
 							});
 						}
@@ -413,7 +413,7 @@ export function useBuilderJobDetail(
 					}
 				})();
 			} else {
-				// Non-hourly: fixed (use sub's milestones) or cost_plus/schedule_of_rates (one auto milestone)
+				// Non-hourly: fixed (use sub's milestones), cost_plus (one auto milestone), or schedule_of_rates (sub's milestones if any, else one auto milestone)
 				const pricingType = bid.pricing_type ?? "fixed";
 				const proposedMilestones = bid.bid_milestones ?? [];
 
@@ -432,11 +432,18 @@ export function useBuilderJobDetail(
 					return;
 				}
 
-				if (
-					pricingType === "cost_plus" ||
-					pricingType === "schedule_of_rates"
-				) {
+				if (pricingType === "cost_plus") {
 					acceptBidWithSingleMilestone(bid);
+					return;
+				}
+
+				if (pricingType === "schedule_of_rates") {
+					if (proposedMilestones.length > 0) {
+						acceptBidWithProposedMilestones(bid);
+					} else {
+						acceptBidWithSingleMilestone(bid);
+					}
+					return;
 				}
 			}
 		},
@@ -499,7 +506,7 @@ export function useBuilderJobDetail(
 							type: "bid_rejected",
 							title: "Bid Not Selected",
 							message: `Your bid for "${job.title}" was not selected. Keep bidding on other jobs!`,
-							link: `/subcontractor/projects/${id}`,
+							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
 						});
 					}
@@ -548,7 +555,7 @@ export function useBuilderJobDetail(
 							type: "milestone_approved",
 							title: "Milestone Approved! ✅",
 							message: `"${milestone.title}" for "${job.title}" has been approved. Payment will be released soon.`,
-							link: `/subcontractor/projects/${id}`,
+							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
 						});
 					}
@@ -678,7 +685,7 @@ export function useBuilderJobDetail(
 							type: "milestone_paid",
 							title: "Payment Received! 💰",
 							message: `$${milestone.amount.toLocaleString()} has been released for "${milestone.title}" on "${job.title}".${allPaid ? " Job completed!" : ""}`,
-							link: `/subcontractor/projects/${id}`,
+							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
 						});
 					}
@@ -766,7 +773,7 @@ export function useBuilderJobDetail(
 							type: "milestone_disputed",
 							title: "Milestone Disputed ⚠️",
 							message: `The builder has raised a dispute for "${milestone.title}" on "${job.title}". Please contact them to resolve.`,
-							link: `/subcontractor/projects/${id}`,
+							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
 						});
 					}
@@ -976,7 +983,7 @@ export function useBuilderJobDetail(
 							type: "milestone_paid",
 							title: "Payment Received! 💰",
 							message: `$${milestone.amount.toLocaleString()} has been released for "${milestone.title}" on "${job.title}".${allPaid ? " Job completed!" : ""}`,
-							link: `/subcontractor/projects/${id}`,
+							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
 						});
 					}
@@ -1152,7 +1159,7 @@ export function useBuilderJobDetail(
 							type: "site_visit_accepted",
 							title: "Site Visit Confirmed! 📅",
 							message: `Your site visit for "${job.title}" is confirmed for ${format(new Date(acceptedDate), "MMMM d, yyyy")}.`,
-							link: `/subcontractor/projects/${id}`,
+							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
 							callerProfileId: profile?.id,
 						});
@@ -1205,7 +1212,7 @@ export function useBuilderJobDetail(
 							type: "site_visit_rejected",
 							title: "Site Visit Update",
 							message: `Your site visit request for "${job.title}" was declined.${notes ? ` Reason: ${notes}` : ""}`,
-							link: `/subcontractor/projects/${id}`,
+							link: `/subcontractor/jobs/${id}`,
 							jobId: id,
 							callerProfileId: profile?.id,
 						});
@@ -1247,7 +1254,7 @@ export function useBuilderJobDetail(
 						type: "time_log_approved",
 						title: "Timesheet Approved ✅",
 						message: `Your timesheet for ${totalHours} worker-hours on "${job.title}" has been approved`,
-						link: `/subcontractor/projects/${id}`,
+						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
 					});
 				}
@@ -1315,7 +1322,7 @@ export function useBuilderJobDetail(
 						type: "time_log_rejected",
 						title: "Timesheet Needs Attention",
 						message: `Your timesheet for "${job.title}" was not approved. Please contact the builder for details.`,
-						link: `/subcontractor/projects/${id}`,
+						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
 					});
 				}
@@ -1385,7 +1392,7 @@ export function useBuilderJobDetail(
 						type: "job_completion_approved",
 						title: "Job completed ✅",
 						message: `The builder has completed "${job.title}". Thanks for your work.`,
-						link: `/subcontractor/projects/${id}`,
+						link: `/subcontractor/jobs/${id}`,
 						jobId: id,
 					});
 				}

@@ -145,7 +145,7 @@ export async function PATCH(
 
 				const title = "Refund request approved";
 				const message = `Your acceptance of the builder's proposal has been processed. You will receive $${result.amount.toLocaleString()} within 5–10 business days.`;
-				const link = `/subcontractor/projects/${refundRequest.job_id}`;
+				const link = `/subcontractor/jobs/${refundRequest.job_id}`;
 
 				if (subProfile?.user_id) {
 					await admin.from("notifications").insert({
@@ -189,7 +189,7 @@ export async function PATCH(
 			const declineTitle = "Refund adjustment declined";
 			const declineMessage =
 				"The subcontractor declined the proposed refund amount. Please contact each other to resolve, then submit a new refund request if needed.";
-			const subLink = `/subcontractor/projects/${refundRequest.job_id}`;
+			const subLink = `/subcontractor/jobs/${refundRequest.job_id}`;
 			const builderLink = `/builder/jobs/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
@@ -266,7 +266,7 @@ export async function PATCH(
 
 		const { data: job } = await admin
 			.from("jobs")
-			.select("builder_id")
+			.select("builder_id, title")
 			.eq("id", refundRequest.job_id)
 			.single();
 
@@ -298,11 +298,12 @@ export async function PATCH(
 				})
 				.eq("id", requestId);
 
-			const title = "Refund request declined";
-			const message = response_reason?.trim()
-				? `Your refund request for $${refundRequest.amount_dollars.toLocaleString()} was declined. Reason: ${response_reason.trim()}`
-				: `Your refund request for $${refundRequest.amount_dollars.toLocaleString()} was declined.`;
-			const link = `/subcontractor/projects/${refundRequest.job_id}`;
+		const title = "Refund request declined";
+		const jobTitleText = job?.title ? ` for "${job.title}"` : "";
+		const message = response_reason?.trim()
+			? `Your refund request of $${refundRequest.amount_dollars.toLocaleString()}${jobTitleText} was declined. Reason: ${response_reason.trim()}`
+			: `Your refund request of $${refundRequest.amount_dollars.toLocaleString()}${jobTitleText} was declined.`;
+			const link = `/subcontractor/jobs/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
 				await admin.from("notifications").insert({
@@ -346,12 +347,13 @@ export async function PATCH(
 				})
 				.eq("id", requestId);
 
-			const title = "Refund proposal from builder";
-			const reasonText = response_reason?.trim()
-				? ` Reason: ${response_reason.trim()}`
-				: "";
-			const message = `The builder proposed a refund of $${adjusted_amount_dollars!.toLocaleString()}.${reasonText} You can accept or decline on the job page.`;
-			const link = `/subcontractor/projects/${refundRequest.job_id}`;
+		const title = "Refund proposal from builder";
+		const reasonText = response_reason?.trim()
+			? ` Reason: ${response_reason.trim()}`
+			: "";
+		const jobTitleAdjust = job?.title ? ` for "${job.title}"` : "";
+		const message = `The builder proposed a refund of $${adjusted_amount_dollars!.toLocaleString()}${jobTitleAdjust}.${reasonText} You can accept or decline on the job page.`;
+			const link = `/subcontractor/jobs/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
 				await admin.from("notifications").insert({
@@ -405,9 +407,10 @@ export async function PATCH(
 			})
 			.eq("id", requestId);
 
-		const title = "Refund request approved";
-		const message = `Your refund request for $${result.amount.toLocaleString()} has been approved. The refund has been processed; you should see it within 5–10 business days.`;
-		const link = `/subcontractor/projects/${refundRequest.job_id}`;
+	const title = "Refund request approved";
+	const jobTitleApprove = job?.title ? ` for "${job.title}"` : "";
+	const message = `Your refund request of $${result.amount.toLocaleString()}${jobTitleApprove} has been approved. The refund has been processed; you should see it within 5–10 business days.`;
+		const link = `/subcontractor/jobs/${refundRequest.job_id}`;
 
 		if (subProfile?.user_id) {
 			await admin.from("notifications").insert({
