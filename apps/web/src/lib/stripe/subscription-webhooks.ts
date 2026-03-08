@@ -131,6 +131,10 @@ export async function handleSubscriptionUpdated(
 	const periodStart = toPeriodISO(item.current_period_start);
 	const periodEnd = toPeriodISO(item.current_period_end);
 
+	const cancelAt = subscription.cancel_at
+		? new Date(subscription.cancel_at * 1000).toISOString()
+		: null;
+
 	const planTypesForProfile =
 		resolved.role === "builder" ? ["pro", "premium"] : ["subcontractor_premium"];
 
@@ -159,6 +163,7 @@ export async function handleSubscriptionUpdated(
 				status,
 				current_period_start: periodStart,
 				current_period_end: periodEnd,
+				cancel_at_period_end: cancelAt,
 				updated_at: new Date().toISOString(),
 			})
 			.eq("id", existing.id);
@@ -171,6 +176,7 @@ export async function handleSubscriptionUpdated(
 			stripe_customer_id: customerId,
 			current_period_start: periodStart,
 			current_period_end: periodEnd,
+			cancel_at_period_end: cancelAt,
 		});
 	}
 

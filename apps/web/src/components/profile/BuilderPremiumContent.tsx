@@ -1,12 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Check, Crown, Shield, Zap, BadgeCheck, Clock, Star, ArrowRight, Gift, AlertTriangle, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useBuilderSubscription } from '@/hooks/useBuilderSubscription';
 import { Progress } from '@/components/ui/progress';
+import { supabase } from "@/integrations/supabase/client";
 
 const planDetails = {
   starter: {
@@ -80,7 +92,9 @@ const premiumBenefits = [
 ];
 
 export default function BuilderPremiumContent() {
-  const { status, loading } = useBuilderSubscription();
+  const { status, loading, refresh } = useBuilderSubscription();
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(amount);
@@ -130,9 +144,11 @@ export default function BuilderPremiumContent() {
                     {status.upgrade_reason || (
                       status.current_tier === 'starter' 
                         ? `${3 - status.job_count} jobs remaining • ${status.trial_days_remaining} days left in trial`
-                        : status.subscription_ends 
-                          ? `Renews ${new Date(status.subscription_ends).toLocaleDateString()}`
-                          : ''
+                        : status.cancel_at_period_end
+                          ? `Ends ${new Date(status.cancel_at_period_end).toLocaleDateString()}`
+                          : status.subscription_ends 
+                            ? `Renews ${new Date(status.subscription_ends).toLocaleDateString()}`
+                            : ''
                     )}
                   </p>
                 </div>
@@ -279,9 +295,72 @@ export default function BuilderPremiumContent() {
                 </ul>
 
                 {isCurrent ? (
-                  <Button variant="outline" className="w-full" size="sm" disabled>
-                    Current Plan
-                  </Button>
+                  <div className="space-y-2">
+                    {tier === "starter" ? (
+                      <Button variant="outline" className="w-full" size="sm" disabled>
+                        Current Plan
+                      </Button>
+                    ) : status?.subscription_active ? (
+                      status.cancel_at_period_end ? (
+                        <Button variant="outline" className="w-full" size="sm" disabled>
+                          Cancellation Scheduled
+                        </Button>
+                      ) : (
+                        <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="outline" className="w-full" size="sm">
+                              Cancel Subscription
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Cancel subscription?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Your access continues until{" "}
+                                {status.subscription_ends
+                                  ? new Date(status.subscription_ends).toLocaleDateString()
+                                  : "the end of your billing period"}
+                                . You can resubscribe at any time.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Keep subscription</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={async () => {
+                                  const { data: { session } } = await supabase.auth.getSession();
+                                  if (!session?.access_token) return;
+                                  setCancelLoading(true);
+                                  try {
+                                    const res = await fetch("/api/stripe/subscriptions/cancel", {
+                                      method: "POST",
+                                      headers: { Authorization: `Bearer ${session.access_token}` },
+                                    });
+                                    if (res.ok) {
+                                      setCancelDialogOpen(false);
+                                      await refresh();
+                                    }
+                                  } finally {
+                                    setCancelLoading(false);
+                                  }
+                                }}
+                                disabled={cancelLoading}
+                              >
+                                {cancelLoading ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  "Cancel at period end"
+                                )}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      )
+                    ) : (
+                      <Button variant="outline" className="w-full" size="sm" disabled>
+                        Current Plan
+                      </Button>
+                    )}
+                  </div>
                 ) : (
                   <Button 
                     variant={tier === 'starter' ? "outline" : "default"}

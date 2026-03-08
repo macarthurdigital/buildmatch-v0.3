@@ -13,6 +13,7 @@ export interface BuilderSubscriptionStatus {
 	upgrade_reason: string | null;
 	subscription_active: boolean;
 	subscription_ends: string | null;
+	cancel_at_period_end?: string | null;
 	has_overdue_payments?: boolean;
 	has_pending_reviews?: boolean;
 	trial_active?: boolean;
