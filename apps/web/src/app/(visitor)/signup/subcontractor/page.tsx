@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { logger } from "@/lib/logger";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
+import { hasValidABNLength } from "@/lib/abnValidation";
 
 const signupSchema = z
 	.object({
@@ -31,8 +32,9 @@ const signupSchema = z
 		phone: z.string().optional(),
 		abn: z
 			.string()
-			.min(11, "ABN must be 11 digits")
-			.max(14, "Invalid ABN format"),
+			.trim()
+			.min(1, "ABN is required")
+			.refine(hasValidABNLength, "ABN must be 11 digits"),
 		trades: z.array(z.string()).min(1, "Select at least one trade"),
 		yearsExperience: z.string().min(1, "Years of experience is required"),
 	})
@@ -104,10 +106,9 @@ function SubcontractorSignupContent() {
 		}
 	};
 
-	const tradeOptions = Object.entries(TRADE_TYPE_LABELS) as [
-		TradeType,
-		string,
-	][];
+	const tradeOptions = (
+		Object.entries(TRADE_TYPE_LABELS) as [TradeType, string][]
+	).sort((a, b) => a[1].localeCompare(b[1]));
 
 	const isSuccess = applicationSubmitted;
 
