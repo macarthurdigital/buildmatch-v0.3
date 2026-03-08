@@ -51,8 +51,13 @@ export default function BuilderJobDetailClient({
 	const router = useRouter();
 	const { profile } = useAuth();
 	const data = useBuilderJobDetail(jobId, { initialData });
+	// Prefer history entries from the live query data so refetches update the
+	// history tab without a separate client fetch. Fall back to server initialData
+	// on the very first render before the query resolves.
 	const { entries: jobHistoryEntries, loading: jobHistoryLoading } =
-		useJobHistory(jobId, { initialEntries: initialData?.jobHistoryEntries });
+		useJobHistory(jobId, {
+			initialEntries: data.jobHistoryEntries ?? initialData?.jobHistoryEntries,
+		});
 
 	const handleBack = () => {
 		router.push("/builder/jobs" as Parameters<typeof router.push>[0]);

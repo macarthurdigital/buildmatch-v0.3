@@ -1,7 +1,5 @@
-import { unstable_cache } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
-import { BUILDER_JOB_DETAIL_CACHE } from "./cacheConfig";
 import { buildJobHistoryEntries } from "@/lib/job-history/buildJobHistoryEntries";
 import type { Job, Review } from "@/lib/types";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
@@ -302,61 +300,29 @@ export async function fetchBuilderJobDetail(
 }
 
 /**
- * Returns cached builder job detail data using Next.js unstable_cache.
- * Cache key is per-job and revalidates every 60 seconds.
+ * Fetches builder job detail data for the given job and profile.
  *
- * If the cache throws (e.g. serverless cold-start, cookie/session edge case on
- * staging), falls back to a direct uncached fetch before returning null, so the
- * client does not have to run the full sequential fetchJobDetails waterfall.
- * Returns null only when both the cached and direct fetches fail.
+ * unstable_cache is intentionally not used here: the Supabase server client
+ * reads cookies() internally, which Next.js prohibits inside cached functions.
+ * Client-side caching is handled by TanStack Query in useBuilderJobDetail.ts.
  */
 export async function getCachedBuilderJobDetail(
 	jobId: string,
 	profileId: string,
 ): Promise<BuilderJobDetailInitialData | null> {
-	const cached = unstable_cache(
-		async () => {
-			logger.debug("[getCachedBuilderJobDetail] cache miss, fetching", {
-				jobId,
-				profileId,
-			});
-			const supabase = await createServerSupabaseClient();
-			return fetchBuilderJobDetail(supabase, jobId, profileId);
-		},
-		[BUILDER_JOB_DETAIL_CACHE.keyPrefix, jobId],
-		{
-			revalidate: BUILDER_JOB_DETAIL_CACHE.revalidateSeconds,
-			tags: BUILDER_JOB_DETAIL_CACHE.tags(jobId),
-		},
-	);
-
 	try {
-		const result = await cached();
-		logger.debug("[getCachedBuilderJobDetail] result", {
+		const supabase = await createServerSupabaseClient();
+		const result = await fetchBuilderJobDetail(supabase, jobId, profileId);
+		logger.debug("[getCachedBuilderJobDetail] fetch succeeded", {
 			jobId,
 			hasData: result?.job != null,
-			bidsCount: result?.bids?.length ?? 0,
 		});
 		return result;
-	} catch (cacheErr) {
-		logger.debug("[getCachedBuilderJobDetail] cache error, trying direct fetch", {
+	} catch (err) {
+		logger.debug("[getCachedBuilderJobDetail] fetch failed, returning null", {
 			jobId,
-			error: cacheErr instanceof Error ? cacheErr.message : String(cacheErr),
+			error: err instanceof Error ? err.message : String(err),
 		});
-		try {
-			const supabase = await createServerSupabaseClient();
-			const result = await fetchBuilderJobDetail(supabase, jobId, profileId);
-			logger.debug("[getCachedBuilderJobDetail] direct fetch succeeded", {
-				jobId,
-				hasData: result?.job != null,
-			});
-			return result;
-		} catch (directErr) {
-			logger.debug("[getCachedBuilderJobDetail] direct fetch also failed, returning null", {
-				jobId,
-				error: directErr instanceof Error ? directErr.message : String(directErr),
-			});
-			return null;
-		}
+		return null;
 	}
 }
