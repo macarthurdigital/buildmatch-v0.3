@@ -20,11 +20,11 @@ const faqs = [
 	},
 	{
 	  question: "How are payments processed?",
-	  answer: "We handle all the payment stuff for you. When a builder accepts a quote, the agreed amount is secured before work begins. Once the job is completed and the builder approves the work, payment goes straight to the subbie. No more chasing invoices.",
+	  answer: "We handle payments through the platform. Jobs are broken into milestones. When you complete a phase and the builder approves it, they pay that milestone and you're paid straight away. No chasing invoices.",
 	},
 	{
 	  question: "How are payments protected?",
-	  answer: "We secure the funds when a quote is accepted, protecting subbies from non-payment and builders from paying for incomplete work. You do the job, you get paid. Simple as that. BuildMatch takes a small commission from completed jobs.",
+	  answer: "Payments are milestone-based: the builder pays when they approve each completed phase, and you're paid straight away. Builders are rated on payment speed, and slow payers are blocked from posting new jobs. BuildMatch takes a small commission from completed jobs.",
 	},
 	{
 	  question: "How are builders and subcontractors verified?",
@@ -48,7 +48,7 @@ const faqs = [
 	},
 	{
 	  question: "Why should subbies use BuildMatch instead of other platforms?",
-	  answer: "Secure, on-time payments are the big one — we lock in the payment when a quote is accepted, so you’re not chasing invoices. Plus: smart notifications mean you only see relevant jobs, repeat work is rewarded (7.5% after 3+ completed jobs with the same builder), and big jobs ($75k+ ex GST) are 5%.",
+	  answer: "On-time, milestone-based payments — you get paid when the builder approves each phase, so you’re not chasing invoices. Plus: smart notifications for relevant jobs, repeat work rewarded (7.5% after 3+ jobs with the same builder), and big jobs ($75k+ ex GST) at 5%.",
 	},
 	{
 	  question: "Who is liable for delivering work — the builder, subcontractor, or BuildMatch?",

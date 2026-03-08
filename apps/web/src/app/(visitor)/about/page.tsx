@@ -20,8 +20,8 @@ const values = [
   },
   {
     icon: Target,
-    title: "Secure Payments",
-    description: "Get paid on time, every time. Payments are held securely when quotes are accepted—no more chasing invoices."
+    title: "Clear Payment Terms",
+    description: "Get paid on time, every time. Work to agreed milestones — when the builder approves each one, you get paid. No more chasing invoices."
   }
 ];
 
@@ -41,7 +41,7 @@ export default function About() {
               <p className="text-lg text-primary-foreground/80 leading-relaxed dark:text-primary">
                 BuildMatch is more than a directory—it's a curated network of the best builders and subcontractors 
                 in the country, backed by a platform that handles project management, payments, scheduling, and everything 
-                in between. Vetted members, secure payments, and one standard: quality.
+                in between. Vetted members, reliable payments, and one standard: quality.
               </p>
             </div>
           </div>
@@ -73,7 +73,7 @@ export default function About() {
                     <p>
                       Together, we built BuildMatch: a curated network of the best tradies and builders, 
                       powered by a platform that handles project management, milestone tracking, invoicing, 
-                      scheduling, and secure payments—so you can focus on the work, not the admin.
+                      scheduling, and milestone payments—so you can focus on the work, not the admin.
                     </p>
                     <p>
                       This is not your everyday platform open to all. Our builders and subcontractors are 

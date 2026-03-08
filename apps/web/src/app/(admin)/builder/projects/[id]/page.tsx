@@ -14,6 +14,7 @@ import {
 	FolderOpen,
 	Image,
 	MapPin,
+	Pencil,
 	Plus,
 	Receipt,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import ProjectReportTab from "@/components/reports/ProjectReportTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
 	Select,
@@ -114,12 +116,29 @@ export default function ProjectDetail() {
 		staleTime: 60 * 1000,
 	});
 
+	const budgetSummaryQuery = useQuery({
+		queryKey: budgetKeys.summary(id ?? ""),
+		queryFn: async () => {
+			const headers = (await getHeaders()) as Record<string, string>;
+			const res = await fetch(`/api/projects/${id}/budget/summary`, { headers });
+			if (!res.ok) throw new Error("Failed to load budget summary");
+			const data = await res.json();
+			return data.totalBudget as number;
+		},
+		enabled: !!id && !!project?.id && !!getHeaders,
+		staleTime: 60 * 1000,
+	});
+
 	const project = projectQuery.data ?? null;
 	const jobs = jobsQuery.data ?? [];
 	const invoiceCount = invoiceCountQuery.data ?? 0;
+	const totalBudgetDisplay = budgetSummaryQuery.data ?? 0;
 	const [mainTab, setMainTab] = useState<string>("jobs");
 	const [contractsSubTab, setContractsSubTab] = useState<"invoicing" | "timesheets">("invoicing");
 	const [documentType, setDocumentType] = useState<"plans" | "schedules" | "photos">("plans");
+	const [editingBudget, setEditingBudget] = useState(false);
+	const [budgetEditValue, setBudgetEditValue] = useState("");
+	const [savingBudget, setSavingBudget] = useState(false);
 	const loading =
 		projectQuery.isLoading || jobsQuery.isLoading || invoiceCountQuery.isLoading;
 	const error = projectQuery.error || jobsQuery.error || invoiceCountQuery.error;
@@ -181,6 +200,17 @@ export default function ProjectDetail() {
 				if (!res.ok) throw new Error("Failed to load cost records");
 				const data = await res.json();
 				return data.costRecords ?? [];
+			},
+			staleTime: stale,
+		});
+		queryClient.prefetchQuery({
+			queryKey: budgetKeys.summary(id),
+			queryFn: async () => {
+				const headers = (await getHeaders()) as Record<string, string>;
+				const res = await fetch(`${base}/summary`, { headers });
+				if (!res.ok) throw new Error("Failed to load budget summary");
+				const data = await res.json();
+				return data.totalBudget as number;
 			},
 			staleTime: stale,
 		});
@@ -326,20 +356,105 @@ export default function ProjectDetail() {
 							<p className="text-muted-foreground text-sm">Completed</p>
 						</CardContent>
 					</Card>
-					<Card className="bg-linear-to-br from-slate-100/80 to-slate-50/40 dark:from-slate-500/10 dark:to-slate-500/5">
+					<Card
+						className="cursor-pointer bg-linear-to-br from-slate-100/80 to-slate-50/40 transition-shadow hover:shadow-md dark:from-slate-500/10 dark:to-slate-500/5"
+						onClick={() => !editingBudget && setMainTab("budget")}
+						role="button"
+						tabIndex={0}
+						onKeyDown={(e) => {
+							if (!editingBudget && (e.key === "Enter" || e.key === " ")) {
+								e.preventDefault();
+								setMainTab("budget");
+							}
+						}}
+					>
 						<CardContent className="pt-6">
-							<div className="font-bold text-2xl">
-								{project.plans.length +
-									project.schedules.length +
-									project.photos.length}
+							<div className="flex items-center justify-between gap-2">
+								{editingBudget ? (
+									<div className="flex flex-1 flex-col gap-2" onClick={(e) => e.stopPropagation()}>
+										<Input
+											type="number"
+											min={0}
+											step={1}
+											placeholder="Budget"
+											value={budgetEditValue}
+											onChange={(e) => setBudgetEditValue(e.target.value)}
+											className="h-9 font-bold text-lg"
+											autoFocus
+										/>
+										<div className="flex gap-2">
+											<Button
+												size="sm"
+												disabled={savingBudget}
+												onClick={async () => {
+													const num = parseFloat(String(budgetEditValue).replace(/,/g, ""));
+													if (!Number.isFinite(num) || num < 0) {
+														toast.error("Enter a valid budget amount");
+														return;
+													}
+													setSavingBudget(true);
+													try {
+														const headers = (await getHeaders()) as Record<string, string>;
+														const res = await fetch(`/api/projects/${project.id}`, {
+															method: "PATCH",
+															headers,
+															body: JSON.stringify({ budget: num }),
+														});
+														if (!res.ok) {
+															const err = await res.json().catch(() => ({}));
+															throw new Error(err.error ?? "Failed to update budget");
+														}
+														queryClient.invalidateQueries({ queryKey: projectKeys.detail(project.id) });
+														queryClient.invalidateQueries({ queryKey: budgetKeys.summary(project.id) });
+														setEditingBudget(false);
+														setBudgetEditValue("");
+														toast.success("Budget updated");
+													} catch (e) {
+														toast.error(e instanceof Error ? e.message : "Failed to update budget");
+													} finally {
+														setSavingBudget(false);
+													}
+												}}
+											>
+												Save
+											</Button>
+											<Button
+												size="sm"
+												variant="ghost"
+												disabled={savingBudget}
+												onClick={() => {
+													setEditingBudget(false);
+													setBudgetEditValue("");
+												}}
+											>
+												Cancel
+											</Button>
+										</div>
+									</div>
+								) : (
+									<>
+										<div className="font-bold text-2xl">
+											{totalBudgetDisplay > 0
+												? `$${Number(totalBudgetDisplay).toLocaleString()}`
+												: "Set budget"}
+										</div>
+										<Button
+											variant="ghost"
+											size="icon"
+											className="h-8 w-8 shrink-0"
+											aria-label="Edit budget"
+											onClick={(e) => {
+												e.stopPropagation();
+												setBudgetEditValue(project.budget != null ? String(project.budget) : String(totalBudgetDisplay || ""));
+												setEditingBudget(true);
+											}}
+										>
+											<Pencil className="h-4 w-4" />
+										</Button>
+									</>
+								)}
 							</div>
-							<p className="text-muted-foreground text-sm">Documents</p>
-						</CardContent>
-					</Card>
-					<Card className="bg-linear-to-br from-violet-100/80 to-violet-50/40 dark:from-violet-500/10 dark:to-violet-500/5">
-						<CardContent className="pt-6">
-							<div className="font-bold text-2xl">{invoiceCount}</div>
-							<p className="text-muted-foreground text-sm">Invoices</p>
+							<p className="text-muted-foreground text-sm">Budget</p>
 						</CardContent>
 					</Card>
 				</div>

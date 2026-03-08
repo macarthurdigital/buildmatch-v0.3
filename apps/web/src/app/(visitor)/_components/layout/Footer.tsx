@@ -13,7 +13,6 @@ const footerLinks = {
 	Company: [
 		{ name: "About Us", href: "/about" },
 		{ name: "Contact", href: "/contact" },
-		{ name: "Contact Sales", href: "/contact-sales" },
 	],
 	Legal: [
 		{ name: "Privacy Policy", href: "/privacy" },

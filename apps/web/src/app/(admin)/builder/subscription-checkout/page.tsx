@@ -80,7 +80,7 @@ const planDetails = {
 const premiumBenefits = [
 	{
 		icon: Shield,
-		title: "Secure Payments",
+		title: "Clear Payment Terms",
 		description:
 			"We secure the funds when quotes are accepted, protecting both you and the subbie.",
 	},

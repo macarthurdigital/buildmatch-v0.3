@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuthHeaders } from '@/hooks/useAuthHeaders';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { format, startOfMonth, subMonths } from 'date-fns';
@@ -46,6 +47,7 @@ export default function GenerateReportDialog({
 
   const [selectedMonth, setSelectedMonth] = useState(months[0].value);
   const [generating, setGenerating] = useState(false);
+  const { getHeaders } = useAuthHeaders();
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -99,8 +101,20 @@ export default function GenerateReportDialog({
       // Fetch milestone progress photos
       const milestonePhotos = milestones.flatMap((m: any) => m.progress_photos || []);
 
+      // Total budget: same as Budget tab (project budget or sum of line items)
+      let totalBudget = 0;
+      try {
+        const headers = (await getHeaders()) as Record<string, string>;
+        const res = await fetch(`/api/projects/${projectId}/budget/summary`, { headers });
+        if (res.ok) {
+          const data = await res.json();
+          totalBudget = Number(data.totalBudget) ?? 0;
+        }
+      } catch {
+        totalBudget = 0;
+      }
+
       // Calculate budget vs actuals
-      const totalBudget = (jobs || []).reduce((sum: number, j: any) => sum + (j.budget_max || 0), 0);
       const totalSpent = bids.reduce((sum: number, b: any) => sum + (b.amount || 0), 0);
       const totalPaid = milestones
         .filter((m: any) => m.status === 'paid')

@@ -46,8 +46,8 @@ const builderSteps: DemoStep[] = [
   },
   {
     icon: Wallet,
-    title: "Milestone Payments",
-    description: "Break projects into milestones. Payment is secured upfront, released when work is approved.",
+    title: "Pay on Approval",
+    description: "Break projects into milestones. The builder pays when they approve each one — they're only charged when work is approved.",
     mockup: MilestonePaymentsMockup,
   },
   {
@@ -98,7 +98,7 @@ const subcontractorSteps: DemoStep[] = [
   {
     icon: Wallet,
     title: "Get Paid Instantly",
-    description: "Payment is released immediately when work is approved. No chasing invoices.",
+    description: "You're paid when the builder approves each milestone. No chasing invoices.",
     mockup: MilestoneSubmitMockup,
   },
   {
