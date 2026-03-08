@@ -82,6 +82,7 @@ export default function ProfileLogoUpload({
 			const fileName = hasExt ? baseName : `${baseName}.${ext}`;
 			const filePath = `${userId}/${fileName}`;
 
+			// upsert: true overwrites existing file at same path (same name = replace previous logo)
 			const { error: uploadError } = await supabase.storage
 				.from(BUCKET)
 				.upload(filePath, optimized, { upsert: true });
