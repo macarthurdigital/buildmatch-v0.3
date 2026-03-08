@@ -3,7 +3,7 @@ import { sendTransactionalEmail } from "@/lib/email-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 const ADMIN_EMAIL =
-	process.env.ADMIN_EMAIL || "joshua.dicello@macarthurdigital.com.au";
+	process.env.ADMIN_EMAIL || "contact@buildmatch.au";
 const RECENT_PROFILE_WINDOW_MINUTES = 5;
 
 export async function POST(req: NextRequest) {
