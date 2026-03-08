@@ -5,6 +5,8 @@
 
 export const builderKeys = {
 	projects: (builderId: string) => ["builder", "projects", builderId] as const,
+	/** Full builder job detail (server initialData + TanStack client cache). */
+	jobDetail: (jobId: string) => ["builder", "job-detail", jobId] as const,
 };
 
 export const budgetKeys = {

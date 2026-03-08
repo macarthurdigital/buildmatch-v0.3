@@ -1,16 +1,14 @@
+"use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useJobRealtimeUpdates } from "@/hooks/useJobRealtimeUpdates";
-import { fetchProfileRatings } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import {
 	canCapturePaymentIntent,
-	canRefundPaymentIntent,
-	canShowPayForPayment,
-	getHourlyPaymentDisplayState,
 	isTerminalStatus,
 } from "@/lib/stripe/payment-intents";
 import {
@@ -18,6 +16,7 @@ import {
 	getUserIdFromProfileId,
 } from "@/lib/notifications";
 import { getBidTotalAmount } from "@/lib/bid-utils";
+import { builderKeys } from "@/lib/query-keys";
 import type {
 	Job,
 	Review,
@@ -31,6 +30,8 @@ import type {
 	SiteVisitWithSubcontractor,
 } from "./types";
 import { toDateKey } from "@/components/site-visits/utils";
+import { BUILDER_JOB_DETAIL_QUERY } from "./builderJobDetailQuery";
+import { fetchBuilderJobDetailClient } from "./fetchBuilderJobDetailClient";
 
 /** Fire-and-forget: trigger contract PDF generation after bid accept. */
 async function triggerContractGenerationAfterAccept(
@@ -72,25 +73,58 @@ export function useBuilderJobDetail(
 	id: string | undefined,
 	options?: { initialData?: BuilderJobDetailInitialData | null },
 ) {
-	const initialData = options?.initialData ?? null;
+	const passedInitialData = options?.initialData ?? undefined;
 	const { profile } = useAuth();
-	const [job, setJob] = useState<Job | null>(initialData?.job ?? null);
-	const [bids, setBids] = useState<BidWithSubcontractor[]>(initialData?.bids ?? []);
-	const [milestones, setMilestones] = useState<JobMilestone[]>(initialData?.milestones ?? []);
-	const [siteVisits, setSiteVisits] = useState<SiteVisitWithSubcontractor[]>(
-		initialData?.siteVisits ?? [],
+	const queryClient = useQueryClient();
+
+	// TanStack Query is the single source of truth for server data.
+	// initialData from the server RSC page seeds the cache on first render
+	// so no additional client fetch fires when the server already provided data.
+	const query = useQuery({
+		queryKey: BUILDER_JOB_DETAIL_QUERY.key(id ?? ""),
+		queryFn: () => fetchBuilderJobDetailClient(id!, profile!.id),
+		initialData: passedInitialData,
+		enabled: !!id && !!profile,
+		staleTime: BUILDER_JOB_DETAIL_QUERY.staleTime,
+		gcTime: BUILDER_JOB_DETAIL_QUERY.gcTime,
+	});
+
+	// Expose a stable refetch that also invalidates so any other consumers of
+	// this key get fresh data too (e.g. list pages). Matches the old signature:
+	// all existing call sites use `fetchJobDetails()` fire-and-forget.
+	const fetchJobDetails = useCallback(async () => {
+		if (!id) return;
+		await queryClient.invalidateQueries({ queryKey: builderKeys.jobDetail(id) });
+	}, [id, queryClient]);
+
+	// Derive data fields from query. Provide safe defaults when data is absent.
+	const data = query.data ?? null;
+	const job = data?.job ?? null;
+	const bids = (data?.bids ?? []) as BidWithSubcontractor[];
+	const milestones = (data?.milestones ?? []) as JobMilestone[];
+	const siteVisits = (data?.siteVisits ?? []) as SiteVisitWithSubcontractor[];
+	const timeLogs = (data?.timeLogs ?? []) as TimeLog[];
+	const completionRequest = data?.completionRequest ?? null;
+	const myReview = (data?.myReview ?? null) as Review | null;
+	const otherReview = (data?.otherReview ?? null) as Review | null;
+	const variations = (data?.variations ?? []) as JobVariation[];
+	const hourlyPaymentIntent = data?.hourlyPaymentIntent ?? null;
+	const refundableRemainingByStripePiId = data?.refundableRemainingByStripePiId ?? {};
+	const pendingRefundRequestsCount = data?.pendingRefundRequestsCount ?? 0;
+
+	// BidsSection and TenderComparisonDialog expect a Map; the query payload
+	// stores a plain Record for serialisability, so convert here.
+	const subcontractorRatings = useMemo(
+		() => new Map(Object.entries(data?.subcontractorRatings ?? {})),
+		[data?.subcontractorRatings],
 	);
-	const [timeLogs, setTimeLogs] = useState<TimeLog[]>(initialData?.timeLogs ?? []);
-	const [completionRequest, setCompletionRequest] = useState<any | null>(initialData?.completionRequest ?? null);
+
+	// Loading: true only on the initial fetch (no data yet). Background refetches
+	// are transparent — existing data stays visible.
+	const loading = query.isLoading;
+
+	// ---- UI-only state (never in the query cache) ----
 	const [approvingCompletion, setApprovingCompletion] = useState(false);
-	const [subcontractorRatings, setSubcontractorRatings] = useState<
-		Map<string, { avgRating: number; totalReviews: number }>
-	>(() =>
-		initialData?.subcontractorRatings
-			? new Map(Object.entries(initialData.subcontractorRatings))
-			: new Map(),
-	);
-	const [loading, setLoading] = useState(initialData == null);
 	const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 	const [processingMilestone, setProcessingMilestone] = useState(false);
 	const [processingMilestoneId, setProcessingMilestoneId] = useState<string | null>(null);
@@ -99,18 +133,8 @@ export function useBuilderJobDetail(
 	const [processingTimeLog, setProcessingTimeLog] = useState(false);
 	const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
 	const [rejectingLog, setRejectingLog] = useState<TimeLog | null>(null);
-	const [myReview, setMyReview] = useState<Review | null>(initialData?.myReview ?? null);
-	const [otherReview, setOtherReview] = useState<Review | null>(initialData?.otherReview ?? null);
-	const [variations, setVariations] = useState<JobVariation[]>(initialData?.variations ?? []);
 	const [variationDialogOpen, setVariationDialogOpen] = useState(false);
 	const [compareDialogOpen, setCompareDialogOpen] = useState(false);
-	const [hourlyPaymentIntent, setHourlyPaymentIntent] = useState<{
-		id: string;
-		stripe_payment_intent_id: string;
-		status: string;
-		amount: number;
-		updated_at: string;
-	} | null>(initialData?.hourlyPaymentIntent ?? null);
 	const [payingHourly, setPayingHourly] = useState(false);
 	const [hourlyPaymentError, setHourlyPaymentError] = useState<string | null>(null);
 	const [refundConfirm, setRefundConfirm] = useState<{
@@ -120,196 +144,12 @@ export function useBuilderJobDetail(
 		refundAmount: number;
 	} | null>(null);
 	const [refunding, setRefunding] = useState(false);
-	const [refundableRemainingByStripePiId, setRefundableRemainingByStripePiId] =
-		useState<Record<string, number>>(initialData?.refundableRemainingByStripePiId ?? {});
-	const [pendingRefundRequestsCount, setPendingRefundRequestsCount] =
-		useState(initialData?.pendingRefundRequestsCount ?? 0);
-	const [refundRequestsDialogOpen, setRefundRequestsDialogOpen] =
-		useState(false);
-	const [paymentMethodRequiredOpen, setPaymentMethodRequiredOpen] =
-		useState(false);
-	const [pendingAcceptBid, setPendingAcceptBid] =
-		useState<BidWithSubcontractor | null>(null);
-	const [pendingReviewsRequiredOpen, setPendingReviewsRequiredOpen] =
-		useState(false);
+	const [refundRequestsDialogOpen, setRefundRequestsDialogOpen] = useState(false);
+	const [paymentMethodRequiredOpen, setPaymentMethodRequiredOpen] = useState(false);
+	const [pendingAcceptBid, setPendingAcceptBid] = useState<BidWithSubcontractor | null>(null);
+	const [pendingReviewsRequiredOpen, setPendingReviewsRequiredOpen] = useState(false);
 
-	const fetchJobDetails = useCallback(async () => {
-		if (!id) return;
-		try {
-			// Run all independent queries in parallel to avoid sequential waterfall.
-			// SECURITY: Only select public-safe fields from subcontractor profiles.
-			// Do NOT select: email, phone, abn, referred_by (sensitive fields).
-			const [
-				{ data: jobData },
-				{ data: bidsData },
-				{ data: milestonesData },
-				{ data: visitsData },
-				{ data: timeLogsData },
-				{ data: completionData },
-				{ data: allPis },
-				{ data: reviewsData },
-				{ data: variationsData },
-			] = await Promise.all([
-				supabase.from("jobs").select("*").eq("id", id).maybeSingle(),
-
-				supabase
-					.from("bids")
-					.select(
-						"*, subcontractor:profiles!bids_subcontractor_id_fkey(id, full_name, company_name, role, subcontractor_profile:subcontractor_profiles(id, trades, years_experience, hourly_rate, bio, service_areas, is_gst_registered)), bid_milestones(*), bid_rate_items(*)",
-					)
-					.eq("job_id", id)
-					.order("created_at", { ascending: false }),
-
-				supabase
-					.from("job_milestones")
-					.select("*")
-					.eq("job_id", id)
-					.order("order_index", { ascending: true }),
-
-				supabase
-					.from("site_visit_requests")
-					.select(
-						"*, subcontractor:profiles!site_visit_requests_subcontractor_id_fkey(id, full_name, company_name)",
-					)
-					.eq("job_id", id)
-					.order("created_at", { ascending: false }),
-
-				supabase
-					.from("time_logs")
-					.select("*")
-					.eq("job_id", id)
-					.order("work_date", { ascending: false }),
-
-				supabase
-					.from("job_completion_requests")
-					.select("*")
-					.eq("job_id", id)
-					.maybeSingle(),
-
-				(supabase as any)
-					.from("payment_intents")
-					.select("id, stripe_payment_intent_id, status, amount, milestone_id, updated_at")
-					.eq("job_id", id),
-
-				supabase.from("reviews").select("*").eq("job_id", id),
-
-				supabase
-					.from("job_variations")
-					.select(
-						"*, requester:profiles!job_variations_requested_by_fkey(full_name, company_name), milestone:job_milestones!job_variations_milestone_id_fkey(id, title, amount)",
-					)
-					.eq("job_id", id)
-					.order("created_at", { ascending: false }),
-			]);
-
-			// Derive payment intent data from the batch results.
-			const piList = (allPis ?? []) as {
-				id: string;
-				stripe_payment_intent_id: string;
-				status: string;
-				amount: number;
-				milestone_id: string | null;
-				updated_at: string;
-			}[];
-			const piIds = piList.map((p) => p.id);
-			const subcontractorIds = (bidsData ?? []).map((b: any) => b.subcontractor_id as string);
-
-			// Run the two dependent queries in parallel: refunds (needs piIds) and
-			// profile ratings (needs subcontractorIds from bids).
-			const [refundsData, ratingsMap] = await Promise.all([
-				piIds.length > 0
-					? (supabase as any)
-							.from("refunds")
-							.select("payment_intent_id, amount")
-							.in("payment_intent_id", piIds)
-							.then((r: { data: unknown }) => r.data)
-					: Promise.resolve([]),
-				fetchProfileRatings(subcontractorIds),
-			]);
-
-			// Compute hourly payment intent.
-			const hourlyRow = piList.find((p) => p.milestone_id == null) ?? null;
-
-			// Compute refundable remaining amounts.
-			const refundsList = (refundsData ?? []) as {
-				payment_intent_id: string;
-				amount: number;
-			}[];
-			const remainingByStripeId: Record<string, number> = {};
-			for (const pi of piList) {
-				const originalDollars = Number(pi.amount) / 100;
-				const totalRefunded = refundsList
-					.filter((r) => r.payment_intent_id === pi.id)
-					.reduce((s, r) => s + Number(r.amount), 0);
-				remainingByStripeId[pi.stripe_payment_intent_id] = Math.max(
-					0,
-					originalDollars - totalRefunded,
-				);
-			}
-
-			// Split reviews into mine vs other.
-			const myReviewResult = profile
-				? (reviewsData ?? []).find((r: any) => r.reviewer_id === profile.id) ?? null
-				: null;
-			const otherReviewResult = profile
-				? (reviewsData ?? []).find((r: any) => r.reviewee_id === profile.id) ?? null
-				: null;
-
-			// Apply all state updates together.
-			if (jobData) setJob(jobData as unknown as Job);
-			if (bidsData) setBids(bidsData as unknown as BidWithSubcontractor[]);
-			if (milestonesData) setMilestones(milestonesData as JobMilestone[]);
-			if (visitsData) setSiteVisits(visitsData as unknown as SiteVisitWithSubcontractor[]);
-			if (timeLogsData) setTimeLogs(timeLogsData as TimeLog[]);
-			setCompletionRequest(completionData || null);
-			setHourlyPaymentIntent(
-				hourlyRow
-					? {
-							id: hourlyRow.id,
-							stripe_payment_intent_id: hourlyRow.stripe_payment_intent_id,
-							status: hourlyRow.status,
-							amount: hourlyRow.amount,
-							updated_at: hourlyRow.updated_at,
-						}
-					: null,
-			);
-			setRefundableRemainingByStripePiId(remainingByStripeId);
-			setSubcontractorRatings(ratingsMap);
-			setMyReview((myReviewResult as Review) || null);
-			setOtherReview((otherReviewResult as Review) || null);
-			if (variationsData) setVariations(variationsData as JobVariation[]);
-		} catch (error) {
-			logger.error("Error fetching job:", error);
-		} finally {
-			setLoading(false);
-		}
-	}, [id, profile]);
-
-	const fetchPendingRefundRequests = useCallback(async () => {
-		if (!id) return;
-		try {
-			const {
-				data: { session },
-			} = await supabase.auth.getSession();
-			if (!session?.access_token) return;
-			const res = await fetch(
-				`/api/jobs/${id}/refund-requests?status=pending`,
-				{ headers: { Authorization: `Bearer ${session.access_token}` } },
-			);
-			if (!res.ok) return;
-			const data = await res.json();
-			setPendingRefundRequestsCount(data.refund_requests?.length ?? 0);
-		} catch {
-			// ignore
-		}
-	}, [id]);
-
-	useEffect(() => {
-		// Skip initial fetch when server provided initialData; refetches still work normally.
-		if (initialData != null) return;
-		if (id && profile) fetchJobDetails();
-	}, [id, profile?.id, fetchJobDetails, initialData]);
-
+	// Realtime: invalidate and refetch on any relevant table change.
 	useJobRealtimeUpdates(id, fetchJobDetails, !loading && !!job);
 
 	// When the milestone we're waiting on goes to "paid", clear the processing state.
@@ -363,12 +203,6 @@ export function useBuilderJobDetail(
 			}
 		})();
 	}, [hourlyPaymentIntent?.stripe_payment_intent_id, hourlyPaymentIntent?.status, fetchJobDetails]);
-
-	useEffect(() => {
-		// Skip initial fetch when server provided the count; refetches work normally.
-		if (initialData?.pendingRefundRequestsCount != null) return;
-		if (id && profile) fetchPendingRefundRequests();
-	}, [id, profile?.id, fetchPendingRefundRequests, initialData?.pendingRefundRequestsCount]);
 
 	/** Accept non-hourly bid and create job_milestones from subcontractor's proposed milestones. */
 	const acceptBidWithProposedMilestones = useCallback(
@@ -646,7 +480,6 @@ export function useBuilderJobDetail(
 	const handleRejectBid = useCallback(
 		async (bidId: string) => {
 			try {
-				// Get bid info for notification
 				const bidToReject = bids.find((b) => b.id === bidId);
 
 				const { error: bidError } = await supabase
@@ -656,7 +489,6 @@ export function useBuilderJobDetail(
 
 				if (bidError) throw bidError;
 
-				// Notify subcontractor their bid was rejected
 				if (bidToReject && job) {
 					const subUserId = await getUserIdFromProfileId(
 						bidToReject.subcontractor_id,
@@ -705,7 +537,6 @@ export function useBuilderJobDetail(
 
 				if (error) throw error;
 
-				// Notify subcontractor that milestone was approved
 				const acceptedBid = bids.find((b) => b.status === "accepted");
 				if (acceptedBid && job) {
 					const subUserId = await getUserIdFromProfileId(
@@ -853,28 +684,28 @@ export function useBuilderJobDetail(
 					}
 				}
 
-			toast({
-				title: "Work approved and payment released",
-				description: `$${milestone.amount.toLocaleString()} for "${milestone.title}"`,
-			});
-			fetchJobDetails();
-		} catch (error: any) {
-			logger.error("Error approving and paying milestone:", error);
-			setProcessingMilestoneId(null);
-			setMilestonePaymentError({ id: milestone.id, message: error.message });
-			toast({
-				title: "Payment Failed",
-				description: error.message,
-				variant: "destructive",
-			});
-		} finally {
-			setProcessingMilestone(false);
-		}
-	},
-	[milestones, bids, job, id, fetchJobDetails],
-);
+				toast({
+					title: "Work approved and payment released",
+					description: `$${milestone.amount.toLocaleString()} for "${milestone.title}"`,
+				});
+				fetchJobDetails();
+			} catch (error: any) {
+				logger.error("Error approving and paying milestone:", error);
+				setProcessingMilestoneId(null);
+				setMilestonePaymentError({ id: milestone.id, message: error.message });
+				toast({
+					title: "Payment Failed",
+					description: error.message,
+					variant: "destructive",
+				});
+			} finally {
+				setProcessingMilestone(false);
+			}
+		},
+		[milestones, bids, job, id, fetchJobDetails],
+	);
 
-const handleDisputeMilestone = useCallback(
+	const handleDisputeMilestone = useCallback(
 		async (milestone: JobMilestone) => {
 			setProcessingMilestone(true);
 			try {
@@ -924,7 +755,6 @@ const handleDisputeMilestone = useCallback(
 
 				if (error) throw error;
 
-				// Notify subcontractor about the dispute
 				const acceptedBid = bids.find((b) => b.status === "accepted");
 				if (acceptedBid && job) {
 					const subUserId = await getUserIdFromProfileId(
@@ -1025,11 +855,11 @@ const handleDisputeMilestone = useCallback(
 					amount: refundAmount,
 				}),
 			});
-			const data = await res.json();
-			if (!res.ok) throw new Error(data.error || "Refund failed");
+			const resData = await res.json();
+			if (!res.ok) throw new Error(resData.error || "Refund failed");
 			toast({
 				title: "Refund initiated",
-				description: `$${data.amount?.toFixed(2) ?? "—"} will be refunded.`,
+				description: `$${resData.amount?.toFixed(2) ?? "—"} will be refunded.`,
 			});
 			setRefundConfirm(null);
 			fetchJobDetails();
@@ -1050,7 +880,6 @@ const handleDisputeMilestone = useCallback(
 			setProcessingMilestone(true);
 			setProcessingMilestoneId(milestone.id);
 			try {
-				// Get payment intent for this milestone
 				let { data: paymentIntent } = await (supabase as any)
 					.from("payment_intents")
 					.select("stripe_payment_intent_id, status")
@@ -1058,7 +887,6 @@ const handleDisputeMilestone = useCallback(
 					.maybeSingle();
 
 				if (!paymentIntent) {
-					// Try to create payment intent if it doesn't exist
 					const {
 						data: { session },
 					} = await supabase.auth.getSession();
@@ -1124,15 +952,12 @@ const handleDisputeMilestone = useCallback(
 					}
 				}
 
-				// Refresh job details to get updated milestone status
 				await fetchJobDetails();
 
-				// Check if all milestones are paid
 				const allPaid = milestones.every((m) =>
 					m.id === milestone.id ? true : m.status === "paid",
 				);
 
-				// If all paid, mark job as completed
 				if (allPaid && id) {
 					await supabase
 						.from("jobs")
@@ -1140,7 +965,6 @@ const handleDisputeMilestone = useCallback(
 						.eq("id", id);
 				}
 
-				// Notify subcontractor about payment
 				const acceptedBid = bids.find((b) => b.status === "accepted");
 				if (acceptedBid && job) {
 					const subUserId = await getUserIdFromProfileId(
@@ -1158,27 +982,27 @@ const handleDisputeMilestone = useCallback(
 					}
 				}
 
-			toast({
-				title: "Payment Released",
-				description: `$${milestone.amount.toLocaleString()} paid for "${milestone.title}"`,
-			});
+				toast({
+					title: "Payment Released",
+					description: `$${milestone.amount.toLocaleString()} paid for "${milestone.title}"`,
+				});
 
-			fetchJobDetails();
-		} catch (error: any) {
-			logger.error("Error paying milestone:", error);
-			setProcessingMilestoneId(null);
-			setMilestonePaymentError({ id: milestone.id, message: error.message });
-			toast({
-				title: "Payment Failed",
-				description: error.message,
-				variant: "destructive",
-			});
-		} finally {
-			setProcessingMilestone(false);
-		}
-	},
-	[milestones, bids, job, id, profile?.id, fetchJobDetails],
-);
+				fetchJobDetails();
+			} catch (error: any) {
+				logger.error("Error paying milestone:", error);
+				setProcessingMilestoneId(null);
+				setMilestonePaymentError({ id: milestone.id, message: error.message });
+				toast({
+					title: "Payment Failed",
+					description: error.message,
+					variant: "destructive",
+				});
+			} finally {
+				setProcessingMilestone(false);
+			}
+		},
+		[milestones, bids, job, id, profile?.id, fetchJobDetails],
+	);
 
 	/** Sum of approved time log amounts for display and eligibility */
 	const getApprovedTimeLogsTotal = useCallback(
@@ -1219,8 +1043,7 @@ const handleDisputeMilestone = useCallback(
 			}
 
 			let pi = hourlyPaymentIntent;
-			const canUseExisting =
-				pi && canCapturePaymentIntent(pi.status);
+			const canUseExisting = pi && canCapturePaymentIntent(pi.status);
 
 			if (!canUseExisting) {
 				const createRes = await fetch(
@@ -1241,14 +1064,14 @@ const handleDisputeMilestone = useCallback(
 							"Failed to create payment. Ensure you have a payment method set up.",
 					);
 				}
-				const data = await createRes.json();
-			pi = {
-				id: "",
-				stripe_payment_intent_id: data.payment_intent_id,
-				status: data.status,
-				amount: data.amount,
-				updated_at: new Date().toISOString(),
-			};
+				const piData = await createRes.json();
+				pi = {
+					id: "",
+					stripe_payment_intent_id: piData.payment_intent_id,
+					status: piData.status,
+					amount: piData.amount,
+					updated_at: new Date().toISOString(),
+				};
 			}
 
 			// Capture only when payment requires capture (e.g. card); au_becs_debit is already captured
@@ -1272,30 +1095,29 @@ const handleDisputeMilestone = useCallback(
 				}
 			}
 
-		const amount = (pi!.amount ?? 0) / 100;
-		toast({
-			title: "Payment initiated",
-			description: `$${amount.toLocaleString()} payment for timesheets is being processed.`,
-		});
-		await fetchJobDetails();
-	} catch (e: unknown) {
-		logger.error("Error paying for timesheets:", e);
-		const message = e instanceof Error ? e.message : "Failed to pay";
-		setPayingHourly(false);
-		setHourlyPaymentError(message);
-		toast({
-			title: "Payment Failed",
-			description: message,
-			variant: "destructive",
-		});
-	}
+			const amount = (pi!.amount ?? 0) / 100;
+			toast({
+				title: "Payment initiated",
+				description: `$${amount.toLocaleString()} payment for timesheets is being processed.`,
+			});
+			await fetchJobDetails();
+		} catch (e: unknown) {
+			logger.error("Error paying for timesheets:", e);
+			const message = e instanceof Error ? e.message : "Failed to pay";
+			setPayingHourly(false);
+			setHourlyPaymentError(message);
+			toast({
+				title: "Payment Failed",
+				description: message,
+				variant: "destructive",
+			});
+		}
 	}, [id, profile, job, bids, hourlyPaymentIntent, fetchJobDetails]);
 
 	const handleAcceptSiteVisit = useCallback(
 		async (requestId: string, acceptedDate: string, notes: string) => {
 			setProcessingSiteVisit(true);
 			try {
-				// Get the site visit request to find subcontractor and existing time_slots
 				const visitRequest = siteVisits.find((sv) => sv.id === requestId);
 
 				const acceptedDateKey = toDateKey(acceptedDate);
@@ -1320,7 +1142,6 @@ const handleDisputeMilestone = useCallback(
 
 				if (error) throw error;
 
-				// Notify subcontractor
 				if (visitRequest && job) {
 					const subUserId = await getUserIdFromProfileId(
 						visitRequest.subcontractor_id,
@@ -1362,7 +1183,6 @@ const handleDisputeMilestone = useCallback(
 		async (requestId: string, notes: string) => {
 			setProcessingSiteVisit(true);
 			try {
-				// Get the site visit request to find subcontractor
 				const visitRequest = siteVisits.find((sv) => sv.id === requestId);
 
 				const { error } = await supabase
@@ -1375,7 +1195,6 @@ const handleDisputeMilestone = useCallback(
 
 				if (error) throw error;
 
-				// Notify subcontractor
 				if (visitRequest && job) {
 					const subUserId = await getUserIdFromProfileId(
 						visitRequest.subcontractor_id,
@@ -1420,10 +1239,8 @@ const handleDisputeMilestone = useCallback(
 
 				if (error) throw error;
 
-				// Notify subcontractor about approval
 				const subUserId = await getUserIdFromProfileId(log.subcontractor_id);
 				if (subUserId && job) {
-					// hours_worked is stored as the TOTAL hours across all workers
 					const totalHours = log.hours_worked;
 					await createNotification({
 						userId: subUserId,
@@ -1484,9 +1301,9 @@ const handleDisputeMilestone = useCallback(
 						}),
 					},
 				);
-				const data = await res.json().catch(() => ({}));
+				const resData = await res.json().catch(() => ({}));
 				if (!res.ok) {
-					throw new Error(data.error ?? "Failed to reject");
+					throw new Error(resData.error ?? "Failed to reject");
 				}
 
 				const subUserId = await getUserIdFromProfileId(
@@ -1522,7 +1339,8 @@ const handleDisputeMilestone = useCallback(
 
 	const handleApproveHourlyJobCompletion = useCallback(async () => {
 		if (!id || !profile || !job) return;
-		if (!completionRequest || completionRequest.status !== "requested") return;
+		const cr = completionRequest as { status?: string; id?: string } | null;
+		if (!cr || cr.status !== "requested") return;
 
 		const hasPending = timeLogs.some((l) => l.status === "pending");
 		if (hasPending) {
@@ -1601,7 +1419,7 @@ const handleDisputeMilestone = useCallback(
 	);
 
 	return {
-		// State
+		// State (derived from query.data)
 		job,
 		bids,
 		milestones,
@@ -1633,9 +1451,10 @@ const handleDisputeMilestone = useCallback(
 		// Derived
 		pendingBids,
 		acceptedBid,
-		// Data fetching
+		// jobHistoryEntries from query.data for use by BuilderJobDetailClient
+		jobHistoryEntries: data?.jobHistoryEntries,
+		// Data fetching — invalidates the TanStack query key, triggering a refetch
 		fetchJobDetails,
-		fetchPendingRefundRequests,
 		// Handlers
 		handleAcceptBid,
 		handleRejectBid,

@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
+import { BUILDER_JOB_DETAIL_CACHE } from "./cacheConfig";
 import { buildJobHistoryEntries } from "@/lib/job-history/buildJobHistoryEntries";
 import type { Job, Review } from "@/lib/types";
 import type { JobMilestone } from "@/components/milestones/MilestoneList";
@@ -322,8 +323,11 @@ export async function getCachedBuilderJobDetail(
 			const supabase = await createServerSupabaseClient();
 			return fetchBuilderJobDetail(supabase, jobId, profileId);
 		},
-		["builder-job-detail", jobId],
-		{ revalidate: 60, tags: [`builder-job-detail-${jobId}`] },
+		[BUILDER_JOB_DETAIL_CACHE.keyPrefix, jobId],
+		{
+			revalidate: BUILDER_JOB_DETAIL_CACHE.revalidateSeconds,
+			tags: BUILDER_JOB_DETAIL_CACHE.tags(jobId),
+		},
 	);
 
 	try {
