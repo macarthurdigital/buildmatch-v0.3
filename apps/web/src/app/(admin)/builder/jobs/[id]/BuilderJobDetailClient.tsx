@@ -36,6 +36,7 @@ import InviteContactsDialog from "@/components/jobs/InviteContactsDialog";
 import JobDepository from "@/components/jobs/JobDepository";
 import JobDocumentsSection from "@/components/jobs/JobDocumentsSection";
 import JobInvoicesTab from "@/components/jobs/JobInvoicesTab";
+import StartDateRequestBanner from "@/components/jobs/StartDateRequestBanner";
 import { Link2, Receipt } from "lucide-react";
 import type { BuilderJobDetailInitialData } from "./types";
 
@@ -122,6 +123,33 @@ export default function BuilderJobDetailClient({
 					<TabsContent value="overview" className="mt-4">
 						<div className="grid min-w-0 gap-6 lg:grid-cols-3 ">
 							<div className="min-w-0 space-y-6 lg:col-span-2 h-[calc(100vh-20rem)] overflow-y-auto py-2">
+								{data.job.status === "in_progress" && data.acceptedBid && profile && (
+									<StartDateRequestBanner
+										jobId={data.job.id}
+										proposedStartDate={data.job.proposed_start_date ?? null}
+										confirmedStartDate={data.job.confirmed_start_date ?? null}
+										startDateStatus={
+											(data.job.start_date_status as
+												| "none"
+												| "proposed"
+												| "approved"
+												| "alternate_proposed") ?? "none"
+										}
+										builderSuggestedStartDate={
+											data.job.builder_suggested_start_date ?? null
+										}
+										builderId={data.job.builder_id}
+										subcontractorId={data.acceptedBid.subcontractor_id}
+										subcontractorName={
+											data.acceptedBid.subcontractor?.full_name ??
+											data.acceptedBid.subcontractor?.company_name ??
+											"Subcontractor"
+										}
+										jobTitle={data.job.title}
+										role="builder"
+										onUpdated={data.fetchJobDetails}
+									/>
+								)}
 								<JobOverviewCard job={data.job} />
 
 								{(data.job.status === "in_progress" ||

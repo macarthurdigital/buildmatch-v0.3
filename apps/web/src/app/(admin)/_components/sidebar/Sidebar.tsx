@@ -104,7 +104,7 @@ export default function Sidebar({ children, type }: SidebarProps) {
         <AppSidebar variant="sidebar" type={type} />
         <SidebarInset className="">
           
-          <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-sidebar p-4 pt-6 sm:pt-8 h-[calc(100vh-9rem)] ">
+          <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-sidebar p-4 pt-6 sm:pt-8 h-[calc(100vh-10rem)] ">
             <div className="mx-auto w-full min-w-0  overflow-y-auto ">
               {children}
             </div>
