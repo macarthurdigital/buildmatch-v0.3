@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
 import PortfolioUploader from "@/components/profile/PortfolioUploader";
+import ProfileLogoUpload from "@/components/profile/ProfileLogoUpload";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +73,8 @@ export default function SubcontractorProfilePage() {
 	const insuranceFileInputRef = useRef<HTMLInputElement>(null);
 	const [isGstRegistered, setIsGstRegistered] = useState(false);
 	const [portfolioImages, setPortfolioImages] = useState<string[]>([]);
+	const [companyLogoUrl, setCompanyLogoUrl] = useState("");
+	const [uploadingLogo, setUploadingLogo] = useState(false);
 
 	useEffect(() => {
 		if (profile) {
@@ -112,6 +115,17 @@ export default function SubcontractorProfilePage() {
 				);
 				setIsGstRegistered((data as any).is_gst_registered || false);
 				setPortfolioImages(data.portfolio_images || []);
+			}
+			// Load company logo from main profile (column may be missing in generated types)
+			const { data: profileRow } = await supabase
+				.from("profiles")
+				.select("company_logo_url")
+				.eq("id", profile.id)
+				.single();
+			const logoUrl = (profileRow as { company_logo_url?: string | null } | null)
+				?.company_logo_url;
+			if (logoUrl) {
+				setCompanyLogoUrl(logoUrl);
 			}
 		} catch (error) {
 			logger.error("Error fetching profile:", error);
@@ -202,6 +216,7 @@ export default function SubcontractorProfilePage() {
 					phone: phone || null,
 					company_name: companyName || null,
 					abn: abn || null,
+					company_logo_url: companyLogoUrl || null,
 				})
 				.eq("id", profile.id);
 
@@ -303,6 +318,17 @@ export default function SubcontractorProfilePage() {
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-4">
+							<ProfileLogoUpload
+								value={companyLogoUrl}
+								onChange={setCompanyLogoUrl}
+								uploading={uploadingLogo}
+								onUploadingChange={setUploadingLogo}
+								userId={user?.id ?? ""}
+								profileId={profile?.id}
+								onPersistSuccess={refreshProfile}
+								label="Profile picture / company logo"
+								description="Used as your avatar and on invoices"
+							/>
 							<div className="space-y-2">
 								<Label htmlFor="fullName">Full Name</Label>
 								<Input

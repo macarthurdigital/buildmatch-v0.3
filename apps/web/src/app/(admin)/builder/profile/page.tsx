@@ -7,9 +7,6 @@ import {
 	FileText,
 	Receipt,
 	CreditCard,
-	Upload,
-	X,
-	ImageIcon,
 	Crown,
 	Eye,
 } from "lucide-react";
@@ -26,12 +23,12 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PaymentMethodList from "@/components/stripe/PaymentMethodList";
 import CompanyDocumentsUploader from "@/components/profile/CompanyDocumentsUploader";
+import ProfileLogoUpload from "@/components/profile/ProfileLogoUpload";
 import BuilderPremiumContent from "@/components/profile/BuilderPremiumContent";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useSiteManager } from "@/hooks/useSiteManager";
 import { useProfileRating } from "@/hooks/useProfileRating";
-import { validateFile } from "@/lib/fileValidation";
 import { supabase } from "@/integrations/supabase/client";
 
 type OwnerProfileDisplay = {
@@ -131,52 +128,6 @@ export default function BuilderProfilePage() {
 			fetchProfileDetails();
 		}
 	}, [profile, isSiteManager, ownerProfileId]);
-
-	const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
-		if (!file || !user) return;
-
-		const validation = validateFile(file, "images");
-		if (!validation.valid) {
-			toast({
-				title: "Error",
-				description: validation.error ?? "Invalid file",
-				variant: "destructive",
-			});
-			return;
-		}
-
-		setUploadingLogo(true);
-		try {
-			const fileExt = file.name.split(".").pop();
-			const filePath = `${user.id}/company-logo.${fileExt}`;
-
-			const { error: uploadError } = await supabase.storage
-				.from("builder-company-docs")
-				.upload(filePath, file, { upsert: true });
-
-			if (uploadError) throw uploadError;
-
-			const { data: urlData } = supabase.storage
-				.from("builder-company-docs")
-				.getPublicUrl(filePath);
-
-			setCompanyLogoUrl(urlData.publicUrl);
-			toast({
-				title: "Logo uploaded",
-				description: "Remember to save your profile",
-			});
-		} catch (err: unknown) {
-			toast({
-				title: "Error",
-				description: err instanceof Error ? err.message : "Upload failed",
-				variant: "destructive",
-			});
-		} finally {
-			setUploadingLogo(false);
-			e.target.value = "";
-		}
-	};
 
 	const handleSave = async () => {
 		if (!profile) return;
@@ -323,61 +274,22 @@ export default function BuilderProfilePage() {
 								</CardTitle>
 							</CardHeader>
 							<CardContent className="space-y-4">
-								<div className="space-y-2">
-									<Label>Company Logo</Label>
-									{!isSiteManager && (
-										<p className="text-xs text-muted-foreground">
-											This logo will appear on your client invoices
-										</p>
-									)}
-									<div className="flex items-center gap-4">
-										{companyLogoUrl ? (
-											<div className="relative">
-												<img
-													src={companyLogoUrl}
-													alt="Company logo"
-													className="h-16 w-16 rounded-lg object-contain border bg-background"
-												/>
-												{!isSiteManager && (
-													<button
-														type="button"
-														onClick={() => setCompanyLogoUrl("")}
-														className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
-													>
-														<X className="h-3 w-3" />
-													</button>
-												)}
-											</div>
-										) : (
-											<div className="h-16 w-16 rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-												<ImageIcon className="h-6 w-6 text-muted-foreground/50" />
-											</div>
-										)}
-										{!isSiteManager && (
-											<label className="cursor-pointer">
-												<Button
-													variant="outline"
-													size="sm"
-													disabled={uploadingLogo}
-													className="gap-2"
-													asChild
-												>
-													<span>
-														<Upload className="h-4 w-4" />
-														{uploadingLogo ? "Uploading..." : "Upload Logo"}
-													</span>
-												</Button>
-												<input
-													type="file"
-													className="hidden"
-													accept="image/png,image/jpeg,image/webp"
-													onChange={handleLogoUpload}
-												/>
-											</label>
-										)}
-									</div>
-								</div>
-
+								<ProfileLogoUpload
+									value={companyLogoUrl}
+									onChange={setCompanyLogoUrl}
+									uploading={uploadingLogo}
+									onUploadingChange={setUploadingLogo}
+									userId={user?.id ?? ""}
+									profileId={profile?.id}
+									onPersistSuccess={refreshProfile}
+									label="Company Logo"
+									description={
+										!isSiteManager
+											? "This logo will appear on your client invoices and as your avatar"
+											: undefined
+									}
+									disabled={isSiteManager}
+								/>
 								<div className="space-y-2">
 									<Label htmlFor="company">Company Name</Label>
 									<Input

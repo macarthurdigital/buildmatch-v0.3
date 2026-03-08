@@ -216,7 +216,7 @@ export function AppSidebar({ type, ...props }: AppSidebarProps) {
     ? {
         name: profile.full_name || "User",
         email: profile.email || "",
-        avatar: profile.avatar_url || "",
+        avatar: profile.company_logo_url || profile.avatar_url || "",
       }
     : {
         name: "User",

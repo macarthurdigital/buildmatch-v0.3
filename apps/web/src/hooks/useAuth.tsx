@@ -16,7 +16,9 @@ import { logger } from "@/lib/logger";
 import { syncSessionToCookies } from "@/lib/supabase/sync-session";
 
 interface Profile {
-    avatar_url: string;
+	avatar_url?: string | null;
+	/** Profile/company logo URL; used as avatar when set */
+	company_logo_url?: string | null;
 	id: string;
 	user_id: string;
 	role: "builder" | "subcontractor";
