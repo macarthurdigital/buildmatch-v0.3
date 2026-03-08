@@ -6,8 +6,11 @@ import {
 	Save,
 	Shield,
 	User,
+	Upload,
+	Loader2,
+	X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PageHeader from "@/components/portal/PageHeader";
 import PortfolioUploader from "@/components/profile/PortfolioUploader";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
@@ -32,6 +35,7 @@ import { useProfileRating } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { logger } from "@/lib/logger";
+import { validateFile } from "@/lib/fileValidation";
 import {
 	AUSTRALIAN_STATES,
 	type SubcontractorProfile,
@@ -61,7 +65,11 @@ export default function SubcontractorProfilePage() {
 	const [businessAddress, setBusinessAddress] = useState("");
 	const [website, setWebsite] = useState("");
 	const [insuranceProvider, setInsuranceProvider] = useState("");
+	const [insurancePolicyNumber, setInsurancePolicyNumber] = useState("");
 	const [insuranceExpiry, setInsuranceExpiry] = useState("");
+	const [insuranceDocumentUrl, setInsuranceDocumentUrl] = useState("");
+	const [insuranceUploading, setInsuranceUploading] = useState(false);
+	const insuranceFileInputRef = useRef<HTMLInputElement>(null);
 	const [isGstRegistered, setIsGstRegistered] = useState(false);
 	const [portfolioImages, setPortfolioImages] = useState<string[]>([]);
 
@@ -96,6 +104,12 @@ export default function SubcontractorProfilePage() {
 				setWebsite(data.website || "");
 				setInsuranceProvider(data.insurance_provider || "");
 				setInsuranceExpiry(data.insurance_expiry || "");
+				setInsurancePolicyNumber(
+					(data as SubcontractorProfile).insurance_policy_number || "",
+				);
+				setInsuranceDocumentUrl(
+					(data as SubcontractorProfile).insurance_public_liability_url || "",
+				);
 				setIsGstRegistered((data as any).is_gst_registered || false);
 				setPortfolioImages(data.portfolio_images || []);
 			}
@@ -116,6 +130,63 @@ export default function SubcontractorProfilePage() {
 		setServiceAreas((prev) =>
 			prev.includes(area) ? prev.filter((a) => a !== area) : [...prev, area],
 		);
+	};
+
+	const handleInsuranceDocumentUpload = async (
+		event: React.ChangeEvent<HTMLInputElement>,
+	) => {
+		const file = event.target.files?.[0];
+		if (!file || !user) return;
+		const validation = validateFile(file, "documents");
+		if (!validation.valid) {
+			toast({
+				title: "Invalid file",
+				description: validation.error,
+				variant: "destructive",
+			});
+			event.target.value = "";
+			return;
+		}
+		setInsuranceUploading(true);
+		try {
+			const ext = file.name.split(".").pop();
+			const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).substring(7)}.${ext}`;
+			const { error: uploadError } = await supabase.storage
+				.from("insurance-documents")
+				.upload(fileName, file);
+			if (uploadError) throw uploadError;
+			const { data: urlData } = supabase.storage
+				.from("insurance-documents")
+				.getPublicUrl(fileName);
+			if (urlData?.publicUrl) {
+				setInsuranceDocumentUrl(urlData.publicUrl);
+				toast({ title: "Success", description: "Insurance document uploaded" });
+			}
+		} catch (error: any) {
+			toast({
+				title: "Upload failed",
+				description: error.message,
+				variant: "destructive",
+			});
+		} finally {
+			setInsuranceUploading(false);
+			event.target.value = "";
+		}
+	};
+
+	const handleRemoveInsuranceDocument = async () => {
+		if (!insuranceDocumentUrl) return;
+		try {
+			const match = insuranceDocumentUrl.split("/insurance-documents/");
+			if (match.length > 1) {
+				const path = decodeURIComponent(match[1]);
+				await supabase.storage.from("insurance-documents").remove([path]);
+			}
+		} catch {
+			// ignore storage delete errors
+		}
+		setInsuranceDocumentUrl("");
+		toast({ title: "Document removed" });
 	};
 
 	const handleSave = async () => {
@@ -150,7 +221,9 @@ export default function SubcontractorProfilePage() {
 				business_address: businessAddress || null,
 				website: website || null,
 				insurance_provider: insuranceProvider || null,
+				insurance_policy_number: insurancePolicyNumber || null,
 				insurance_expiry: insuranceExpiry || null,
+				insurance_public_liability_url: insuranceDocumentUrl || null,
 				is_gst_registered: isGstRegistered,
 				portfolio_images: portfolioImages,
 			} as Database["public"]["Tables"]["subcontractor_profiles"]["Update"];
@@ -471,6 +544,15 @@ export default function SubcontractorProfilePage() {
 									/>
 								</div>
 								<div className="space-y-2">
+									<Label htmlFor="insurancePolicyNumber">Policy number</Label>
+									<Input
+										id="insurancePolicyNumber"
+										value={insurancePolicyNumber}
+										onChange={(e) => setInsurancePolicyNumber(e.target.value)}
+										placeholder="e.g. PL-123456"
+									/>
+								</div>
+								<div className="space-y-2">
 									<Label htmlFor="insuranceExpiry">Expiry date</Label>
 									<Input
 										id="insuranceExpiry"
@@ -479,6 +561,58 @@ export default function SubcontractorProfilePage() {
 										onChange={(e) => setInsuranceExpiry(e.target.value)}
 									/>
 								</div>
+							</div>
+							<div className="mt-4 space-y-2">
+								<Label>Insurance document</Label>
+								<input
+									ref={insuranceFileInputRef}
+									type="file"
+									accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.doc,.docx"
+									className="hidden"
+									onChange={handleInsuranceDocumentUpload}
+								/>
+								<div className="flex flex-wrap items-center gap-2">
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={() => insuranceFileInputRef.current?.click()}
+										disabled={insuranceUploading || !user}
+										className="gap-2"
+									>
+										{insuranceUploading ? (
+											<Loader2 className="h-4 w-4 animate-spin" />
+										) : (
+											<Upload className="h-4 w-4" />
+										)}
+										{insuranceUploading ? "Uploading..." : "Upload document"}
+									</Button>
+									{insuranceDocumentUrl && (
+										<>
+											<a
+												href={insuranceDocumentUrl}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="text-sm text-primary underline"
+											>
+												View current document
+											</a>
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={handleRemoveInsuranceDocument}
+												className="gap-1 text-muted-foreground hover:text-destructive"
+											>
+												<X className="h-4 w-4" />
+												Remove
+											</Button>
+										</>
+									)}
+								</div>
+								<p className="text-muted-foreground text-xs">
+									PDF, JPG, PNG, WebP, GIF or Word. Max 25MB.
+								</p>
 							</div>
 						</CardContent>
 					</Card>

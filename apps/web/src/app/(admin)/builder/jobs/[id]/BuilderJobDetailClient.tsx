@@ -111,10 +111,10 @@ export default function BuilderJobDetailClient({
 							<TabsTrigger value="documents" className="shrink-0">
 								Documents
 							</TabsTrigger>
-							<TabsTrigger value="invoices" className="shrink-0">
+							{/* <TabsTrigger value="invoices" className="shrink-0">
 								<Receipt className="mr-1.5 h-4 w-4" />
 								Invoices
-							</TabsTrigger>
+							</TabsTrigger> */}
 							<TabsTrigger value="job-history" className="shrink-0">
 								Job history
 							</TabsTrigger>

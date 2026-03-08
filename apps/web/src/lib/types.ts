@@ -171,7 +171,9 @@ export interface SubcontractorProfile {
   service_areas: string[];
   license_number: string | null;
   insurance_provider: string | null;
+  insurance_policy_number: string | null;
   insurance_expiry: string | null;
+  insurance_public_liability_url: string | null;
   bio: string | null;
   years_experience: number | null;
   hourly_rate: number | null;

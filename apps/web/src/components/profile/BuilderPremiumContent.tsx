@@ -13,6 +13,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Check, Crown, Shield, Zap, BadgeCheck, Clock, Star, ArrowRight, Gift, AlertTriangle, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
