@@ -122,7 +122,7 @@ export default function BuilderJobDetailClient({
 					</div>
 					<TabsContent value="overview" className="mt-4">
 						<div className="grid min-w-0 gap-6 lg:grid-cols-3 ">
-							<div className="min-w-0 space-y-6 lg:col-span-2 h-[calc(100vh-20rem)] overflow-y-auto py-2">
+							<div className="min-w-0 space-y-6 lg:col-span-2 ">
 								{data.job.status === "in_progress" && data.acceptedBid && profile && (
 									<StartDateRequestBanner
 										jobId={data.job.id}
@@ -232,7 +232,7 @@ export default function BuilderJobDetailClient({
 								/>
 							</div>
 
-							<div className="min-w-0 space-y-6 h-[calc(100vh-20rem)] overflow-y-auto py-2">
+							<div className="min-w-0 space-y-6 ">
 								<JobStatisticsCard
 									job={data.job}
 									bids={data.bids}
