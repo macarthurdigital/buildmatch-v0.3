@@ -171,6 +171,7 @@ export default function SubcontractorJobDetail() {
 		handleOpenMilestoneComplete,
 		handleMarkMilestoneComplete,
 		handleSubmitSiteVisit,
+		handleAcceptSiteVisit,
 		handleCancelSiteVisit,
 		handleSubmitTimeLog,
 		handleSubmitRateProgress,
@@ -450,8 +451,10 @@ export default function SubcontractorJobDetail() {
 						<SubcontractorSiteVisitSection
 							jobStatus={job.status}
 							siteVisitRequest={siteVisitRequest}
+							onAccept={handleAcceptSiteVisit}
 							onEdit={() => setSiteVisitDialogOpen(true)}
 							onCancel={handleCancelSiteVisit}
+							loading={submittingSiteVisit}
 						/>
 
 						{/* Review Prompt - Show when job is completed */}

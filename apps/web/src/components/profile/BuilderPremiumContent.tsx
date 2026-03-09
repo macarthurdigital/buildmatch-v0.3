@@ -27,10 +27,10 @@ const planDetails = {
     description: "Try risk-free, no commitment",
     price: "FREE",
     period: "",
-    highlight: "First 3 jobs or 90 days",
+    highlight: "Unlimited posting with a 90-day full-feature trial",
     icon: Gift,
     features: [
-      "Post up to 3 jobs",
+      "Unlimited job postings",
       "Smart matching to vetted subcontractors",
       "Review bids and choose the best fit",
       "Rate and review subcontractors",
@@ -43,10 +43,10 @@ const planDetails = {
     description: "For growing builders",
     price: "$150",
     period: "/month",
-    highlight: "4-10 jobs or $50k-$150k volume",
+    highlight: "$50k-$150k monthly volume",
     icon: Zap,
     features: [
-      "Post up to 10 jobs per month",
+      "Unlimited job postings",
       "Everything in Starter",
       "Time tracking for hourly jobs",
       "Priority support response",
@@ -58,7 +58,7 @@ const planDetails = {
     description: "For high-volume builders",
     price: "$250",
     period: "/month",
-    highlight: "11+ jobs or $150k+ volume",
+    highlight: "$150k+ monthly volume",
     icon: Crown,
     features: [
       "Unlimited job postings",
@@ -124,7 +124,7 @@ export default function BuilderPremiumContent() {
       {status && (
         <Card className={cn(
           "border-2",
-          !status.can_post_jobs ? "border-destructive bg-destructive/5" : "border-accent/50 bg-gradient-to-r from-accent/10 to-primary/10"
+          !status.can_post_jobs ? "border-destructive bg-destructive/5" : "border-accent/50 bg-linear-to-r from-accent/10 to-primary/10"
         )}>
           <CardContent className="py-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -144,7 +144,7 @@ export default function BuilderPremiumContent() {
                   <p className="text-sm text-muted-foreground">
                     {status.upgrade_reason || (
                       status.current_tier === 'starter' 
-                        ? `${3 - status.job_count} jobs remaining • ${status.trial_days_remaining} days left in trial`
+                        ? `${status.trial_days_remaining} days left in your full-feature trial`
                         : status.cancel_at_period_end
                           ? `Ends ${new Date(status.cancel_at_period_end).toLocaleDateString()}`
                           : status.subscription_ends 
@@ -174,19 +174,8 @@ export default function BuilderPremiumContent() {
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Jobs Posted</span>
-                  <span className="font-semibold text-foreground">
-                    {status.job_count} {status.current_tier === 'starter' ? '/ 3' : status.current_tier === 'pro' ? '/ 10' : ''}
-                  </span>
+                  <span className="font-semibold text-foreground">{status.job_count}</span>
                 </div>
-                {status.current_tier !== 'premium' && (
-                  <Progress 
-                    value={status.current_tier === 'starter' 
-                      ? (status.job_count / 3) * 100 
-                      : (status.job_count / 10) * 100
-                    } 
-                    className="h-2"
-                  />
-                )}
               </div>
             </CardContent>
           </Card>
@@ -415,9 +404,9 @@ export default function BuilderPremiumContent() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div>
-            <h4 className="font-semibold text-foreground mb-2">What happens after my 3 free jobs?</h4>
+            <h4 className="font-semibold text-foreground mb-2">What happens after my 90-day trial?</h4>
             <p className="text-muted-foreground text-sm">
-              After completing 3 jobs, you will need to upgrade to Pro ($150/month) or Premium ($250/month) to continue posting.
+              You can keep posting jobs on Starter. After 90 days, the full-feature trial ends and you can upgrade to Pro or Premium to continue using advanced paid features.
             </p>
           </div>
           <div>

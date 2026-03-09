@@ -221,10 +221,8 @@ export default function BuilderSubscriptionsTab() {
 		}
 
 		// Starter
-		if (builder.job_count >= 3)
-			return { status: "Job Limit Reached", color: "text-destructive" };
 		if (builder.trial_days_remaining <= 0)
-			return { status: "Trial Expired", color: "text-destructive" };
+			return { status: "Core Access", color: "text-green-600" };
 		if (builder.trial_days_remaining <= 14)
 			return { status: "Trial Ending Soon", color: "text-amber-600" };
 		return { status: "Active Trial", color: "text-green-600" };
@@ -350,9 +348,7 @@ export default function BuilderSubscriptionsTab() {
 														</div>
 														<div>
 															<span className="text-muted-foreground">Jobs posted:</span>{" "}
-															{builder.plan_type === "starter"
-																? `${builder.job_count} / 3`
-																: builder.job_count}
+															{builder.job_count}
 														</div>
 														<div>
 															<span className="text-muted-foreground">Monthly volume:</span>{" "}
@@ -445,19 +441,7 @@ export default function BuilderSubscriptionsTab() {
 														<div className="flex items-center gap-2">
 															<Briefcase className="h-4 w-4 text-muted-foreground" />
 															<span>{builder.job_count}</span>
-															{builder.plan_type === "starter" && (
-																<span className="text-muted-foreground text-xs">
-																	/ 3
-																</span>
-															)}
 														</div>
-														{builder.plan_type === "starter" &&
-															builder.job_count > 0 && (
-																<Progress
-																	value={(builder.job_count / 3) * 100}
-																	className="mt-1 h-1"
-																/>
-															)}
 													</TableCell>
 													<TableCell>
 														<div>

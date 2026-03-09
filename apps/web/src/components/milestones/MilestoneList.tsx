@@ -270,8 +270,8 @@ export default function MilestoneList({
 				<Info className="h-4 w-4" />
 				<AlertDescription className="text-sm">
 					<strong>7-Day Payment Protection:</strong> Builders have 7 days to
-					review and approve/dispute completed work. If no action is taken,
-					payment is automatically released to the subcontractor.
+					review and approve or dispute completed work before payment is
+					released to the subcontractor.
 				</AlertDescription>
 			</Alert>
 
@@ -281,7 +281,7 @@ export default function MilestoneList({
 					<AlertCircle className="h-4 w-4" />
 					<AlertDescription>
 						<strong>Action Required:</strong> You have milestones requiring
-						review within 24 hours or payment will be auto-released.
+						review within 24 hours.
 					</AlertDescription>
 				</Alert>
 			)}

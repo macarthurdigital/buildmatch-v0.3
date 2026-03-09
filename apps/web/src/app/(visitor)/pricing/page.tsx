@@ -55,10 +55,10 @@ const subcontractorPlans = [
 	  description: "Try risk-free, no commitment",
 	  price: "FREE",
 	  period: "",
-	  highlight: "First 3 jobs or 90 days",
+	  highlight: "Unlimited posting with a 90-day full-feature trial",
 	  tier: "starter",
 	  features: [
-		"Post up to 3 jobs",
+		"Unlimited job postings",
 		"Smart matching to vetted subcontractors",
 		"Review bids and choose the best fit",
 		"Rate and review subcontractors",
@@ -74,10 +74,10 @@ const subcontractorPlans = [
 	  description: "For growing builders",
 	  price: "$150",
 	  period: "/month",
-	  highlight: "4-10 jobs or $50k-$150k volume",
+	  highlight: "$50k-$150k monthly volume",
 	  tier: "pro",
 	  features: [
-		"Post up to 10 jobs per month",
+		"Unlimited job postings",
 		"Everything in Starter",
 		"Calendar access & scheduling",
 		"Site diary with photo uploads",
@@ -93,7 +93,7 @@ const subcontractorPlans = [
 	  description: "For high-volume builders",
 	  price: "$250",
 	  period: "/month",
-	  highlight: "11+ jobs or $150k+ volume",
+	  highlight: "$150k+ monthly volume",
 	  tier: "premium",
 	  features: [
 		"Unlimited job postings",
@@ -115,11 +115,11 @@ const subcontractorPlans = [
 	},
 	{
 	  q: "What do builders pay?",
-	  a: "Builders start completely free — post your first 3 jobs with no cost and no commitment. After that, choose Pro ($150/month) for up to 10 jobs, or Premium ($250/month) for unlimited jobs. There's also a 90-day cap on the free trial.",
+	  a: "Builders start completely free with unlimited job posting and a 90-day full-feature trial. If you want advanced paid features after the trial, choose Pro ($150/month) or Premium ($250/month).",
 	},
 	{
 	  q: "What happens after 90 days on the free plan?",
-	  a: "After 90 days, you'll need to upgrade to Pro ($150/month) to continue posting jobs, even if you haven't used all 3 free jobs. This ensures you experience the full platform before committing.",
+	  a: "After 90 days, you can keep posting jobs on Starter. Upgrade to Pro or Premium if you want to continue using advanced paid features.",
 	},
 	{
 	  q: "How does the review system work?",

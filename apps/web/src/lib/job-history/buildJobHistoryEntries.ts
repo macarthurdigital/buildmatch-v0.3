@@ -184,7 +184,7 @@ export function buildJobHistoryEntries(input: JobHistoryRawInput): JobHistoryEnt
 			type: "site_visit_requested",
 			description: "Site visit requested",
 		});
-		if (v.status === "approved") {
+		if (v.status === "accepted") {
 			result.push({
 				id: `site-visit-${v.id}-accepted`,
 				date: v.updated_at,

@@ -1,0 +1,49 @@
+Builder and Subcontractor Features
+
+Builder Features
+
+Starter
+- Unlimited job postings
+- Smart matching to vetted subcontractors
+- Review bids and choose the best fit
+- Rate and review subcontractors
+- Build your preferred contacts list
+- In-app messaging
+
+Pro
+- Everything in Starter
+- Unlimited job postings
+- Calendar and scheduling
+- Site diary
+- Defect tracking
+- Time tracking for hourly jobs
+- Priority support response
+- Verified builder badge
+
+Premium
+- Everything in Pro
+- Unlimited job postings
+- Client invoicing
+- Project reports
+- Analytics
+- Dedicated account support
+- Early access to new features
+
+Subcontractor Features
+
+Standard
+- Create verified profile
+- Browse all available jobs
+- Submit unlimited bids
+- Build your reputation with reviews
+- Get notified about relevant jobs
+- In-app messaging
+- Clear payment terms
+
+Premium
+- Everything in Standard
+- Featured profile badge
+- Priority placement
+- Priority job alerts
+- Bid analytics
+- Priority support

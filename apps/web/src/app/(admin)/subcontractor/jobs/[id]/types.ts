@@ -67,8 +67,10 @@ export interface SubcontractorTimeLogsSectionProps {
 export interface SubcontractorSiteVisitSectionProps {
 	jobStatus: string;
 	siteVisitRequest: SiteVisitRequest | null;
+	onAccept: (acceptedDate: string) => Promise<void>;
 	onEdit: () => void;
 	onCancel: () => void;
+	loading?: boolean;
 }
 
 export interface SubcontractorPostedByCardProps {

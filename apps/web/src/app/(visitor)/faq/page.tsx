@@ -12,11 +12,11 @@ const faqs = [
 	},
 	{
 	  question: "How does pricing work for subcontractors?",
-	  answer: "Subcontractors pay a 10% base commission. After 3+ completed jobs with the same builder, your commission drops to 7.5% for that builder. For jobs $75k+ (ex GST), commission is 5% (this takes priority over the repeat rate). Premium ($75/month) is about visibility and tools — not a flat commission rate.",
+	  answer: "Subcontractors pay a 10% base commission. After 3+ completed jobs with the same builder, your commission drops to 7.5% for that builder. Jobs from $75k-$150k (ex GST) are 7.5%, and jobs above $150k (ex GST) are 5%. Premium ($75/month) is about visibility and tools — not a flat commission rate.",
 	},
 	{
 	  question: "How does pricing work for builders?",
-	  answer: "We offer three tiers: Starter (free for your first 3 jobs or 90 days), Pro ($150/month for 4-10 jobs with smart matching and verified badge), and Premium ($250/month for unlimited jobs plus dedicated support and early access to new features). All paid plans include access to vetted subcontractors and secure payment processing.",
+	  answer: "We offer three tiers: Starter (free with unlimited job posting and a 90-day full-feature trial), Pro ($150/month with advanced tools and support), and Premium ($250/month with dedicated support and advanced features for higher-volume builders). All paid plans include access to vetted subcontractors and secure payment processing.",
 	},
 	{
 	  question: "How are payments processed?",
@@ -48,7 +48,7 @@ const faqs = [
 	},
 	{
 	  question: "Why should subbies use BuildMatch instead of other platforms?",
-	  answer: "On-time, milestone-based payments — you get paid when the builder approves each phase, so you’re not chasing invoices. Plus: smart notifications for relevant jobs, repeat work rewarded (7.5% after 3+ jobs with the same builder), and big jobs ($75k+ ex GST) at 5%.",
+	  answer: "On-time, milestone-based payments — you get paid when the builder approves each phase, so you’re not chasing invoices. Plus: smart notifications for relevant jobs, repeat work rewarded (7.5% after 3+ jobs with the same builder), jobs from $75k-$150k (ex GST) at 7.5%, and jobs above $150k (ex GST) at 5%.",
 	},
 	{
 	  question: "Who is liable for delivering work — the builder, subcontractor, or BuildMatch?",

@@ -34,6 +34,7 @@ import type { DisputeDetails } from "@/components/disputes/DisputeStatusCard";
 import type { Database } from "@/integrations/supabase/types";
 import type { RateProgressLog, RateItemInfo } from "@/components/rate-progress/RateProgressList";
 import type { RateItemOption } from "@/components/rate-progress/RateProgressForm";
+import { toDateKey } from "@/components/site-visits/utils";
 
 type JobCompletionRequestRow =
 	Database["public"]["Tables"]["job_completion_requests"]["Row"];
@@ -1077,17 +1078,46 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 			try {
 				const dateStrings = dates.map((d) => format(d, "yyyy-MM-dd"));
 				if (siteVisitRequest) {
+					const isCounterProposal =
+						siteVisitRequest.response_required_from === "subcontractor";
 					const { error } = await supabase
 						.from("site_visit_requests")
 						.update({
 							proposed_dates: dateStrings,
 							subcontractor_notes: notes || null,
 							time_slots: timeSlots || {},
+							accepted_date: null,
 							status: "pending",
+							last_proposed_by: "subcontractor",
+							response_required_from: "builder",
 						})
 						.eq("id", siteVisitRequest.id);
 					if (error) throw error;
-					toast({ title: "Updated", description: "Site visit request updated" });
+					if (job?.builder_id) {
+						const builderUserId = await getUserIdFromProfileId(job.builder_id);
+						if (builderUserId) {
+							await createNotification({
+								userId: builderUserId,
+								type: isCounterProposal
+									? "site_visit_counter_proposed"
+									: "site_visit_requested",
+								title: isCounterProposal
+									? "Site Visit Counter-Proposal"
+									: "Site Visit Requested 📅",
+								message: isCounterProposal
+									? `A subcontractor proposed new site visit dates for "${job.title}".`
+									: `A subcontractor updated their site visit request for "${job.title}".`,
+								link: `/builder/jobs/${id}`,
+								jobId: id,
+							});
+						}
+					}
+					toast({
+						title: isCounterProposal ? "Counter-Proposal Sent" : "Updated",
+						description: isCounterProposal
+							? "The builder can now review your proposed dates."
+							: "Site visit request updated",
+					});
 				} else {
 					const { error } = await supabase.from("site_visit_requests").insert({
 						job_id: id,
@@ -1095,6 +1125,8 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 						proposed_dates: dateStrings,
 						subcontractor_notes: notes || null,
 						time_slots: timeSlots || {},
+						last_proposed_by: "subcontractor",
+						response_required_from: "builder",
 					});
 					if (error) throw error;
 					if (job?.builder_id) {
@@ -1132,19 +1164,102 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		[profile, id, job, siteVisitRequest, fetchJobDetails, invalidateJobsList],
 	);
 
+	const handleAcceptSiteVisit = useCallback(
+		async (acceptedDate: string) => {
+			if (!siteVisitRequest || !id) return;
+			setSubmittingSiteVisit(true);
+			try {
+				const acceptedDateKey = toDateKey(acceptedDate);
+				const timeSlots = {
+					...(siteVisitRequest.time_slots ?? {}),
+					[acceptedDateKey]:
+						siteVisitRequest.time_slots?.[acceptedDateKey] ?? "09:00-17:00",
+				};
+				const { error } = await supabase
+					.from("site_visit_requests")
+					.update({
+						status: "accepted",
+						accepted_date: acceptedDate,
+						time_slots: timeSlots,
+						response_required_from: null,
+						last_proposed_by:
+							siteVisitRequest.last_proposed_by ?? "builder",
+					})
+					.eq("id", siteVisitRequest.id);
+
+				if (error) throw error;
+
+				if (job?.builder_id) {
+					const builderUserId = await getUserIdFromProfileId(job.builder_id);
+					if (builderUserId) {
+						await createNotification({
+							userId: builderUserId,
+							type: "site_visit_accepted",
+							title: "Site Visit Confirmed! 📅",
+							message: `The subcontractor confirmed the site visit for "${job.title}" on ${format(new Date(acceptedDate), "MMMM d, yyyy")}.`,
+							link: `/builder/jobs/${id}`,
+							jobId: id,
+						});
+					}
+				}
+
+				toast({
+					title: "Site Visit Confirmed",
+					description: `Visit scheduled for ${format(new Date(acceptedDate), "MMMM d, yyyy")}`,
+				});
+				invalidateJobsList();
+				fetchJobDetails();
+			} catch (error: unknown) {
+				logger.error("Error accepting site visit:", error);
+				toast({
+					title: "Error",
+					description: (error as Error).message,
+					variant: "destructive",
+				});
+			} finally {
+				setSubmittingSiteVisit(false);
+			}
+		},
+		[siteVisitRequest, id, job, fetchJobDetails, invalidateJobsList],
+	);
+
 	const handleCancelSiteVisit = useCallback(async () => {
-		if (!siteVisitRequest) return;
+		if (!siteVisitRequest || !id) return;
 		try {
+			const wasCounteredByBuilder =
+				siteVisitRequest.response_required_from === "subcontractor";
 			const { error } = await supabase
 				.from("site_visit_requests")
-				.delete()
+				.update({
+					status: "rejected",
+					response_required_from: null,
+				})
 				.eq("id", siteVisitRequest.id);
 			if (error) throw error;
+			if (job?.builder_id) {
+				const builderUserId = await getUserIdFromProfileId(job.builder_id);
+				if (builderUserId) {
+					await createNotification({
+						userId: builderUserId,
+						type: "site_visit_rejected",
+						title: "Site Visit Update",
+						message: wasCounteredByBuilder
+							? `The subcontractor declined your proposed site visit dates for "${job.title}".`
+							: `The subcontractor cancelled the site visit request for "${job.title}".`,
+						link: `/builder/jobs/${id}`,
+						jobId: id,
+					});
+				}
+			}
 			toast({
 				title: "Cancelled",
-				description: "Site visit request cancelled",
+				description: wasCounteredByBuilder
+					? "Site visit proposal declined"
+					: "Site visit request cancelled",
 			});
 			setSiteVisitRequest(null);
+			invalidateJobsList();
+			fetchJobDetails();
 		} catch (error: unknown) {
 			toast({
 				title: "Error",
@@ -1152,7 +1267,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				variant: "destructive",
 			});
 		}
-	}, [siteVisitRequest]);
+	}, [siteVisitRequest, id, job, fetchJobDetails, invalidateJobsList]);
 
 	const handleSubmitTimeLog = useCallback(
 		async (data: {
@@ -1541,6 +1656,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 		handleOpenMilestoneComplete,
 		handleMarkMilestoneComplete,
 		handleSubmitSiteVisit,
+		handleAcceptSiteVisit,
 		handleCancelSiteVisit,
 		handleSubmitTimeLog,
 		handleSubmitRateProgress,

@@ -1820,7 +1820,9 @@ export type Database = {
           created_at: string
           id: string
           job_id: string
+          last_proposed_by: string | null
           proposed_dates: string[]
+          response_required_from: string | null
           status: string
           subcontractor_id: string
           subcontractor_notes: string | null
@@ -1833,7 +1835,9 @@ export type Database = {
           created_at?: string
           id?: string
           job_id: string
+          last_proposed_by?: string | null
           proposed_dates: string[]
+          response_required_from?: string | null
           status?: string
           subcontractor_id: string
           subcontractor_notes?: string | null
@@ -1846,7 +1850,9 @@ export type Database = {
           created_at?: string
           id?: string
           job_id?: string
+          last_proposed_by?: string | null
           proposed_dates?: string[]
+          response_required_from?: string | null
           status?: string
           subcontractor_id?: string
           subcontractor_notes?: string | null

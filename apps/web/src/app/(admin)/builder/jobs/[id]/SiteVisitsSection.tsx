@@ -7,6 +7,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import BuilderSiteVisitCard from "@/components/site-visits/BuilderSiteVisitCard";
+import { getEffectiveResponseRequiredFrom } from "@/components/site-visits/utils";
 import type { SiteVisitWithSubcontractor } from "./types";
 
 interface SiteVisitsSectionProps {
@@ -15,14 +16,21 @@ interface SiteVisitsSectionProps {
 		requestId: string,
 		acceptedDate: string,
 		notes: string,
-	) => void;
-	onReject: (requestId: string, notes: string) => void;
+	) => Promise<void>;
+	onCounter: (
+		requestId: string,
+		dates: Date[],
+		notes: string,
+		timeSlots?: Record<string, string>,
+	) => Promise<void>;
+	onReject: (requestId: string, notes: string) => Promise<void>;
 	processingSiteVisit: boolean;
 }
 
 export function SiteVisitsSection({
 	siteVisits,
 	onAccept,
+	onCounter,
 	onReject,
 	processingSiteVisit,
 }: SiteVisitsSectionProps) {
@@ -30,7 +38,11 @@ export function SiteVisitsSection({
 		return null;
 	}
 
-	const pendingCount = siteVisits.filter((v) => v.status === "pending").length;
+	const pendingCount = siteVisits.filter(
+		(v) =>
+			v.status === "pending" &&
+			getEffectiveResponseRequiredFrom(v.response_required_from) === "builder",
+	).length;
 
 	return (
 		<Card>
@@ -49,6 +61,7 @@ export function SiteVisitsSection({
 						key={visit.id}
 						request={visit}
 						onAccept={onAccept}
+						onCounter={onCounter}
 						onReject={onReject}
 						loading={processingSiteVisit}
 					/>

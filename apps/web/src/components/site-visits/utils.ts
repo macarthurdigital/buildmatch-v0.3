@@ -1,5 +1,7 @@
 import { format } from "date-fns";
 
+export type SiteVisitParty = "builder" | "subcontractor";
+
 /**
  * Parse a date-only string (YYYY-MM-DD) as local midnight.
  * Avoids new Date("YYYY-MM-DD") which is interpreted as UTC midnight and
@@ -32,4 +34,19 @@ export function toDateKey(dateInput: string | Date): string {
 		return dateStr.split(" ")[0]!;
 	}
 	return dateStr;
+}
+
+export function isAwaitingResponseFrom(
+	responseRequiredFrom: SiteVisitParty | null | undefined,
+	party: SiteVisitParty,
+): boolean {
+	return getEffectiveResponseRequiredFrom(responseRequiredFrom) === party;
+}
+
+export function getEffectiveResponseRequiredFrom(
+	responseRequiredFrom: SiteVisitParty | null | undefined,
+): SiteVisitParty {
+	// Backward-compatible fallback for rows created before turn metadata existed.
+	// Legacy pending requests should still prompt the builder first.
+	return responseRequiredFrom ?? "builder";
 }

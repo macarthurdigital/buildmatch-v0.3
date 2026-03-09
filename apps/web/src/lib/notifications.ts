@@ -6,6 +6,7 @@ export type NotificationType =
   | 'bid_accepted' 
   | 'bid_rejected' 
   | 'site_visit_requested' 
+  | 'site_visit_counter_proposed'
   | 'site_visit_accepted' 
   | 'site_visit_rejected'
   | 'milestone_complete'
@@ -74,7 +75,9 @@ export async function createNotification({
         body: JSON.stringify(body),
       });
       if (res.ok) return;
-      logger.error('Notification API error:', res.status, await res.text());
+      logger.error(
+        `Notification API error: ${res.status} ${await res.text()}`,
+      );
     }
 
     // Fallback: Edge Function (no transactional email)
@@ -140,7 +143,9 @@ export async function createNotifications(
         body: JSON.stringify(body),
       });
       if (res.ok) return;
-      logger.error('Notification API (batch) error:', res.status, await res.text());
+      logger.error(
+        `Notification API (batch) error: ${res.status} ${await res.text()}`,
+      );
     }
 
     // Fallback: Edge Function (no transactional email)

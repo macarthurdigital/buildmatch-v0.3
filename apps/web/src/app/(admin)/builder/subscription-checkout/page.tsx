@@ -35,10 +35,10 @@ const planDetails = {
 		description: "Try risk-free, no commitment",
 		price: "FREE",
 		period: "",
-		highlight: "First 3 jobs or 90 days",
+		highlight: "Unlimited posting with a 90-day full-feature trial",
 		icon: Gift,
 		features: [
-			"Post up to 3 jobs",
+			"Unlimited job postings",
 			"Smart matching to vetted subcontractors",
 			"Review bids and choose the best fit",
 			"Rate and review subcontractors",
@@ -51,10 +51,10 @@ const planDetails = {
 		description: "For growing builders",
 		price: "$150",
 		period: "/month",
-		highlight: "4-10 jobs or $50k-$150k volume",
+		highlight: "$50k-$150k monthly volume",
 		icon: Zap,
 		features: [
-			"Post up to 10 jobs per month",
+			"Unlimited job postings",
 			"Everything in Starter",
 			"Time tracking for hourly jobs",
 			"Priority support response",
@@ -66,7 +66,7 @@ const planDetails = {
 		description: "For high-volume builders",
 		price: "$250",
 		period: "/month",
-		highlight: "11+ jobs or $150k+ volume",
+		highlight: "$150k+ monthly volume",
 		icon: Crown,
 		features: [
 			"Unlimited job postings",
@@ -245,7 +245,7 @@ export default function BuilderSubscriptionCheckoutPage() {
 									"border-2",
 									!status.can_post_jobs
 										? "border-destructive bg-destructive/5"
-										: "border-accent/50 bg-gradient-to-r from-accent/10 to-primary/10",
+										: "border-accent/50 bg-linear-to-r from-accent/10 to-primary/10",
 								)}
 							>
 								<CardContent className="py-4">
@@ -265,7 +265,7 @@ export default function BuilderSubscriptionCheckoutPage() {
 												<p className="text-muted-foreground text-sm">
 													{status.upgrade_reason ||
 														(status.current_tier === "starter"
-															? `${3 - status.job_count} jobs remaining • ${status.trial_days_remaining} days left in trial`
+															? `${status.trial_days_remaining} days left in your full-feature trial`
 															: status.subscription_ends
 																? `Renews ${new Date(status.subscription_ends).toLocaleDateString()}`
 																: "")}
@@ -295,24 +295,9 @@ export default function BuilderSubscriptionCheckoutPage() {
 													Jobs Posted
 												</span>
 												<span className="font-semibold text-foreground">
-													{status.job_count}{" "}
-													{status.current_tier === "starter"
-														? "/ 3"
-														: status.current_tier === "pro"
-															? "/ 10"
-															: ""}
+													{status.job_count}
 												</span>
 											</div>
-											{status.current_tier !== "premium" && (
-												<Progress
-													value={
-														status.current_tier === "starter"
-															? (status.job_count / 3) * 100
-															: (status.job_count / 10) * 100
-													}
-													className="h-2"
-												/>
-											)}
 										</div>
 									</CardContent>
 								</Card>
@@ -522,13 +507,12 @@ export default function BuilderSubscriptionCheckoutPage() {
 					<CardContent className="space-y-6">
 						<div>
 							<h4 className="mb-2 font-semibold text-foreground">
-								What happens after my 3 free jobs?
+								What happens after my 90-day trial?
 							</h4>
 							<p className="text-muted-foreground text-sm">
-								After completing 3 jobs, you will need to upgrade to Pro
-								($150/month) or Premium ($250/month) to continue posting. There
-								is also a 90-day cap — if you have not used all 3 jobs within 90
-								days, you will need to upgrade.
+								You can keep posting jobs on Starter. After 90 days, the
+								full-feature trial ends and you can upgrade to Pro or Premium to
+								continue using advanced paid features.
 							</p>
 						</div>
 						<div>
@@ -556,10 +540,10 @@ export default function BuilderSubscriptionCheckoutPage() {
 								How do I know which plan is right for me?
 							</h4>
 							<p className="text-muted-foreground text-sm">
-								Start free and see how the platform works. If you are posting
-								4-10 jobs monthly or running $50k-$150k through the platform,
-								Pro is perfect. For 11+ jobs or $150k+ volume, Premium gives you
-								unlimited posting and dedicated support.
+								Start free and see how the platform works. If you are running
+								$50k-$150k through the platform each month, Pro is a good fit.
+								For $150k+ monthly volume, Premium adds dedicated support and
+								advanced tools.
 							</p>
 						</div>
 					</CardContent>
