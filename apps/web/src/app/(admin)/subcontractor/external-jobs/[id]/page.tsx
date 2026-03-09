@@ -36,6 +36,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EditExternalJobDialog } from "@/components/external-jobs/EditExternalJobDialog";
+import { ExternalReceiptsTab } from "@/components/external-jobs/ExternalReceiptsTab";
 import { ExternalSiteDiaryTab } from "@/components/external-jobs/ExternalSiteDiaryTab";
 import { ExternalTimesheetsTab } from "@/components/external-jobs/ExternalTimesheetsTab";
 import { ExternalDocumentsTab } from "@/components/external-jobs/ExternalDocumentsTab";
@@ -239,6 +240,10 @@ export default function SubcontractorExternalJobDetailPage() {
 						<BookOpen className="h-4 w-4" />
 						Site Diary
 					</TabsTrigger>
+					<TabsTrigger value="receipts" className="gap-2">
+						<Receipt className="h-4 w-4" />
+						Receipts
+					</TabsTrigger>
 					<TabsTrigger value="documents" className="gap-2">
 						<FileText className="h-4 w-4" />
 						Documents
@@ -260,8 +265,15 @@ export default function SubcontractorExternalJobDetailPage() {
 				<TabsContent value="diary" className="mt-4">
 					<ExternalSiteDiaryTab jobId={id} diaryEntries={diaryEntries} />
 				</TabsContent>
+				<TabsContent value="receipts" className="mt-4">
+					<ExternalReceiptsTab documents={documents} timeLogs={timeLogs} />
+				</TabsContent>
 				<TabsContent value="documents" className="mt-4">
-					<ExternalDocumentsTab jobId={id} documents={documents} />
+					<ExternalDocumentsTab
+						jobId={id}
+						documents={documents}
+						timeLogs={timeLogs}
+					/>
 				</TabsContent>
 				<TabsContent value="invoices" className="mt-4">
 					<ExternalInvoicesTab

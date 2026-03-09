@@ -11,6 +11,13 @@ import {
 	formatDate,
 	appendFileToPdfDocument,
 } from "@/lib/invoices/pdf-utils";
+import {
+	calculateLabourTotal,
+	calculateTimeLogTotal,
+	parseMaterialItems,
+	parseWorkerDetails,
+	sanitizeMarginPercent,
+} from "@/lib/time-log-types";
 import type {
 	BuildTimesheetExportPdfParams,
 	TimesheetExportLog,
@@ -21,31 +28,24 @@ const ROW_HEIGHT = 22;
 const TABLE_TOP = A4_SIZE.height - 120;
 const PAGE_BOTTOM = 60;
 
-function parseWorkerDetails(log: TimesheetExportLog): { rate: number; hours: number }[] | null {
-	const raw = log.worker_details;
-	if (!Array.isArray(raw) || raw.length === 0) return null;
-	const details = raw
-		.map((w) => ({
-			rate: Number(w?.rate ?? 0),
-			hours: Number(w?.hours ?? 0),
-		}))
-		.filter((w) => Number.isFinite(w.rate) && Number.isFinite(w.hours) && w.hours > 0);
-	return details.length > 0 ? details : null;
-}
-
 function getLogHours(log: TimesheetExportLog): number {
-	const details = parseWorkerDetails(log);
-	if (details) return details.reduce((s, w) => s + w.hours, 0);
+	const details = parseWorkerDetails(log.worker_details);
+	if (details.length > 0) return details.reduce((sum, worker) => sum + worker.hours, 0);
 	return Number(log.hours_worked) || 0;
 }
 
 function getLogAmount(log: TimesheetExportLog): number {
-	if (log.total_amount != null && Number.isFinite(log.total_amount))
-		return log.total_amount;
-	const details = parseWorkerDetails(log);
-	if (details)
-		return details.reduce((s, w) => s + w.rate * w.hours, 0);
-	return getLogHours(log) * 0; // unknown rate
+	const workerDetails = parseWorkerDetails(log.worker_details);
+	const materialItems = parseMaterialItems(log.material_items);
+	if (workerDetails.length > 0 || materialItems.length > 0) {
+		return calculateTimeLogTotal({
+			labourTotal: calculateLabourTotal(workerDetails),
+			materialItems,
+			materialsMarginApplied: sanitizeMarginPercent(log.materials_margin_applied),
+		});
+	}
+	if (log.total_amount != null && Number.isFinite(log.total_amount)) return log.total_amount;
+	return 0;
 }
 
 /**

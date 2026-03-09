@@ -94,6 +94,9 @@ export const adminKeys = {
 	users: ["admin", "users"] as const,
 	jobs: ["admin", "jobs"] as const,
 	bids: ["admin", "bids"] as const,
+	disputes: ["admin", "disputes"] as const,
+	disputeActivityLogs: (issueId: string) =>
+		["admin", "disputes", issueId, "activityLogs"] as const,
 	subcontractorApplications: ["admin", "subcontractorApplications"] as const,
 	builderApplications: ["admin", "builderApplications"] as const,
 	stats: ["admin", "stats"] as const,

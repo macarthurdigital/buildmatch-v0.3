@@ -21,6 +21,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { validateFile } from '@/lib/fileValidation';
+import { createNotification } from '@/lib/notifications';
 import { Upload, X } from 'lucide-react';
 
 interface Subcontractor {
@@ -101,7 +102,10 @@ export default function DefectCreateDialog({
     }
     setSubmitting(true);
     try {
-      const { error } = await supabase.from('project_defects').insert({
+      const publishedAt = jobId ? new Date().toISOString() : null;
+      const { data: insertedDefect, error } = await supabase
+        .from('project_defects')
+        .insert({
         project_id: projectId,
         job_id: jobId || null,
         created_by: createdBy,
@@ -114,8 +118,37 @@ export default function DefectCreateDialog({
         photos,
         priority: priority as any,
         builder_notes: builderNotes.trim() || null,
-      });
+        published_at: publishedAt,
+      })
+      .select('id')
+      .single();
       if (error) throw error;
+
+      if (jobId) {
+        try {
+          const { data: acceptedBid } = await supabase
+            .from('bids')
+            .select('profiles!bids_subcontractor_id_fkey(user_id)')
+            .eq('job_id', jobId)
+            .eq('status', 'accepted')
+            .maybeSingle();
+
+          const jobTitle = jobs.find((job) => job.id === jobId)?.title || 'job';
+          if (acceptedBid?.profiles?.user_id) {
+            await createNotification({
+              userId: acceptedBid.profiles.user_id,
+              type: 'job_updated',
+              title: 'New Defect Published',
+              message: `A defect "${title.trim()}" has been published on "${jobTitle}". Please review and address it.`,
+              link: `/subcontractor/jobs/${jobId}`,
+              jobId,
+            });
+          }
+        } catch (notificationError) {
+          logger.error('Error sending defect notification:', notificationError);
+        }
+      }
+
       toast.success('Defect logged successfully');
       onCreated();
       onOpenChange(false);

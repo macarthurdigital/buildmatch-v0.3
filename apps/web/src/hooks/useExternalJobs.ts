@@ -363,6 +363,7 @@ type CreateDocumentBody = {
 	file_size?: number;
 	file_type?: string;
 	category?: string;
+	external_time_log_id?: string;
 };
 
 export function useCreateExternalDocument(

@@ -328,6 +328,7 @@ export interface ExternalTimeLog {
 export interface ExternalJobDocument {
   id: string;
   external_job_id: string;
+  external_time_log_id: string | null;
   subcontractor_id: string;
   name: string;
   url: string;

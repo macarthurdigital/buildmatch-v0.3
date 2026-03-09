@@ -574,10 +574,12 @@ export default function ProjectDetail() {
 					</TabsContent>
 
 					<TabsContent value="site-diary" className="mt-6">
-						<BuilderSiteDiaryTab
-							projectId={project.id}
-							projectName={project.name}
-						/>
+						<FeatureGate feature="site_diary">
+							<BuilderSiteDiaryTab
+								projectId={project.id}
+								projectName={project.name}
+							/>
+						</FeatureGate>
 					</TabsContent>
 
 					<TabsContent value="invoices" className="mt-6">

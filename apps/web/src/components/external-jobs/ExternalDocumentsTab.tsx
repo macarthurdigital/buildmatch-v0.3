@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { format } from "date-fns";
 import {
 	Download,
@@ -53,7 +53,8 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import type { ExternalJobDocument } from "@/lib/types";
+import { getExternalJobReceiptItems } from "@/lib/external-job-receipts";
+import type { ExternalJobDocument, ExternalTimeLog } from "@/lib/types";
 import { validateFile } from "@/lib/fileValidation";
 import { useCreateExternalDocument, useDeleteExternalDocument } from "@/hooks/useExternalJobs";
 import { getSignedUrlForPath } from "@/hooks/useSignedUrlCached";
@@ -140,11 +141,13 @@ function DocumentListPdfSection({
 interface ExternalDocumentsTabProps {
 	jobId: string;
 	documents: ExternalJobDocument[];
+	timeLogs: ExternalTimeLog[];
 }
 
 export function ExternalDocumentsTab({
 	jobId,
 	documents,
+	timeLogs,
 }: ExternalDocumentsTabProps) {
 	const { profile } = useAuth();
 	const queryClient = useQueryClient();
@@ -184,6 +187,38 @@ export function ExternalDocumentsTab({
 		[queryClient],
 	);
 
+	const legacyReceiptDocuments = useMemo<ExternalJobDocument[]>(
+		() =>
+			getExternalJobReceiptItems(documents, timeLogs)
+				.filter((receipt) => receipt.is_legacy_attachment)
+				.map((receipt) => ({
+					id: receipt.id,
+					external_job_id: jobId,
+					external_time_log_id: receipt.external_time_log_id,
+					subcontractor_id: "",
+					name: receipt.name,
+					url: receipt.url,
+					file_size: receipt.file_size,
+					file_type: receipt.file_type,
+					category: "receipt",
+					created_at: receipt.created_at,
+				})),
+		[documents, jobId, timeLogs],
+	);
+
+	const allDocuments = useMemo(
+		() =>
+			[...documents, ...legacyReceiptDocuments].sort((a, b) =>
+				a.created_at < b.created_at ? 1 : -1,
+			),
+		[documents, legacyReceiptDocuments],
+	);
+
+	const timeLogById = useMemo(
+		() => new Map(timeLogs.map((timeLog) => [timeLog.id, timeLog])),
+		[timeLogs],
+	);
+
 	async function handleUpload(e: React.FormEvent) {
 		e.preventDefault();
 		if (!profile?.id || !file || !name.trim()) {
@@ -220,13 +255,13 @@ export function ExternalDocumentsTab({
 
 	const filteredDocs =
 		filterCategory === "all"
-			? documents
-			: documents.filter((d) => (d.category ?? "") === filterCategory);
+			? allDocuments
+			: allDocuments.filter((d) => (d.category ?? "") === filterCategory);
 
 	const docsByCategory = {
-		plan: documents.filter((d) => (d.category ?? "") === "plan"),
-		receipt: documents.filter((d) => (d.category ?? "") === "receipt"),
-		scheduling: documents.filter((d) => (d.category ?? "") === "scheduling"),
+		plan: allDocuments.filter((d) => (d.category ?? "") === "plan"),
+		receipt: allDocuments.filter((d) => (d.category ?? "") === "receipt"),
+		scheduling: allDocuments.filter((d) => (d.category ?? "") === "scheduling"),
 	};
 
 	function handleExportPdf(category: "plan" | "receipt" | "scheduling") {
@@ -247,7 +282,7 @@ export function ExternalDocumentsTab({
 								<FolderOpen className="h-5 w-5" />
 								Documents
 							</CardTitle>
-							<CardDescription>{documents.length} files uploaded</CardDescription>
+							<CardDescription>{allDocuments.length} files uploaded</CardDescription>
 						</div>
 						<div className="flex items-center gap-2">
 							<Select value={uploadCategory} onValueChange={setUploadCategory}>
@@ -327,10 +362,10 @@ export function ExternalDocumentsTab({
 							className="cursor-pointer"
 							onClick={() => setFilterCategory("all")}
 						>
-							All ({documents.length})
+							All ({allDocuments.length})
 						</Badge>
 						{CATEGORIES.map((c) => {
-							const count = documents.filter(
+							const count = allDocuments.filter(
 								(d) => (d.category ?? "") === c.value,
 							).length;
 							return (
@@ -346,7 +381,7 @@ export function ExternalDocumentsTab({
 						})}
 					</div>
 
-					{documents.length === 0 ? (
+					{allDocuments.length === 0 ? (
 						<p className="text-muted-foreground py-8 text-center text-sm">
 							No files yet. Upload plans, receipts, photos, scheduling receipts, or documents.
 						</p>
@@ -363,14 +398,29 @@ export function ExternalDocumentsTab({
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{filteredDocs.map((doc) => (
-										<DocumentRow
-											key={doc.id}
-											doc={doc}
-											getSignedUrl={getSignedUrl}
-											onDelete={() => setDeleteTarget(doc)}
-										/>
-									))}
+									{filteredDocs.map((doc) => {
+										const linkedTimeLog =
+											doc.external_time_log_id != null
+												? timeLogById.get(doc.external_time_log_id)
+												: undefined;
+										const referenceLabel = linkedTimeLog
+											? `Timesheet ${format(new Date(`${linkedTimeLog.work_date}T00:00:00`), "dd MMM yyyy")}${linkedTimeLog.description ? ` · ${linkedTimeLog.description}` : ""}`
+											: undefined;
+										return (
+											<DocumentRow
+												key={doc.id}
+												doc={doc}
+												getSignedUrl={getSignedUrl}
+												onDelete={
+													doc.id.startsWith("legacy-")
+														? undefined
+														: () => setDeleteTarget(doc)
+												}
+												referenceLabel={referenceLabel}
+												showLegacyBadge={doc.id.startsWith("legacy-")}
+											/>
+										);
+									})}
 								</TableBody>
 							</Table>
 						</div>
@@ -490,10 +540,14 @@ function DocumentRow({
 	doc,
 	getSignedUrl,
 	onDelete,
+	referenceLabel,
+	showLegacyBadge = false,
 }: {
 	doc: ExternalJobDocument;
 	getSignedUrl: (path: string) => Promise<string>;
-	onDelete: () => void;
+	onDelete?: () => void;
+	referenceLabel?: string;
+	showLegacyBadge?: boolean;
 }) {
 	const [href, setHref] = useState<string>("#");
 	useEffect(() => {
@@ -518,14 +572,24 @@ function DocumentRow({
 					className="flex items-center gap-2 hover:underline"
 				>
 					<Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-					<span className="font-medium">{doc.name}</span>
+					<div className="min-w-0">
+						<span className="font-medium">{doc.name}</span>
+						{referenceLabel && (
+							<p className="text-muted-foreground text-xs">
+								{referenceLabel}
+							</p>
+						)}
+					</div>
 					<ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
 				</a>
 			</TableCell>
 			<TableCell>
-				<Badge variant="outline" className="capitalize">
-					{doc.category ?? "—"}
-				</Badge>
+				<div className="flex flex-wrap gap-1">
+					<Badge variant="outline" className="capitalize">
+						{doc.category ?? "—"}
+					</Badge>
+					{showLegacyBadge && <Badge variant="secondary">Legacy</Badge>}
+				</div>
 			</TableCell>
 			<TableCell className="text-muted-foreground">
 				{formatFileSize(doc.file_size)}
@@ -534,14 +598,16 @@ function DocumentRow({
 				{format(new Date(doc.created_at), "dd/MM/yy")}
 			</TableCell>
 			<TableCell>
-				<Button
-					variant="ghost"
-					size="sm"
-					className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-					onClick={onDelete}
-				>
-					<Trash2 className="h-4 w-4" />
-				</Button>
+				{onDelete ? (
+					<Button
+						variant="ghost"
+						size="sm"
+						className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+						onClick={onDelete}
+					>
+						<Trash2 className="h-4 w-4" />
+					</Button>
+				) : null}
 			</TableCell>
 		</TableRow>
 	);

@@ -38,9 +38,20 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { getSignedUrlForPath } from "@/hooks/useSignedUrlCached";
 import { validateFile } from "@/lib/fileValidation";
-import type { MaterialItem } from "@/lib/time-log-types";
+import {
+	type MaterialItem,
+	calculateLabourTotal,
+	calculateMaterialSubtotal,
+	calculateMaterialsMarginAmount,
+	calculateTimeLogTotal,
+	calculateWorkerHours,
+	parseMaterialItems,
+	parseWorkerDetails,
+	sanitizeMarginPercent,
+} from "@/lib/time-log-types";
 import type { ExternalTimeLog } from "@/lib/types";
 import {
+	externalJobsKeys,
 	useCreateExternalTimeLog,
 	useUpdateExternalTimeLog,
 	useDeleteExternalTimeLog,
@@ -63,17 +74,9 @@ interface WorkerEntry {
 	hours: string;
 }
 
-function parseMaterialItems(raw: unknown): MaterialItem[] {
-	if (!Array.isArray(raw)) return [];
-	return raw
-		.filter(
-			(item): item is { description?: string; amount?: number } =>
-				item != null && typeof item === "object",
-		)
-		.map((item) => ({
-			description: typeof item.description === "string" ? item.description.trim() : "",
-			amount: typeof item.amount === "number" && Number.isFinite(item.amount) ? item.amount : 0,
-		}));
+interface UploadedReceiptFile {
+	file: File;
+	path: string;
 }
 
 function StoragePathLink({
@@ -146,6 +149,40 @@ export function ExternalTimesheetsTab({
 	const [uploading, setUploading] = useState(false);
 	const [calendarOpen, setCalendarOpen] = useState(false);
 
+	const parsedWorkerEntries = workerEntries.map((worker) => ({
+		id: worker.id,
+		name: worker.name.trim(),
+		rate: parseFloat(worker.rate) || 0,
+		hours: parseFloat(worker.hours) || 0,
+	}));
+	const labourTotal = calculateLabourTotal(parsedWorkerEntries);
+	const materialsMarginPercent = sanitizeMarginPercent(materialsMarginApplied);
+	const materialsSubtotal = calculateMaterialSubtotal(materialItems);
+	const materialsMarginAmount = calculateMaterialsMarginAmount(
+		materialsSubtotal,
+		materialsMarginPercent,
+	);
+	const detailedTotal = calculateTimeLogTotal({
+		labourTotal,
+		materialItems,
+		materialsMarginApplied: materialsMarginPercent,
+	});
+
+	function getDisplayLogAmount(log: ExternalTimeLog): number {
+		const workers = parseWorkerDetails(log.worker_details);
+		const materials = parseMaterialItems(log.material_items);
+		if (workers.length > 0 || materials.length > 0) {
+			return calculateTimeLogTotal({
+				labourTotal: calculateLabourTotal(workers),
+				materialItems: materials,
+				materialsMarginApplied: sanitizeMarginPercent(log.materials_margin_applied),
+			});
+		}
+		return typeof log.total_amount === "number" && Number.isFinite(log.total_amount)
+			? log.total_amount
+			: 0;
+	}
+
 	const getSignedUrl = useCallback(
 		async (path: string): Promise<string> => {
 			return getSignedUrlForPath(queryClient, BUCKET, path, 3600);
@@ -153,23 +190,8 @@ export function ExternalTimesheetsTab({
 		[queryClient],
 	);
 
-	const createLog = useCreateExternalTimeLog(jobId, {
-		onSuccess: () => {
-			toast.success("Time log added");
-			setDialogOpen(false);
-			resetForm();
-		},
-		onError: (e) => toast.error(e.message),
-	});
-	const updateLog = useUpdateExternalTimeLog(jobId, editingLog?.id ?? "", {
-		onSuccess: () => {
-			toast.success("Time log updated");
-			setEditingLog(null);
-			setDialogOpen(false);
-			resetForm();
-		},
-		onError: (e) => toast.error(e.message),
-	});
+	const createLog = useCreateExternalTimeLog(jobId);
+	const updateLog = useUpdateExternalTimeLog(jobId, editingLog?.id ?? "");
 	const deleteLog = useDeleteExternalTimeLog(jobId, {
 		onSuccess: () => toast.success("Time log deleted"),
 		onError: (e) => toast.error(e.message),
@@ -268,19 +290,51 @@ export function ExternalTimesheetsTab({
 		);
 	}
 
-	const calcLabourTotal = () =>
-		workerEntries.reduce(
-			(s, w) => s + (parseFloat(w.rate) || 0) * (parseFloat(w.hours) || 0),
-			0,
-		);
-	const calcMaterialsTotal = () =>
-		materialItems.reduce((s, m) => s + (m.amount || 0), 0);
-	const calcTotalHours = () =>
-		workerEntries.reduce((s, w) => s + (parseFloat(w.hours) || 0), 0);
 	const isDetailedValid = () =>
 		workerEntries.every(
 			(w) => (parseFloat(w.rate) || 0) > 0 && (parseFloat(w.hours) || 0) > 0,
 		);
+
+	async function createLinkedReceiptDocuments(
+		timeLog: ExternalTimeLog,
+		uploadedReceipts: UploadedReceiptFile[],
+	) {
+		if (uploadedReceipts.length === 0) return;
+
+		const headers = (await getHeaders()) as Record<string, string>;
+		const baseName = timeLog.description?.trim()
+			? timeLog.description.trim()
+			: `Timesheet ${format(new Date(`${timeLog.work_date}T00:00:00`), "dd MMM yyyy")}`;
+
+		try {
+			await Promise.all(
+				uploadedReceipts.map(async ({ file, path }, index) => {
+					const ext = file.name.split(".").pop();
+					const res = await fetch(`/api/external-jobs/${jobId}/documents`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json", ...headers },
+						body: JSON.stringify({
+							name: `${baseName} - Receipt ${index + 1}${ext ? `.${ext}` : ""}`,
+							url: path,
+							file_size: file.size,
+							file_type: file.type || ext || undefined,
+							category: "receipt",
+							external_time_log_id: timeLog.id,
+						}),
+					});
+					if (!res.ok) {
+						const data = await res.json().catch(() => ({}));
+						throw new Error(data?.error ?? "Failed to link receipt");
+					}
+				}),
+			);
+		} finally {
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: externalJobsKeys.detail(jobId) }),
+				queryClient.invalidateQueries({ queryKey: externalJobsKeys.documents(jobId) }),
+			]);
+		}
+	}
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault();
@@ -310,6 +364,7 @@ export function ExternalTimesheetsTab({
 				timesheetUrl = path;
 			}
 
+			const uploadedReceipts: UploadedReceiptFile[] = [];
 			const receiptPaths: string[] = [...(editingLog?.attachment_urls ?? [])];
 			for (const file of receiptFiles) {
 				const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
@@ -319,6 +374,7 @@ export function ExternalTimesheetsTab({
 					.upload(path, file, { upsert: false });
 				if (uploadError) throw uploadError;
 				receiptPaths.push(path);
+				uploadedReceipts.push({ file, path });
 			}
 
 			const materialsFiltered = materialItems.filter(
@@ -326,16 +382,20 @@ export function ExternalTimesheetsTab({
 			);
 			const marginNum =
 				materialsMarginApplied.trim() !== ""
-					? Number(materialsMarginApplied)
+					? sanitizeMarginPercent(materialsMarginApplied)
 					: undefined;
 
 			const hoursWorked =
 				entryMode === "detailed"
-					? calcTotalHours()
+					? calculateWorkerHours(parsedWorkerEntries)
 					: (parseFloat(totalAmountOnly) || 0) / (hourlyRate || 1) || 0;
 			const total =
 				entryMode === "detailed"
-					? calcLabourTotal() + calcMaterialsTotal()
+					? calculateTimeLogTotal({
+							labourTotal,
+							materialItems: materialsFiltered,
+							materialsMarginApplied: marginNum ?? 0,
+						})
 					: parseFloat(totalAmountOnly) || 0;
 
 			const payload = {
@@ -346,12 +406,7 @@ export function ExternalTimesheetsTab({
 				description: description.trim() || undefined,
 				worker_details:
 					entryMode === "detailed"
-						? workerEntries.map((w) => ({
-								id: w.id,
-								name: w.name,
-								rate: parseFloat(w.rate) || 0,
-								hours: parseFloat(w.hours) || 0,
-							}))
+						? parsedWorkerEntries
 						: [],
 				material_items: materialsFiltered.length > 0 ? materialsFiltered : undefined,
 				materials_margin_applied: marginNum,
@@ -359,11 +414,30 @@ export function ExternalTimesheetsTab({
 				attachment_urls: receiptPaths.length > 0 ? receiptPaths : undefined,
 			};
 
-			if (editingLog) {
-				updateLog.mutate(payload);
-			} else {
-				createLog.mutate(payload);
+			const savedLog = editingLog
+				? await updateLog.mutateAsync(payload)
+				: await createLog.mutateAsync(payload);
+			let receiptLinkError: Error | null = null;
+			try {
+				await createLinkedReceiptDocuments(savedLog, uploadedReceipts);
+			} catch (err) {
+				receiptLinkError =
+					err instanceof Error ? err : new Error("Failed to link receipts");
 			}
+
+			if (editingLog) {
+				toast.success("Time log updated");
+			} else {
+				toast.success("Time log added");
+			}
+			if (receiptLinkError) {
+				toast.error(
+					`Time log saved, but receipts could not be linked in Documents: ${receiptLinkError.message}`,
+				);
+			}
+			setEditingLog(null);
+			setDialogOpen(false);
+			resetForm();
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : "Upload failed");
 		} finally {
@@ -371,7 +445,7 @@ export function ExternalTimesheetsTab({
 		}
 	}
 
-	const totalApproved = timeLogs.reduce((s, l) => s + (l.total_amount ?? 0), 0);
+	const totalApproved = timeLogs.reduce((sum, log) => sum + getDisplayLogAmount(log), 0);
 	const totalHours = timeLogs.reduce((s, l) => s + l.hours_worked, 0);
 	const subcontractorDisplayName = profile?.company_name || profile?.full_name || null;
 
@@ -551,25 +625,30 @@ export function ExternalTimesheetsTab({
 										<div className="flex justify-between">
 											<span>Labour:</span>
 											<span className="font-medium">
-												${calcLabourTotal().toLocaleString()}
+												${labourTotal.toLocaleString()}
 											</span>
 										</div>
-										{calcMaterialsTotal() > 0 && (
-											<div className="flex justify-between">
-												<span>Materials:</span>
-												<span className="font-medium">
-													${calcMaterialsTotal().toLocaleString()}
-												</span>
-											</div>
+										{materialsSubtotal > 0 && (
+											<>
+												<div className="flex justify-between">
+													<span>Materials:</span>
+													<span className="font-medium">
+														${materialsSubtotal.toLocaleString()}
+													</span>
+												</div>
+												{materialsMarginAmount > 0 && (
+													<div className="flex justify-between">
+														<span>Margin ({materialsMarginPercent}%):</span>
+														<span className="font-medium">
+															${materialsMarginAmount.toLocaleString()}
+														</span>
+													</div>
+												)}
+											</>
 										)}
 										<div className="flex justify-between font-bold border-t mt-1 pt-1">
 											<span>Total:</span>
-											<span>
-												$
-												{(
-													calcLabourTotal() + calcMaterialsTotal()
-												).toLocaleString()}
-											</span>
+											<span>${detailedTotal.toLocaleString()}</span>
 										</div>
 									</div>
 								)}
@@ -741,12 +820,17 @@ export function ExternalTimesheetsTab({
 
 					{/* One card per log entry */}
 					{timeLogs.map((log) => {
-						const workers = Array.isArray(log.worker_details)
-							? (log.worker_details as { name?: string; rate?: number; hours?: number }[])
-							: [];
-						const materials = Array.isArray(log.material_items)
-							? (log.material_items as { description?: string; amount?: number }[])
-							: [];
+						const workers = parseWorkerDetails(log.worker_details);
+						const materials = parseMaterialItems(log.material_items);
+						const logMaterialsMarginPercent = sanitizeMarginPercent(
+							log.materials_margin_applied,
+						);
+						const logMaterialsSubtotal = calculateMaterialSubtotal(materials);
+						const logMaterialsMarginAmount = calculateMaterialsMarginAmount(
+							logMaterialsSubtotal,
+							logMaterialsMarginPercent,
+						);
+						const displayAmount = getDisplayLogAmount(log);
 
 						return (
 							<div
@@ -775,7 +859,7 @@ export function ExternalTimesheetsTab({
 										</p>
 									</div>
 									<p className="font-bold text-sm">
-										${(log.total_amount ?? 0).toLocaleString()}
+										${displayAmount.toLocaleString()}
 									</p>
 								</div>
 
@@ -820,6 +904,16 @@ export function ExternalTimesheetsTab({
 												</span>
 											</div>
 										))}
+										{logMaterialsMarginAmount > 0 && (
+											<div className="flex justify-between text-sm py-0.5">
+												<span style={pdfExportStyles.bodyText}>
+													Margin ({logMaterialsMarginPercent}%)
+												</span>
+												<span style={pdfExportStyles.title}>
+													${logMaterialsMarginAmount.toLocaleString()}
+												</span>
+											</div>
+										)}
 									</div>
 								)}
 							</div>
@@ -861,14 +955,19 @@ export function ExternalTimesheetsTab({
 					) : (
 						<div className="space-y-3">
 							{timeLogs.map((log) => {
-								const workers = Array.isArray(log.worker_details)
-									? log.worker_details
-									: [];
-								const materials = Array.isArray(log.material_items)
-									? log.material_items
-									: [];
+								const workers = parseWorkerDetails(log.worker_details);
+								const materials = parseMaterialItems(log.material_items);
+								const logMaterialsMarginPercent = sanitizeMarginPercent(
+									log.materials_margin_applied,
+								);
+								const logMaterialsSubtotal = calculateMaterialSubtotal(materials);
+								const logMaterialsMarginAmount = calculateMaterialsMarginAmount(
+									logMaterialsSubtotal,
+									logMaterialsMarginPercent,
+								);
 								const hasDetails = workers.length > 0 || materials.length > 0;
 								const isExpanded = expandedLogId === log.id;
+								const displayAmount = getDisplayLogAmount(log);
 
 								return (
 									<div key={log.id} className="border rounded-lg overflow-hidden">
@@ -898,7 +997,7 @@ export function ExternalTimesheetsTab({
 											<div className="flex items-center gap-3">
 												<div className="text-right">
 													<p className="font-bold text-lg">
-														${(log.total_amount ?? 0).toLocaleString()}
+														${displayAmount.toLocaleString()}
 													</p>
 													{hasDetails && (
 														<Collapsible
@@ -1000,10 +1099,7 @@ export function ExternalTimesheetsTab({
 																	Materials
 																</p>
 																{materials.map(
-																	(
-																		m: { description?: string; amount?: number },
-																		i: number,
-																	) => (
+																	(m, i: number) => (
 																		<div
 																			key={i}
 																			className="flex justify-between text-sm"
@@ -1012,10 +1108,20 @@ export function ExternalTimesheetsTab({
 																				{m.description || `Item ${i + 1}`}
 																			</span>
 																			<span className="font-medium">
-																				${(m.amount ?? 0).toLocaleString()}
+																				${m.amount.toLocaleString()}
 																			</span>
 																		</div>
 																	),
+																)}
+																{logMaterialsMarginAmount > 0 && (
+																	<div className="flex justify-between text-sm">
+																		<span className="text-muted-foreground">
+																			Margin ({logMaterialsMarginPercent}%)
+																		</span>
+																		<span className="font-medium">
+																			${logMaterialsMarginAmount.toLocaleString()}
+																		</span>
+																	</div>
 																)}
 															</div>
 														)}

@@ -232,8 +232,8 @@ export default function JobActivityLog({ jobId }: JobActivityLogProps) {
           id: `variation-created-${variation.id}`,
           type: 'variation_created',
           timestamp: variation.created_at,
-          title: 'Variation Requested',
-          description: `${requesterName} requested: "${variation.title}"${variation.milestone ? ` on milestone "${variation.milestone.title}"` : ''}`,
+          title: 'Variation Proposed & Signed',
+          description: `${requesterName} proposed and signed "${variation.title}"${variation.milestone ? ` on milestone "${variation.milestone.title}"` : ''}`,
           newValue: variation.amount_change,
           icon: <FileEdit className="h-4 w-4" />,
           variant: 'info',
@@ -251,8 +251,10 @@ export default function JobActivityLog({ jobId }: JobActivityLogProps) {
             id: `variation-reviewed-${variation.id}`,
             type: approved ? 'variation_approved' : 'variation_rejected',
             timestamp: variation.reviewed_at,
-            title: approved ? 'Variation Approved' : 'Variation Rejected',
-            description: `${reviewerName || 'Unknown'} ${approved ? 'approved' : 'rejected'} "${variation.title}"${approved ? milestoneInfo : ''}`,
+            title: approved ? 'Variation Fully Approved' : 'Variation Rejected',
+            description: approved
+              ? `${reviewerName || 'Unknown'} gave final approval to "${variation.title}"${milestoneInfo}`
+              : `${reviewerName || 'Unknown'} rejected "${variation.title}"`,
             oldValue: variation.milestone?.amount,
             newValue: approved && variation.milestone ? variation.milestone.amount + variation.amount_change : undefined,
             icon: approved ? <CheckCircle className="h-4 w-4" /> : <XCircle className="h-4 w-4" />,

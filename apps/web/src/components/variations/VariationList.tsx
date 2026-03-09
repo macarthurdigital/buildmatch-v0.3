@@ -85,8 +85,8 @@ const STATUS_BADGES: Record<
 		label: string;
 	}
 > = {
-	pending: { variant: "secondary", label: "Pending Approval" },
-	approved: { variant: "default", label: "Approved" },
+	pending: { variant: "secondary", label: "Awaiting Final Approval" },
+	approved: { variant: "default", label: "Fully Approved" },
 	rejected: { variant: "destructive", label: "Rejected" },
 	withdrawn: { variant: "outline", label: "Withdrawn" },
 };
@@ -111,158 +111,62 @@ export default function VariationList({
 	const handleApprove = async (variation: JobVariation) => {
 		setProcessing(variation.id);
 		try {
-			const { error } = await supabase
-				.from("job_variations")
-				.update({
-					status: "approved",
-					reviewed_by: currentUserId,
-					reviewed_at: new Date().toISOString(),
-				})
-				.eq("id", variation.id);
-
-			if (error) throw error;
-
-			const createNewMilestone =
-				variation.create_new_milestone === true &&
-				variation.amount_change !== 0;
-
-			if (createNewMilestone && variation.amount_change > 0) {
-				// Create new milestone with variation amount; then link variation to it
-				const { data: maxOrder } = await supabase
-					.from("job_milestones")
-					.select("order_index")
-					.eq("job_id", variation.job_id)
-					.order("order_index", { ascending: false })
-					.limit(1)
-					.maybeSingle();
-
-				const nextOrderIndex = (maxOrder?.order_index ?? -1) + 1;
-				const newMilestoneTitle =
-					variation.new_milestone_title?.trim() ||
-					`Variation: ${variation.title}`;
-				const newAmount = Math.abs(variation.amount_change);
-
-				const { data: newMilestone, error: insertErr } = await supabase
-					.from("job_milestones")
-					.insert({
-						job_id: variation.job_id,
-						title: newMilestoneTitle,
-						description: variation.description || null,
-						amount: newAmount,
-						order_index: nextOrderIndex,
-						status: "pending",
-					})
-					.select("id")
-					.single();
-
-				if (insertErr || !newMilestone) throw insertErr || new Error("Failed to create milestone");
-
-				await supabase
-					.from("job_variations")
-					.update({ milestone_id: newMilestone.id })
-					.eq("id", variation.id);
-
-				const { data: currentJob } = await supabase
-					.from("jobs")
-					.select("variation_total")
-					.eq("id", variation.job_id)
-					.single();
-				const newTotal =
-					(currentJob?.variation_total || 0) + variation.amount_change;
-				await supabase
-					.from("jobs")
-					.update({ variation_total: newTotal })
-					.eq("id", variation.job_id);
-			} else if (variation.milestone_id && variation.amount_change !== 0) {
-				// Merge into existing milestone
-				const { data: currentMilestone } = await supabase
-					.from("job_milestones")
-					.select("amount")
-					.eq("id", variation.milestone_id)
-					.single();
-
-				if (currentMilestone) {
-					const newAmount = currentMilestone.amount + variation.amount_change;
-					await supabase
-						.from("job_milestones")
-						.update({ amount: newAmount })
-						.eq("id", variation.milestone_id);
-				}
-
-				const { data: currentJob } = await supabase
-					.from("jobs")
-					.select("variation_total")
-					.eq("id", variation.job_id)
-					.single();
-				const newTotal =
-					(currentJob?.variation_total || 0) + variation.amount_change;
-				await supabase
-					.from("jobs")
-					.update({ variation_total: newTotal })
-					.eq("id", variation.job_id);
-			} else if (variation.amount_change !== 0) {
-				// No milestone link; update job total only
-				const { data: currentJob } = await supabase
-					.from("jobs")
-					.select("variation_total")
-					.eq("id", variation.job_id)
-					.single();
-				const newTotal =
-					(currentJob?.variation_total || 0) + variation.amount_change;
-				await supabase
-					.from("jobs")
-					.update({ variation_total: newTotal })
-					.eq("id", variation.job_id);
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+			if (!session?.access_token) {
+				throw new Error("You must be signed in to approve a variation.");
 			}
 
-			const hadMilestoneUpdate =
-				createNewMilestone || (variation.milestone_id != null);
+			const response = await fetch(`/api/job-variations/${variation.id}/approve`, {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${session.access_token}`,
+					"Content-Type": "application/json",
+				},
+			});
+
+			const payload = await response.json().catch(() => null);
+			if (!response.ok) {
+				throw new Error(
+					payload?.error ||
+						"Variation approval could not be completed because the executed addendum could not be created. No approval was saved.",
+				);
+			}
+
+			const hadMilestoneUpdate = Boolean(payload?.hadMilestoneUpdate);
 
 			// Notify the requester
-			const requesterUserId = await getUserIdFromProfileId(
-				variation.requested_by,
-			);
-			if (requesterUserId) {
-				await createNotification({
-					userId: requesterUserId,
-					type: "variation_approved",
-					title: "Variation Approved ✅",
-					message: `Your variation "${variation.title}" for "${jobTitle}" has been approved.${hadMilestoneUpdate ? " The milestone has been updated." : ""}`,
-					link: isBuilder
-						? `/builder/jobs/${variation.job_id}`
-						: `/subcontractor/jobs/${variation.job_id}`,
-					jobId: variation.job_id,
-					callerProfileId: currentUserId,
-				});
+			try {
+				const requesterUserId = await getUserIdFromProfileId(
+					variation.requested_by,
+				);
+				if (requesterUserId) {
+					await createNotification({
+						userId: requesterUserId,
+						type: "variation_approved",
+						title: "Variation Fully Approved",
+						message: `Your variation "${variation.title}" for "${jobTitle}" has received final approval.${hadMilestoneUpdate ? " The milestone has been updated." : ""} The executed addendum has been created.`,
+						link: isBuilder
+							? `/builder/jobs/${variation.job_id}`
+							: `/subcontractor/jobs/${variation.job_id}`,
+						jobId: variation.job_id,
+						callerProfileId: currentUserId,
+					});
+				}
+			} catch (notificationError) {
+				logger.error(
+					"Variation approved but requester notification failed:",
+					notificationError,
+				);
 			}
 
 			toast({
-				title: "Variation Approved",
+				title: "Final Approval Recorded",
 				description: hadMilestoneUpdate
-					? "The variation has been approved and the milestone has been updated."
-					: "The variation has been approved and will be reflected in the job.",
+					? "The counterparty gave final approval, the milestone update was applied, and the addendum was created."
+					: "The counterparty gave final approval and the addendum was created.",
 			});
-
-			// Generate addendum PDF and log in Contracts tab (non-blocking)
-			try {
-				const { error: addendumError } = await supabase.functions.invoke(
-					"generate-variation-pdf",
-					{
-						body: {
-							variation_id: variation.id,
-							job_id: variation.job_id,
-						},
-					},
-				);
-				if (addendumError) throw addendumError;
-			} catch (_) {
-				toast({
-					title: "Addendum document",
-					description:
-						"Addendum could not be generated. You can try again from the job's Contracts tab.",
-					variant: "destructive",
-				});
-			}
 
 			onRefresh();
 		} catch (error: any) {
@@ -384,7 +288,7 @@ export default function VariationList({
 				{pendingVariations.length > 0 && (
 					<div className="space-y-3">
 						<h4 className="font-medium text-muted-foreground text-sm">
-							Pending Approval
+							Awaiting Final Approval
 						</h4>
 						{pendingVariations.map((variation) => {
 							const canApprove = variation.requested_by !== currentUserId;
@@ -462,7 +366,7 @@ export default function VariationList({
 													variation.amount_change > 0 &&
 													!variation.milestone && (
 													<p className="text-muted-foreground text-xs">
-														Will create a new milestone when approved
+														Will create a new milestone after final approval
 														{variation.new_milestone_title?.trim()
 															? `: "${variation.new_milestone_title.trim()}"`
 															: ""}
@@ -476,6 +380,11 @@ export default function VariationList({
 															variation.requester.full_name}
 													</p>
 												)}
+												<p className="text-muted-foreground text-xs">
+													{canWithdraw
+														? "Your sign-off was recorded on submission. Waiting for the other party's final approval."
+														: "Your final approval will apply the variation and create the executed addendum."}
+												</p>
 											</div>
 
 											<div className="flex items-center gap-2">
@@ -495,7 +404,7 @@ export default function VariationList({
 															disabled={processing === variation.id}
 														>
 															<Check className="mr-1 h-4 w-4" />
-															Approve
+															Final Approve
 														</Button>
 														<Button
 															size="sm"
@@ -606,7 +515,7 @@ export default function VariationList({
 
 												<p className="text-muted-foreground text-xs">
 													{variation.reviewed_at &&
-														`${variation.status === "approved" ? "Approved" : "Rejected"} on ${format(new Date(variation.reviewed_at), "MMM d, yyyy")}`}
+														`${variation.status === "approved" ? "Fully approved" : "Rejected"} on ${format(new Date(variation.reviewed_at), "MMM d, yyyy")}`}
 												</p>
 											</div>
 

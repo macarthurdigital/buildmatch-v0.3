@@ -148,6 +148,8 @@ export function useBuilderJobDetail(
 	const [paymentMethodRequiredOpen, setPaymentMethodRequiredOpen] = useState(false);
 	const [pendingAcceptBid, setPendingAcceptBid] = useState<BidWithSubcontractor | null>(null);
 	const [pendingReviewsRequiredOpen, setPendingReviewsRequiredOpen] = useState(false);
+	const [milestoneDisputeDialogOpen, setMilestoneDisputeDialogOpen] = useState(false);
+	const [milestoneToDispute, setMilestoneToDispute] = useState<JobMilestone | null>(null);
 
 	// Realtime: invalidate and refetch on any relevant table change.
 	useJobRealtimeUpdates(id, fetchJobDetails, !loading && !!job);
@@ -712,92 +714,106 @@ export function useBuilderJobDetail(
 		[milestones, bids, job, id, fetchJobDetails],
 	);
 
-	const handleDisputeMilestone = useCallback(
+	const cancelMilestonePaymentIntentOnDispute = useCallback(
 		async (milestone: JobMilestone) => {
-			setProcessingMilestone(true);
 			try {
-				// Cancel payment intent if it exists
-				try {
-					const { data: paymentIntent } = await (supabase as any)
-						.from("payment_intents")
-						.select("stripe_payment_intent_id, status")
-						.eq("milestone_id", milestone.id)
-						.maybeSingle();
+				const { data: paymentIntent } = await (supabase as any)
+					.from("payment_intents")
+					.select("stripe_payment_intent_id, status")
+					.eq("milestone_id", milestone.id)
+					.maybeSingle();
 
-					if (paymentIntent && paymentIntent.status === "requires_capture") {
-						const {
-							data: { session },
-						} = await supabase.auth.getSession();
+				if (paymentIntent?.status !== "requires_capture") return;
 
-						if (session?.access_token) {
-							const cancelResponse = await fetch(
-								"/api/stripe/payment-intents/cancel",
-								{
-									method: "POST",
-									headers: {
-										"Content-Type": "application/json",
-										Authorization: `Bearer ${session.access_token}`,
-									},
-									body: JSON.stringify({
-										payment_intent_id: paymentIntent.stripe_payment_intent_id,
-									}),
-								},
-							);
+				const {
+					data: { session },
+				} = await supabase.auth.getSession();
 
-							if (!cancelResponse.ok) {
-								logger.error("Failed to cancel payment intent on dispute");
-							}
-						}
-					}
-				} catch (cancelError: any) {
-					logger.error("Error canceling payment intent:", cancelError);
-				}
+				if (!session?.access_token) return;
 
-				const { error } = await supabase
-					.from("job_milestones")
-					.update({
-						status: "disputed",
-					})
-					.eq("id", milestone.id);
-
-				if (error) throw error;
-
-				const acceptedBid = bids.find((b) => b.status === "accepted");
-				if (acceptedBid && job) {
-					const subUserId = await getUserIdFromProfileId(
-						acceptedBid.subcontractor_id,
-					);
-					if (subUserId) {
-						await createNotification({
-							userId: subUserId,
-							type: "milestone_disputed",
-							title: "Milestone Disputed ⚠️",
-							message: `The builder has raised a dispute for "${milestone.title}" on "${job.title}". Please contact them to resolve.`,
-							link: `/subcontractor/jobs/${id}`,
-							jobId: id,
-						});
-					}
-				}
-
-				toast({
-					title: "Dispute Raised",
-					description: `Please contact the subcontractor to resolve the issue with "${milestone.title}"`,
+				const cancelResponse = await fetch("/api/stripe/payment-intents/cancel", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${session.access_token}`,
+					},
+					body: JSON.stringify({
+						payment_intent_id: paymentIntent.stripe_payment_intent_id,
+					}),
 				});
 
-				fetchJobDetails();
-			} catch (error: any) {
-				logger.error("Error disputing milestone:", error);
-				toast({
-					title: "Error",
-					description: error.message,
-					variant: "destructive",
-				});
-			} finally {
-				setProcessingMilestone(false);
+				if (!cancelResponse.ok) {
+					logger.error("Failed to cancel payment intent on dispute");
+				}
+			} catch (cancelError: any) {
+				logger.error("Error canceling payment intent:", cancelError);
 			}
 		},
-		[bids, job, id, profile?.id, fetchJobDetails],
+		[],
 	);
+
+	const notifySubcontractorOfMilestoneDispute = useCallback(
+		async (milestone: JobMilestone) => {
+			const acceptedBid = bids.find((b) => b.status === "accepted");
+			if (!acceptedBid || !job || !id) return;
+
+			const subUserId = await getUserIdFromProfileId(acceptedBid.subcontractor_id);
+			if (!subUserId) return;
+
+			await createNotification({
+				userId: subUserId,
+				type: "milestone_disputed",
+				title: "Milestone Disputed ⚠️",
+				message: `The builder has raised a dispute for "${milestone.title}" on "${job.title}". Please contact them to resolve.`,
+				link: `/subcontractor/jobs/${id}`,
+				jobId: id,
+			});
+		},
+		[bids, id, job],
+	);
+
+	const handleDisputeMilestone = useCallback((milestone: JobMilestone) => {
+		setMilestoneToDispute(milestone);
+		setMilestoneDisputeDialogOpen(true);
+	}, []);
+
+	const handleMilestoneDisputeDialogOpenChange = useCallback((open: boolean) => {
+		setMilestoneDisputeDialogOpen(open);
+	}, []);
+
+	const handleMilestoneDisputeSuccess = useCallback(async () => {
+		if (!milestoneToDispute) {
+			await fetchJobDetails();
+			return;
+		}
+
+		setProcessingMilestone(true);
+		try {
+			await cancelMilestonePaymentIntentOnDispute(milestoneToDispute);
+			await notifySubcontractorOfMilestoneDispute(milestoneToDispute);
+			toast({
+				title: "Dispute Raised",
+				description: `Please contact the subcontractor to resolve the issue with "${milestoneToDispute.title}"`,
+			});
+		} catch (error: any) {
+			logger.error("Error finalizing milestone dispute:", error);
+			toast({
+				title: "Dispute submitted",
+				description:
+					"The dispute was filed, but follow-up actions may still be processing.",
+			});
+		} finally {
+			setMilestoneDisputeDialogOpen(false);
+			setMilestoneToDispute(null);
+			setProcessingMilestone(false);
+			await fetchJobDetails();
+		}
+	}, [
+		milestoneToDispute,
+		cancelMilestonePaymentIntentOnDispute,
+		notifySubcontractorOfMilestoneDispute,
+		fetchJobDetails,
+	]);
 
 	const handleRefundMilestone = useCallback(
 		(milestone: JobMilestone, stripePaymentIntentId: string) => {
@@ -1523,6 +1539,8 @@ export function useBuilderJobDetail(
 		pendingRefundRequestsCount,
 		refundRequestsDialogOpen,
 		inviteDialogOpen,
+		milestoneDisputeDialogOpen,
+		milestoneToDispute,
 		// Derived
 		pendingBids,
 		acceptedBid,
@@ -1536,6 +1554,8 @@ export function useBuilderJobDetail(
 		handleApproveMilestone,
 		handleApproveAndPayMilestone,
 		handleDisputeMilestone,
+		handleMilestoneDisputeDialogOpenChange,
+		handleMilestoneDisputeSuccess,
 		handleRefundMilestone,
 		handleRefundHourly,
 		confirmRefund,

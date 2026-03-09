@@ -39,6 +39,78 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_activity_logs: {
+        Row: {
+          created_at: string
+          description: string | null
+          event_type: string
+          id: string
+          issue_id: string | null
+          job_id: string | null
+          metadata: Json | null
+          profile_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          event_type: string
+          id?: string
+          issue_id?: string | null
+          job_id?: string | null
+          metadata?: Json | null
+          profile_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          event_type?: string
+          id?: string
+          issue_id?: string | null
+          job_id?: string | null
+          metadata?: Json | null
+          profile_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_activity_logs_issue_id_fkey"
+            columns: ["issue_id"]
+            isOneToOne: false
+            referencedRelation: "job_issues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bid_milestones: {
         Row: {
           amount: number
@@ -680,6 +752,7 @@ export type Database = {
           category: string | null
           created_at: string
           external_job_id: string
+          external_time_log_id: string | null
           file_size: number | null
           file_type: string | null
           id: string
@@ -691,6 +764,7 @@ export type Database = {
           category?: string | null
           created_at?: string
           external_job_id: string
+          external_time_log_id?: string | null
           file_size?: number | null
           file_type?: string | null
           id?: string
@@ -702,6 +776,7 @@ export type Database = {
           category?: string | null
           created_at?: string
           external_job_id?: string
+          external_time_log_id?: string | null
           file_size?: number | null
           file_type?: string | null
           id?: string
@@ -715,6 +790,13 @@ export type Database = {
             columns: ["external_job_id"]
             isOneToOne: false
             referencedRelation: "external_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_job_documents_external_time_log_id_fkey"
+            columns: ["external_time_log_id"]
+            isOneToOne: false
+            referencedRelation: "external_time_logs"
             referencedColumns: ["id"]
           },
           {
@@ -1166,54 +1248,124 @@ export type Database = {
       }
       job_issues: {
         Row: {
+          arbitration_completed_at: string | null
+          arbitration_decision: string | null
+          arbitration_fee_paid: boolean | null
+          arbitration_started_at: string | null
+          builder_accepted_at: string | null
+          builder_accepted_proposal: boolean | null
           created_at: string
           description: string
+          dispute_type: string | null
           evidence_urls: string[] | null
           id: string
           issue_type: string
           job_id: string
+          mediation_completed_at: string | null
+          mediation_recommendation: string | null
+          mediation_started_at: string | null
+          milestone_id: string | null
+          proposed_amount: number | null
+          proposed_amount_reason: string | null
+          proposed_at: string | null
           reported_party_id: string | null
+          responded_at: string | null
+          response_deadline: string | null
+          response_evidence_urls: string[] | null
+          response_notes: string | null
+          response_type: string | null
           reporter_id: string
           resolution: string | null
           resolved_at: string | null
           resolved_by: string | null
           status: string
+          subcontractor_accepted_at: string | null
+          subcontractor_accepted_proposal: boolean | null
           title: string
           updated_at: string
         }
         Insert: {
+          arbitration_completed_at?: string | null
+          arbitration_decision?: string | null
+          arbitration_fee_paid?: boolean | null
+          arbitration_started_at?: string | null
+          builder_accepted_at?: string | null
+          builder_accepted_proposal?: boolean | null
           created_at?: string
           description: string
+          dispute_type?: string | null
           evidence_urls?: string[] | null
           id?: string
           issue_type: string
           job_id: string
+          mediation_completed_at?: string | null
+          mediation_recommendation?: string | null
+          mediation_started_at?: string | null
+          milestone_id?: string | null
+          proposed_amount?: number | null
+          proposed_amount_reason?: string | null
+          proposed_at?: string | null
           reported_party_id?: string | null
+          responded_at?: string | null
+          response_deadline?: string | null
+          response_evidence_urls?: string[] | null
+          response_notes?: string | null
+          response_type?: string | null
           reporter_id: string
           resolution?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: string
+          subcontractor_accepted_at?: string | null
+          subcontractor_accepted_proposal?: boolean | null
           title: string
           updated_at?: string
         }
         Update: {
+          arbitration_completed_at?: string | null
+          arbitration_decision?: string | null
+          arbitration_fee_paid?: boolean | null
+          arbitration_started_at?: string | null
+          builder_accepted_at?: string | null
+          builder_accepted_proposal?: boolean | null
           created_at?: string
           description?: string
+          dispute_type?: string | null
           evidence_urls?: string[] | null
           id?: string
           issue_type?: string
           job_id?: string
+          mediation_completed_at?: string | null
+          mediation_recommendation?: string | null
+          mediation_started_at?: string | null
+          milestone_id?: string | null
+          proposed_amount?: number | null
+          proposed_amount_reason?: string | null
+          proposed_at?: string | null
           reported_party_id?: string | null
+          responded_at?: string | null
+          response_deadline?: string | null
+          response_evidence_urls?: string[] | null
+          response_notes?: string | null
+          response_type?: string | null
           reporter_id?: string
           resolution?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: string
+          subcontractor_accepted_at?: string | null
+          subcontractor_accepted_proposal?: boolean | null
           title?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "job_issues_milestone_id_fkey"
+            columns: ["milestone_id"]
+            isOneToOne: false
+            referencedRelation: "job_milestones"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "job_issues_job_id_fkey"
             columns: ["job_id"]
@@ -1392,6 +1544,7 @@ export type Database = {
       }
       job_variations: {
         Row: {
+          acceptor_ip_address: string | null
           amount_change: number
           create_new_milestone: boolean
           created_at: string
@@ -1401,6 +1554,7 @@ export type Database = {
           job_id: string
           milestone_id: string | null
           new_milestone_title: string | null
+          proposer_ip_address: string | null
           requested_by: string
           review_notes: string | null
           reviewed_at: string | null
@@ -1411,6 +1565,7 @@ export type Database = {
           variation_type: string
         }
         Insert: {
+          acceptor_ip_address?: string | null
           amount_change?: number
           create_new_milestone?: boolean
           created_at?: string
@@ -1420,6 +1575,7 @@ export type Database = {
           job_id: string
           milestone_id?: string | null
           new_milestone_title?: string | null
+          proposer_ip_address?: string | null
           requested_by: string
           review_notes?: string | null
           reviewed_at?: string | null
@@ -1430,6 +1586,7 @@ export type Database = {
           variation_type: string
         }
         Update: {
+          acceptor_ip_address?: string | null
           amount_change?: number
           create_new_milestone?: boolean
           created_at?: string
@@ -1439,6 +1596,7 @@ export type Database = {
           job_id?: string
           milestone_id?: string | null
           new_milestone_title?: string | null
+          proposer_ip_address?: string | null
           requested_by?: string
           review_notes?: string | null
           reviewed_at?: string | null

@@ -8,10 +8,12 @@ import {
 	Gift,
 	HardHat,
 	MessageSquareText,
+	Scale,
 	Shield,
 	Users,
 } from "lucide-react";
 import { useState } from "react";
+import AdminDisputesTab from "@/components/admin/AdminDisputesTab";
 import BuilderSubscriptionsTab from "@/components/admin/BuilderSubscriptionsTab";
 import InactivityStrikesTab from "@/components/admin/InactivityStrikesTab";
 import PlatformAnalyticsTab from "@/components/admin/PlatformAnalyticsTab";
@@ -41,6 +43,7 @@ const ADMIN_TABS = [
 	{ value: "overview", label: "Overview" },
 	{ value: "applications", label: "Applications" },
 	{ value: "support", label: "Support" },
+	{ value: "disputes", label: "Disputes" },
 	{ value: "builder-subs", label: "Builder Subs" },
 	{ value: "subcontractors", label: "Subcontractors" },
 	{ value: "referrals", label: "Referrals" },
@@ -129,7 +132,7 @@ export default function AdminDashboard() {
 					</div>
 					{/* Desktop: tab list */}
 					<div className="hidden overflow-x-auto md:block">
-						<TabsList className="inline-flex h-auto min-w-fit gap-1 sm:gap-2 lg:grid lg:grid-cols-10">
+						<TabsList className="inline-flex h-auto min-w-fit gap-1 sm:gap-2 lg:grid lg:grid-cols-11">
 							<TabsTrigger
 								value="overview"
 								className="shrink-0 flex items-center gap-1"
@@ -158,6 +161,13 @@ export default function AdminDashboard() {
 							>
 								<MessageSquareText className="h-4 w-4 shrink-0" />
 								<span className="hidden sm:inline">Support</span>
+							</TabsTrigger>
+							<TabsTrigger
+								value="disputes"
+								className="shrink-0 flex items-center gap-1"
+							>
+								<Scale className="h-4 w-4 shrink-0" />
+								<span className="hidden sm:inline">Disputes</span>
 							</TabsTrigger>
 							<TabsTrigger
 								value="builder-subs"
@@ -219,6 +229,11 @@ export default function AdminDashboard() {
 					{/* Support Tab */}
 					<TabsContent value="support">
 						<SupportTicketsTab />
+					</TabsContent>
+
+					{/* Disputes Tab */}
+					<TabsContent value="disputes">
+						<AdminDisputesTab />
 					</TabsContent>
 
 					{/* Inactivity Tab */}

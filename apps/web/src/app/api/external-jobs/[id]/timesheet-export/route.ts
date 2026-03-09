@@ -77,8 +77,40 @@ export async function POST(
 			);
 		}
 
+		const timeLogIds = logs.map((log) => String(log.id));
+		const { data: receiptDocs, error: receiptDocsError } = await admin
+			.from("external_job_documents")
+			.select("id, external_time_log_id, url, name, created_at")
+			.eq("external_job_id", externalJobId)
+			.eq("category", "receipt")
+			.in("external_time_log_id", timeLogIds)
+			.order("created_at", { ascending: true });
+
+		if (receiptDocsError) {
+			console.error("[external-timesheet-export] external_job_documents fetch:", receiptDocsError);
+			return NextResponse.json(
+				{ error: "Failed to load linked receipts" },
+				{ status: 500 }
+			);
+		}
+
+		const linkedReceiptUrls = new Set(
+			(receiptDocs ?? []).map((doc) => doc.url).filter((url): url is string => !!url),
+		);
+		const receiptDocsByTimeLogId = new Map<
+			string,
+			Array<{ id: string; external_time_log_id: string | null; url: string; name: string }>
+		>();
+		for (const doc of receiptDocs ?? []) {
+			if (!doc.external_time_log_id) continue;
+			const existing = receiptDocsByTimeLogId.get(doc.external_time_log_id) ?? [];
+			existing.push(doc);
+			receiptDocsByTimeLogId.set(doc.external_time_log_id, existing);
+		}
+
 		const attachmentUrls: TimesheetExportAttachment[] = [];
 		for (const log of logs as Array<{
+			id: string;
 			timesheet_url?: string | null;
 			attachment_urls?: string[] | null;
 		}>) {
@@ -91,8 +123,24 @@ export async function POST(
 					if (signed?.signedUrl) attachmentUrls.push({ url: signed.signedUrl, label: "Timesheet" });
 				}
 			}
+			const linkedReceipts = receiptDocsByTimeLogId.get(log.id) ?? [];
+			for (const receipt of linkedReceipts) {
+				const { bucket, path } = getStoragePathFromValue(receipt.url, EXTERNAL_BUCKET);
+				if (path) {
+					const { data: signed } = await admin.storage
+						.from(bucket)
+						.createSignedUrl(path, SIGNED_URL_EXPIRY_SEC);
+					if (signed?.signedUrl) {
+						attachmentUrls.push({
+							url: signed.signedUrl,
+							label: receipt.name || "Receipt",
+						});
+					}
+				}
+			}
 			const atts = Array.isArray(log.attachment_urls) ? log.attachment_urls : [];
 			for (let i = 0; i < atts.length; i++) {
+				if (linkedReceiptUrls.has(atts[i])) continue;
 				const { bucket, path } = getStoragePathFromValue(atts[i], EXTERNAL_BUCKET);
 				if (path) {
 					const { data: signed } = await admin.storage
@@ -111,6 +159,10 @@ export async function POST(
 			total_amount: l.total_amount != null ? Number(l.total_amount) : null,
 			worker_details: Array.isArray(l.worker_details) ? (l.worker_details as TimesheetExportLog["worker_details"]) : null,
 			material_items: Array.isArray(l.material_items) ? (l.material_items as TimesheetExportLog["material_items"]) : null,
+			materials_margin_applied:
+				l.materials_margin_applied != null
+					? Number(l.materials_margin_applied)
+					: null,
 		}));
 
 		const subtitle = job.client_name

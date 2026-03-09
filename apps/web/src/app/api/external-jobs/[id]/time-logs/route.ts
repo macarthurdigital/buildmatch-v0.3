@@ -5,6 +5,14 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import {
+	calculateLabourTotal,
+	calculateTimeLogTotal,
+	calculateWorkerHours,
+	parseMaterialItems,
+	parseWorkerDetails,
+	sanitizeMarginPercent,
+} from "@/lib/time-log-types";
 import { getExternalJobAndAssertOwnership } from "../../lib/get-job";
 
 export async function GET(
@@ -64,18 +72,43 @@ export async function POST(
 			);
 		}
 
-		const hoursWorked = typeof body.hours_worked === "number" && Number.isFinite(body.hours_worked) ? body.hours_worked : 0;
+		const workerDetails = parseWorkerDetails(body.worker_details);
+		const materialItems = parseMaterialItems(body.material_items);
+		const materialsMarginApplied = sanitizeMarginPercent(body.materials_margin_applied);
+		const hasBreakdown = workerDetails.length > 0 || materialItems.length > 0;
+		const hoursWorked =
+			workerDetails.length > 0
+				? calculateWorkerHours(workerDetails)
+				: typeof body.hours_worked === "number" && Number.isFinite(body.hours_worked)
+					? body.hours_worked
+					: 0;
+		const workersCount =
+			workerDetails.length > 0
+				? workerDetails.length
+				: typeof body.workers_count === "number"
+					? body.workers_count
+					: 1;
+		const totalAmount =
+			hasBreakdown
+				? calculateTimeLogTotal({
+						labourTotal: calculateLabourTotal(workerDetails),
+						materialItems,
+						materialsMarginApplied,
+					})
+				: typeof body.total_amount === "number" && Number.isFinite(body.total_amount)
+					? body.total_amount
+					: null;
 		const insert = {
 			external_job_id: id,
 			subcontractor_id: profile.id,
 			work_date: workDate,
 			hours_worked: hoursWorked,
-			workers_count: typeof body.workers_count === "number" ? body.workers_count : 1,
-			total_amount: typeof body.total_amount === "number" && Number.isFinite(body.total_amount) ? body.total_amount : null,
+			workers_count: workersCount,
+			total_amount: totalAmount,
 			description: typeof body.description === "string" ? body.description : null,
-			worker_details: Array.isArray(body.worker_details) ? body.worker_details : [],
-			material_items: Array.isArray(body.material_items) ? body.material_items : [],
-			materials_margin_applied: typeof body.materials_margin_applied === "number" ? body.materials_margin_applied : 0,
+			worker_details: workerDetails,
+			material_items: materialItems,
+			materials_margin_applied: materialsMarginApplied,
 			timesheet_url: typeof body.timesheet_url === "string" ? body.timesheet_url : null,
 			attachment_urls: Array.isArray(body.attachment_urls) ? body.attachment_urls : [],
 		};

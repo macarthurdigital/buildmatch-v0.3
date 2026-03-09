@@ -1,4 +1,4 @@
-import { useBuilderSubscription, BuilderSubscriptionStatus } from './useBuilderSubscription';
+import { useBuilderSubscription } from './useBuilderSubscription';
 
 export type BuilderFeature = 
   | 'calendar'
@@ -39,17 +39,20 @@ export function useFeatureAccess(feature: BuilderFeature) {
   const { status, loading } = useBuilderSubscription();
   
   const currentTier = status?.current_tier || 'starter';
-  const hasAccess = hasFeatureAccess(currentTier, feature);
+  const tierAccess = hasFeatureAccess(currentTier, feature);
   const requiredTier = getRequiredTier(feature);
-  
-  // Trial active = full access to everything
-  const trialActive = status?.trial_active ?? false;
-  // Trial expired without subscription = read-only archive mode
-  const trialExpired = status?.trial_expired ?? false;
-  
-  // During trial, all features are accessible (tier is set to 'premium' by DB)
-  // After trial expiry, features are gated but existing data is viewable
-  const canCreate = hasAccess && !trialExpired;
+  const subscriptionActive = status?.subscription_active ?? false;
+  const trialDaysRemaining = status?.trial_days_remaining ?? 0;
+
+  // Fall back to the derived trial state so the UI behaves correctly
+  // even if the subscription RPC shape temporarily lags behind.
+  const trialActive =
+    status?.trial_active ?? (!subscriptionActive && trialDaysRemaining > 0);
+  const trialExpired =
+    status?.trial_expired ?? (!subscriptionActive && trialDaysRemaining <= 0);
+
+  const hasAccess = trialActive || tierAccess;
+  const canCreate = trialActive || (tierAccess && !trialExpired);
   const canView = hasAccess || trialExpired;
 
   return {

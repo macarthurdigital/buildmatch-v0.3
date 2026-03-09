@@ -122,14 +122,18 @@ export default function BuilderSubscriptionsTab() {
 						?.filter((b) => completedJobIds.includes(b.job_id))
 						.reduce((sum, b) => sum + b.amount, 0) || 0;
 
-				// Calculate trial days remaining
+				// Approved builders start trial on approval/backfill, not signup.
 				const trialStart = builder.trial_started_at
 					? new Date(builder.trial_started_at)
-					: new Date(builder.created_at);
-				const daysSinceTrialStart = Math.floor(
-					(now.getTime() - trialStart.getTime()) / (1000 * 60 * 60 * 24),
-				);
-				const trialDaysRemaining = Math.max(0, 90 - daysSinceTrialStart);
+					: null;
+				const daysSinceTrialStart = trialStart
+					? Math.floor(
+							(now.getTime() - trialStart.getTime()) / (1000 * 60 * 60 * 24),
+						)
+					: 90;
+				const trialDaysRemaining = trialStart
+					? Math.max(0, 90 - daysSinceTrialStart)
+					: 0;
 
 				// Determine plan type
 				let planType = "starter";

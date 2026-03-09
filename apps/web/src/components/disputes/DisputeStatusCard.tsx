@@ -111,7 +111,7 @@ export default function DisputeStatusCard({
     dispute.response_deadline && 
     !isPast(new Date(dispute.response_deadline));
   
-  const deadlineDays = dispute.dispute_type === 'hourly' ? 3 : 5;
+  const deadlineDays = 5;
   const timeLeft = dispute.response_deadline && !isPast(new Date(dispute.response_deadline))
     ? formatDistanceToNow(new Date(dispute.response_deadline), { addSuffix: false })
     : null;

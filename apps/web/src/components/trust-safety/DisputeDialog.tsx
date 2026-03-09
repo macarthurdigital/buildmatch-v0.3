@@ -273,7 +273,7 @@ export function DisputeDialog({
             <p className="font-medium text-orange-800 dark:text-orange-200 mb-2">Dispute Resolution Process</p>
             <ol className="list-decimal list-inside space-y-1 text-orange-700 dark:text-orange-300">
               <li>Our team reviews your dispute within 48 hours</li>
-              <li>The other party has {disputeType === 'hourly' ? '3' : '5'} days to respond</li>
+              <li>The other party has 5 days to respond</li>
               <li>Evidence and documentation will be reviewed</li>
               <li>A fair resolution will be proposed</li>
               <li>If unresolved, escalation options are available</li>

@@ -138,6 +138,13 @@ export default function VariationRequestDialog({
 
 		setLoading(true);
 		try {
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
+			if (!session?.access_token) {
+				throw new Error("You must be signed in to submit a variation.");
+			}
+
 			// Calculate amount change (negative for decreases)
 			let finalAmountChange = Number.parseFloat(amountChange) || 0;
 			if (variationType === "scope_decrease") {
@@ -172,22 +179,31 @@ export default function VariationRequestDialog({
 				return;
 			}
 
-			const { error } = await supabase.from("job_variations").insert({
-				job_id: jobId,
-				requested_by: requesterId,
-				variation_type: variationType,
-				title: title.trim(),
-				description: description.trim(),
-				amount_change: finalAmountChange,
-				days_change: finalDaysChange,
-				milestone_id: applyToNewMilestone ? null : selectedMilestoneId || null,
-				create_new_milestone: applyToNewMilestone,
-				new_milestone_title: applyToNewMilestone
-					? (newMilestoneTitle.trim() || null)
-					: null,
+			const response = await fetch("/api/job-variations", {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${session.access_token}`,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({
+					jobId,
+					variationType,
+					title: title.trim(),
+					description: description.trim(),
+					amountChange: finalAmountChange,
+					daysChange: finalDaysChange,
+					milestoneId: applyToNewMilestone ? null : selectedMilestoneId || null,
+					createNewMilestone: applyToNewMilestone,
+					newMilestoneTitle: applyToNewMilestone
+						? (newMilestoneTitle.trim() || null)
+						: null,
+				}),
 			});
 
-			if (error) throw error;
+			const payload = await response.json().catch(() => null);
+			if (!response.ok) {
+				throw new Error(payload?.error || "Failed to submit variation");
+			}
 
 			// Notify the other party
 			const otherPartyUserId = await getUserIdFromProfileId(otherPartyId);
@@ -195,8 +211,8 @@ export default function VariationRequestDialog({
 				await createNotification({
 					userId: otherPartyUserId,
 					type: "variation_request",
-					title: "Variation Request 📝",
-					message: `A variation has been requested for "${jobTitle}": ${title}`,
+					title: "Variation Awaiting Final Approval",
+					message: `A variation for "${jobTitle}" has been submitted and signed off by the proposer: ${title}. Your final approval is required before the addendum is created.`,
 					link: `/builder/jobs/${jobId}`, // Will need adjustment based on role
 					jobId,
 					callerProfileId: requesterId,
@@ -205,7 +221,8 @@ export default function VariationRequestDialog({
 
 			toast({
 				title: "Variation Requested",
-				description: "Your variation request has been submitted for approval.",
+				description:
+					"Your variation has been submitted and your sign-off has been recorded. The other party must give final approval before the addendum is created.",
 			});
 
 			resetForm();
@@ -254,8 +271,9 @@ export default function VariationRequestDialog({
 				<DialogHeader>
 					<DialogTitle>Request Variation</DialogTitle>
 					<DialogDescription>
-						Submit a change request for this job. The other party will need to
-						approve before changes take effect.
+						Submitting this variation records your approval/sign-off. The other
+						party must give final approval before changes take effect and the
+						addendum is created.
 					</DialogDescription>
 				</DialogHeader>
 
