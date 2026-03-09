@@ -1,6 +1,7 @@
 "use client";
 import { CheckCircle, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,8 +9,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 type Status = "loading" | "confirmed" | "error";
 
+const REDIRECT_SECONDS = 5;
+
 export default function AuthCallback() {
 	const [status, setStatus] = useState<Status>("loading");
+	const [redirectIn, setRedirectIn] = useState(REDIRECT_SECONDS);
+	const router = useRouter();
 
 	useEffect(() => {
 		// Supabase JS v2 automatically detects the session from the URL hash or
@@ -47,6 +52,21 @@ export default function AuthCallback() {
 		};
 	}, []);
 
+	// When confirmed, redirect to homepage after 5 seconds and show countdown
+	useEffect(() => {
+		if (status !== "confirmed") return;
+		const redirectTimeout = setTimeout(() => {
+			router.push("/");
+		}, REDIRECT_SECONDS * 1000);
+		const countdownInterval = setInterval(() => {
+			setRedirectIn((prev) => Math.max(0, prev - 1));
+		}, 1000);
+		return () => {
+			clearTimeout(redirectTimeout);
+			clearInterval(countdownInterval);
+		};
+	}, [status, router]);
+
 	if (status === "loading") {
 		return (
 			<div className="flex min-h-screen items-center justify-center bg-background">
@@ -82,6 +102,9 @@ export default function AuthCallback() {
 									<li>• Then you can log in and get started</li>
 								</ul>
 							</div>
+							<p className="mb-4 text-muted-foreground text-sm">
+								Redirecting to home in {redirectIn} second{redirectIn !== 1 ? "s" : ""}…
+							</p>
 							<Link href="/">
 								<Button className="w-full">Return Home</Button>
 							</Link>
