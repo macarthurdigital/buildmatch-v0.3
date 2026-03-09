@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
 	fetchSubcontractorSubscription,
 	subcontractorSubscriptionQueryKey,
-} from "@/hooks/useSubcontractorSubscription";
+} from "@/lib/subscriptions/subcontractor-subscription";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { syncSessionToCookies } from "@/lib/supabase/sync-session";
@@ -54,6 +54,19 @@ interface AuthContextType {
 }
 
 const AUTH_PROFILE_STALE_MS = 2 * 60 * 1000; // 2 min
+
+/** React Query throws CancelledError when a query is removed while in-flight; ignore in auth flow. */
+function isCancelledError(err: unknown): boolean {
+	if (!err || typeof err !== "object") return false;
+	const msg = typeof (err as Error).message === "string" ? (err as Error).message.toLowerCase() : "";
+	const name = (err as Error).name?.toLowerCase() ?? "";
+	return (
+		name === "cancellederror" ||
+		msg === "cancellederror" ||
+		msg.includes("cancel") ||
+		msg.includes("abort")
+	);
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -156,9 +169,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 			if (session?.user) {
 				syncSessionToCookies(session);
-				fetchProfileAndDualAccess(session.user.id).finally(() =>
-					setLoading(false),
-				);
+				fetchProfileAndDualAccess(session.user.id)
+					.catch((err) => {
+						if (isCancelledError(err)) return;
+						logger.error("Error fetching initial profile:", err);
+					})
+					.finally(() => setLoading(false));
 			} else {
 				setLoading(false);
 			}
@@ -189,22 +205,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 			if (newSession?.user) {
 				fetchProfileAndDualAccess(newSession.user.id).catch((err) => {
-					// Ignore React Query cancellation when sign-out happens immediately (e.g. email confirmation callback)
-					const isCancel =
-						err?.name === "CancelledError" ||
-						err?.message === "CancelledError" ||
-						(typeof err?.message === "string" && err.message.toLowerCase().includes("cancel"));
-					if (isCancel) return;
+					if (isCancelledError(err)) return;
 					logger.error("Error fetching profile after auth change:", err);
 				});
 			} else {
 				setProfile(null);
 				setHasDualAccess(false);
 				setIsAdmin(false);
-				// Defer cache removal to avoid cancelling in-flight profile fetches (CancelledError)
-				queueMicrotask(() => {
+				// Defer so in-flight fetch rejection is handled by our .catch() before we cancel
+				setTimeout(() => {
 					queryClient.removeQueries({ queryKey: ["auth", "profile"] });
-				});
+				}, 0);
 			}
 
 			setLoading(false);
@@ -219,10 +230,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		setProfile(null);
 		setHasDualAccess(false);
 		setIsAdmin(false);
-		// Defer cache removal to avoid cancelling in-flight profile fetches (CancelledError)
-		queueMicrotask(() => {
+		setTimeout(() => {
 			queryClient.removeQueries({ queryKey: ["auth", "profile"] });
-		});
+		}, 0);
 	};
 
 	return (

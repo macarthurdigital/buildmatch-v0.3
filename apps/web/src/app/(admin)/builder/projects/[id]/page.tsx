@@ -125,7 +125,7 @@ export default function ProjectDetail() {
 			const data = await res.json();
 			return data.totalBudget as number;
 		},
-		enabled: !!id && !!project?.id && !!getHeaders,
+		enabled: !!id && !!projectQuery.data?.id,
 		staleTime: 60 * 1000,
 	});
 
