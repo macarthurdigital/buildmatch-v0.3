@@ -136,7 +136,7 @@ export default function SubcontractorPremium() {
 									Commission-based
 								</span>
 								<p className="mt-1 font-medium text-accent text-sm">
-									10% base · 7.5% repeat · 5% $75k+
+									10% base · 7.5% repeat / $75k-$150k · 5% $150k+
 								</p>
 							</div>
 							<ul className="space-y-3">
@@ -295,12 +295,12 @@ export default function SubcontractorPremium() {
 									</tr>
 									<tr>
 										<td className="py-3 text-muted-foreground">
-											Large job ($100,000 ex GST)
+											Job from $75k-$150k ($100,000 ex GST)
 										</td>
 										<td className="py-3 text-right text-foreground">
-											$5,000 (5%)
+											$7,500 (7.5%)
 										</td>
-										<td className="py-3 text-right text-accent">$5,000 (5%)</td>
+										<td className="py-3 text-right text-accent">$7,500 (7.5%)</td>
 										<td className="py-3 text-right text-muted-foreground">
 											$0
 										</td>
@@ -328,8 +328,8 @@ export default function SubcontractorPremium() {
 							</h4>
 							<p className="text-muted-foreground text-sm">
 								Commission is tiered: 10% base, 7.5% after 3+ completed jobs
-								with the same builder, and 5% on jobs $75k+ (ex GST). The $75k+
-								tier takes priority over the repeat rate.
+								with the same builder, and 7.5% on jobs from $75k-$150k
+								(ex GST). Jobs above $150k (ex GST) are 5%.
 							</p>
 						</div>
 						<div>

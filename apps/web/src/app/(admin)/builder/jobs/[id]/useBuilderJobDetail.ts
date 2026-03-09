@@ -1142,6 +1142,9 @@ export function useBuilderJobDetail(
 					.update({
 						status: "accepted",
 						accepted_date: acceptedDate,
+						response_required_from: null,
+						last_proposed_by:
+							visitRequest?.last_proposed_by ?? "subcontractor",
 						builder_notes: notes || null,
 						time_slots,
 					})
@@ -1186,6 +1189,68 @@ export function useBuilderJobDetail(
 		[siteVisits, job, id, profile?.id, fetchJobDetails],
 	);
 
+	const handleCounterSiteVisit = useCallback(
+		async (
+			requestId: string,
+			dates: Date[],
+			notes: string,
+			timeSlots?: Record<string, string>,
+		) => {
+			setProcessingSiteVisit(true);
+			try {
+				const visitRequest = siteVisits.find((sv) => sv.id === requestId);
+				const proposedDates = dates.map((date) => format(date, "yyyy-MM-dd"));
+				const { error } = await supabase
+					.from("site_visit_requests")
+					.update({
+						status: "pending",
+						proposed_dates: proposedDates,
+						accepted_date: null,
+						builder_notes: notes || null,
+						time_slots: timeSlots ?? {},
+						last_proposed_by: "builder",
+						response_required_from: "subcontractor",
+					})
+					.eq("id", requestId);
+
+				if (error) throw error;
+
+				if (visitRequest && job) {
+					const subUserId = await getUserIdFromProfileId(
+						visitRequest.subcontractor_id,
+					);
+					if (subUserId) {
+						await createNotification({
+							userId: subUserId,
+							type: "site_visit_counter_proposed",
+							title: "Site Visit Counter-Proposal",
+							message: `The builder proposed new site visit dates for "${job.title}".`,
+							link: `/subcontractor/jobs/${id}`,
+							jobId: id,
+							callerProfileId: profile?.id,
+						});
+					}
+				}
+
+				toast({
+					title: "Counter-Proposal Sent",
+					description: "The subcontractor can now review your proposed dates.",
+				});
+				fetchJobDetails();
+			} catch (error: any) {
+				logger.error("Error countering site visit:", error);
+				toast({
+					title: "Error",
+					description: error.message,
+					variant: "destructive",
+				});
+			} finally {
+				setProcessingSiteVisit(false);
+			}
+		},
+		[siteVisits, job, id, profile?.id, fetchJobDetails],
+	);
+
 	const handleRejectSiteVisit = useCallback(
 		async (requestId: string, notes: string) => {
 			setProcessingSiteVisit(true);
@@ -1196,6 +1261,9 @@ export function useBuilderJobDetail(
 					.from("site_visit_requests")
 					.update({
 						status: "rejected",
+						response_required_from: null,
+						last_proposed_by:
+							visitRequest?.last_proposed_by ?? "subcontractor",
 						builder_notes: notes || null,
 					})
 					.eq("id", requestId);
@@ -1479,6 +1547,7 @@ export function useBuilderJobDetail(
 		getApprovedTimeLogsTotal,
 		handlePayHourly,
 		handleAcceptSiteVisit,
+		handleCounterSiteVisit,
 		handleRejectSiteVisit,
 		handleApproveTimeLog,
 		handleRejectTimeLog,

@@ -11,6 +11,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import { TRADE_TYPE_LABELS } from '@/lib/types';
 import { logger } from '@/lib/logger';
+import { createNotification, getUserIdFromProfileId } from '@/lib/notifications';
 import { toDateKey, parseLocalDateString } from '@/components/site-visits/utils';
 import { BuilderProfileLink } from '@/components/profile/BuilderProfileLink';
 
@@ -18,6 +19,8 @@ interface SiteVisitWithJob {
   id: string;
   job_id: string;
   status: 'pending' | 'accepted' | 'rejected' | 'completed';
+  response_required_from: 'builder' | 'subcontractor' | null;
+  last_proposed_by: 'builder' | 'subcontractor' | null;
   proposed_dates: string[];
   time_slots: Record<string, string> | null;
   accepted_date: string | null;
@@ -86,9 +89,10 @@ export default function SubcontractorSiteVisitsTab() {
   };
 
   const handleCancel = async (visitId: string) => {
+    const visit = visits.find((entry) => entry.id === visitId);
     const { error } = await supabase
       .from('site_visit_requests')
-      .update({ status: 'rejected' })
+      .update({ status: 'rejected', response_required_from: null })
       .eq('id', visitId)
       .eq('subcontractor_id', profile!.id);
     if (error) {
@@ -99,7 +103,30 @@ export default function SubcontractorSiteVisitsTab() {
       });
       return;
     }
-    toast({ title: 'Cancelled', description: 'Site visit request cancelled' });
+    if (visit?.job?.builder_id) {
+      const builderUserId = await getUserIdFromProfileId(visit.job.builder_id);
+      if (builderUserId) {
+        await createNotification({
+          userId: builderUserId,
+          type: 'site_visit_rejected',
+          title: 'Site Visit Update',
+          message:
+            visit.response_required_from === 'subcontractor'
+              ? `The subcontractor declined your proposed site visit dates for "${visit.job?.title ?? 'this job'}".`
+              : `The subcontractor cancelled the site visit request for "${visit.job?.title ?? 'this job'}".`,
+          link: `/builder/jobs/${visit.job_id}`,
+          jobId: visit.job_id,
+          callerProfileId: profile?.id,
+        });
+      }
+    }
+    toast({
+      title: 'Cancelled',
+      description:
+        visit?.response_required_from === 'subcontractor'
+          ? 'Site visit proposal declined'
+          : 'Site visit request cancelled',
+    });
     fetchVisits();
   };
 
@@ -134,6 +161,16 @@ export default function SubcontractorSiteVisitsTab() {
   const renderVisitCard = (visit: SiteVisitWithJob) => {
     const config = statusConfig[visit.status];
     const StatusIcon = config.icon;
+    const pendingLabel =
+      visit.response_required_from === 'subcontractor'
+        ? 'Your response needed'
+        : 'Waiting for builder';
+    const latestNotes =
+      visit.last_proposed_by === 'builder'
+        ? visit.builder_notes
+        : visit.subcontractor_notes;
+    const latestNotesLabel =
+      visit.last_proposed_by === 'builder' ? 'Builder notes' : 'Your notes';
 
     return (
       <Card key={visit.id} className="hover:border-primary/50 transition-colors">
@@ -149,7 +186,7 @@ export default function SubcontractorSiteVisitsTab() {
                 </Link>
                 <Badge variant="outline" className={config.className}>
                   <StatusIcon className="h-3 w-3 mr-1" />
-                  {config.label}
+                  {visit.status === 'pending' ? pendingLabel : config.label}
                 </Badge>
                 {visit.job?.trade_type && (
                   <Badge variant="secondary">
@@ -208,19 +245,31 @@ export default function SubcontractorSiteVisitsTab() {
                   )}
                 </div>
               ) : visit.status === 'pending' ? (
-                <div className="flex flex-wrap gap-2">
-                  {visit.proposed_dates.map(date => {
-                    const timeSlot = visit.time_slots?.[toDateKey(date)];
-                    return (
-                      <Badge key={date} variant="outline" className="flex items-center gap-1 py-1.5">
-                        <Calendar className="h-3 w-3" />
-                        {format(parseLocalDateString(date), 'EEE, MMM d')}
-                        {timeSlot && (
-                          <span className="text-muted-foreground ml-1">({formatTimeSlot(timeSlot)})</span>
-                        )}
-                      </Badge>
-                    );
-                  })}
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    {visit.response_required_from === 'subcontractor'
+                      ? 'The builder proposed these dates for you to review.'
+                      : 'Waiting for the builder to respond to your proposed dates.'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {visit.proposed_dates.map(date => {
+                      const timeSlot = visit.time_slots?.[toDateKey(date)];
+                      return (
+                        <Badge key={date} variant="outline" className="flex items-center gap-1 py-1.5">
+                          <Calendar className="h-3 w-3" />
+                          {format(parseLocalDateString(date), 'EEE, MMM d')}
+                          {timeSlot && (
+                            <span className="text-muted-foreground ml-1">({formatTimeSlot(timeSlot)})</span>
+                          )}
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                  {latestNotes && (
+                    <p className="text-sm text-muted-foreground">
+                      {latestNotesLabel}: {latestNotes}
+                    </p>
+                  )}
                 </div>
               ) : visit.status === 'rejected' && visit.builder_notes ? (
                 <p className="text-sm text-muted-foreground italic">Reason: {visit.builder_notes}</p>
@@ -238,7 +287,7 @@ export default function SubcontractorSiteVisitsTab() {
                   variant="ghost"
                   onClick={() => handleCancel(visit.id)}
                 >
-                  Cancel
+                  {visit.response_required_from === 'subcontractor' ? 'Decline' : 'Cancel'}
                 </Button>
               )}
             </div>

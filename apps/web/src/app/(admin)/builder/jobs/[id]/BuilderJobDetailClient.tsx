@@ -227,6 +227,7 @@ export default function BuilderJobDetailClient({
 								<SiteVisitsSection
 									siteVisits={data.siteVisits}
 									onAccept={data.handleAcceptSiteVisit}
+									onCounter={data.handleCounterSiteVisit}
 									onReject={data.handleRejectSiteVisit}
 									processingSiteVisit={data.processingSiteVisit}
 								/>

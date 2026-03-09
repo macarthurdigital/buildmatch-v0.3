@@ -1,0 +1,52 @@
+Builder Pro and Premium Features
+
+Source summary based on current codebase.
+
+Defined tier-gated builder features:
+
+Pro
+- calendar
+- site_diary
+- defects
+
+Premium
+- client_invoicing
+- project_reports
+- analytics
+
+Features currently wired with FeatureGate or clear gating usage:
+- calendar
+- defects
+- project_reports
+- client_invoicing
+
+Defined but not clearly wired or enforced from this review:
+- site_diary
+- analytics
+
+Advertised on the builder subscription page:
+
+Starter
+- Unlimited job postings
+- Smart matching to vetted subcontractors
+- Review bids and choose the best fit
+- Rate and review subcontractors
+- Build preferred contacts list
+- In-app messaging
+
+Pro
+- Unlimited job postings
+- Everything in Starter
+- Time tracking for hourly jobs
+- Priority support response
+- Verified builder badge
+
+Premium
+- Unlimited job postings
+- Everything in Pro
+- Dedicated account support
+- Early access to new features
+
+Notes
+- Some plan benefits are marketed on the pricing page but are not part of the explicit FeatureGate map.
+- 

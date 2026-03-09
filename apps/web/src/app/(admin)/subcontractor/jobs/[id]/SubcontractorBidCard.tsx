@@ -399,8 +399,8 @@ export function SubcontractorBidCard(props: SubcontractorBidCardProps) {
 											Complete{" "}
 											{Math.max(0, 3 - completedJobsWithBuilder)} more job
 											{Math.max(0, 3 - completedJobsWithBuilder) === 1 ? "" : "s"}{" "}
-											with this builder to unlock the 7.5% repeat rate (jobs $75k+
-											are 5%).
+											with this builder to unlock the 7.5% repeat rate (jobs from
+											$75k-$150k are 7.5%, and above $150k are 5%).
 										</p>
 									)}
 								{pricingType === "fixed" && (

@@ -19,15 +19,19 @@ import type { SubcontractorSiteVisitSectionProps } from "./types";
 export function SubcontractorSiteVisitSection({
 	jobStatus,
 	siteVisitRequest,
+	onAccept,
 	onEdit,
 	onCancel,
+	loading,
 }: SubcontractorSiteVisitSectionProps) {
 	if (siteVisitRequest) {
 		return (
 			<SiteVisitStatus
 				request={siteVisitRequest}
+				onAccept={onAccept}
 				onEdit={onEdit}
 				onCancel={onCancel}
+				loading={loading}
 			/>
 		);
 	}

@@ -3,7 +3,12 @@ import { Calendar, CheckCircle2, Clock, MapPin, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { toDateKey, parseLocalDateString } from "./utils";
+import {
+	isAwaitingResponseFrom,
+	parseLocalDateString,
+	toDateKey,
+	type SiteVisitParty,
+} from "./utils";
 
 export interface SiteVisitRequest {
 	id: string;
@@ -13,6 +18,8 @@ export interface SiteVisitRequest {
 	time_slots?: Record<string, string> | null;
 	accepted_date: string | null;
 	status: "pending" | "accepted" | "rejected" | "completed";
+	response_required_from: SiteVisitParty | null;
+	last_proposed_by: SiteVisitParty | null;
 	builder_notes: string | null;
 	subcontractor_notes: string | null;
 	created_at: string;
@@ -22,7 +29,9 @@ interface SiteVisitStatusProps {
 	request: SiteVisitRequest;
 	onEdit?: () => void;
 	onCancel?: () => void;
+	onAccept?: (acceptedDate: string) => void;
 	showActions?: boolean;
+	loading?: boolean;
 }
 
 const statusConfig = {
@@ -70,10 +79,27 @@ export default function SiteVisitStatus({
 	request,
 	onEdit,
 	onCancel,
+	onAccept,
 	showActions = true,
+	loading = false,
 }: SiteVisitStatusProps) {
 	const config = statusConfig[request.status];
 	const StatusIcon = config.icon;
+	const awaitingSubcontractor = isAwaitingResponseFrom(
+		request.response_required_from,
+		"subcontractor",
+	);
+	const awaitingBuilder = isAwaitingResponseFrom(
+		request.response_required_from,
+		"builder",
+	);
+	const latestNotesLabel =
+		request.last_proposed_by === "builder" ? "Builder notes" : "Your notes";
+	const latestNotes =
+		request.last_proposed_by === "builder"
+			? request.builder_notes
+			: request.subcontractor_notes;
+	const pendingLabel = awaitingSubcontractor ? "Your response needed" : "Waiting for builder";
 
 	return (
 		<Card>
@@ -85,7 +111,7 @@ export default function SiteVisitStatus({
 					</CardTitle>
 					<Badge variant={config.variant} className="flex items-center gap-1">
 						<StatusIcon className="h-3 w-3" />
-						{config.label}
+						{request.status === "pending" ? pendingLabel : config.label}
 					</Badge>
 				</div>
 			</CardHeader>
@@ -119,8 +145,18 @@ export default function SiteVisitStatus({
 					</div>
 				) : (
 					<div>
+						<div className="mb-3 rounded-lg border bg-secondary/30 p-3 text-sm">
+							{awaitingSubcontractor ? (
+								<p>
+									The builder proposed these dates. Accept one below or send
+									back a counter-proposal.
+								</p>
+							) : (
+								<p>Waiting for the builder to respond to your proposed dates.</p>
+							)}
+						</div>
 						<p className="mb-2 text-muted-foreground text-sm">
-							Proposed Dates & Times:
+							Current Proposed Dates & Times:
 						</p>
 						<div className="space-y-2">
 							{request.proposed_dates.map((date) => {
@@ -130,7 +166,10 @@ export default function SiteVisitStatus({
 								fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'SiteVisitStatus.tsx:proposed_dates',message:'Display proposed date',data:{raw:date,formatted:format(d,'EEE, MMM d'),localD:d.getDate(),tzOffsetMin:d.getTimezoneOffset()},timestamp:Date.now(),hypothesisId:'H1'})}).catch(()=>{});
 								// #endregion
 								return (
-									<div key={date} className="flex flex-wrap items-center gap-2">
+									<div
+										key={date}
+										className="flex flex-wrap items-center gap-2 rounded-lg border p-2"
+									>
 										<Badge
 											variant="outline"
 											className="flex items-center gap-1"
@@ -144,6 +183,16 @@ export default function SiteVisitStatus({
 												{formatTimeSlot(timeSlot)}
 											</span>
 										)}
+										{showActions && awaitingSubcontractor && onAccept && (
+											<Button
+												size="sm"
+												className="ml-auto"
+												onClick={() => onAccept(date)}
+												disabled={loading}
+											>
+												Confirm This Date
+											</Button>
+										)}
 									</div>
 								);
 							})}
@@ -151,23 +200,23 @@ export default function SiteVisitStatus({
 					</div>
 				)}
 
-				{request.subcontractor_notes && request.status === "pending" && (
+				{latestNotes && request.status === "pending" && (
 					<div className="text-muted-foreground text-sm">
-						<p className="font-medium">Your notes:</p>
-						<p>{request.subcontractor_notes}</p>
+						<p className="font-medium">{latestNotesLabel}:</p>
+						<p>{latestNotes}</p>
 					</div>
 				)}
 
 				{showActions && request.status === "pending" && (
 					<div className="flex gap-2 pt-2">
-						{onEdit && (
+						{awaitingSubcontractor && onEdit && (
 							<Button variant="outline" size="sm" onClick={onEdit}>
-								Edit Dates
+								Counter Propose
 							</Button>
 						)}
 						{onCancel && (
-							<Button variant="ghost" size="sm" onClick={onCancel}>
-								Cancel Request
+							<Button variant="ghost" size="sm" onClick={onCancel} disabled={loading}>
+								{awaitingSubcontractor ? "Decline Proposal" : "Cancel Request"}
 							</Button>
 						)}
 					</div>

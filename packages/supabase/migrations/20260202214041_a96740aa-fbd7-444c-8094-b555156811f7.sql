@@ -53,13 +53,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  -- Set response deadline: 5 days for fixed-price, 3 days for hourly
+  -- Set a consistent 5-day response deadline for all dispute types
   IF NEW.response_deadline IS NULL THEN
-    IF NEW.dispute_type = 'hourly' THEN
-      NEW.response_deadline := NEW.created_at + interval '3 days';
-    ELSE
-      NEW.response_deadline := NEW.created_at + interval '5 days';
-    END IF;
+    NEW.response_deadline := NEW.created_at + interval '5 days';
   END IF;
   RETURN NEW;
 END;

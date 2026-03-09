@@ -15,7 +15,12 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SiteVisitRequest } from "./SiteVisitStatus";
-import { toDateKey, parseLocalDateString } from "./utils";
+import SiteVisitRequestDialog from "./SiteVisitRequestDialog";
+import {
+	isAwaitingResponseFrom,
+	parseLocalDateString,
+	toDateKey,
+} from "./utils";
 import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 // Helper to format time slot string (e.g., "09:00-12:00" -> "9am - 12pm")
@@ -45,6 +50,12 @@ interface BuilderSiteVisitCardProps {
 		acceptedDate: string,
 		notes: string,
 	) => Promise<void>;
+	onCounter: (
+		requestId: string,
+		dates: Date[],
+		notes: string,
+		timeSlots?: Record<string, string>,
+	) => Promise<void>;
 	onReject: (requestId: string, notes: string) => Promise<void>;
 	loading?: boolean;
 }
@@ -52,13 +63,27 @@ interface BuilderSiteVisitCardProps {
 export default function BuilderSiteVisitCard({
 	request,
 	onAccept,
+	onCounter,
 	onReject,
 	loading = false,
 }: BuilderSiteVisitCardProps) {
 	const [showAcceptDialog, setShowAcceptDialog] = useState(false);
+	const [showCounterDialog, setShowCounterDialog] = useState(false);
 	const [showRejectDialog, setShowRejectDialog] = useState(false);
 	const [selectedDate, setSelectedDate] = useState<string | null>(null);
 	const [notes, setNotes] = useState("");
+	const awaitingBuilder = isAwaitingResponseFrom(
+		request.response_required_from,
+		"builder",
+	);
+	const latestNotes =
+		request.last_proposed_by === "builder"
+			? request.builder_notes
+			: request.subcontractor_notes;
+	const latestNotesLabel =
+		request.last_proposed_by === "builder"
+			? "Your notes"
+			: "Subcontractor notes";
 
 	const handleAccept = async () => {
 		if (!selectedDate) return;
@@ -72,6 +97,15 @@ export default function BuilderSiteVisitCard({
 		await onReject(request.id, notes);
 		setShowRejectDialog(false);
 		setNotes("");
+	};
+
+	const handleCounter = async (
+		dates: Date[],
+		counterNotes: string,
+		timeSlots?: Record<string, string>,
+	) => {
+		await onCounter(request.id, dates, counterNotes, timeSlots);
+		setShowCounterDialog(false);
 	};
 
 	if (request.status !== "pending") {
@@ -165,7 +199,9 @@ export default function BuilderSiteVisitCard({
 							className="flex w-fit items-center gap-1"
 						>
 							<Clock className="h-3 w-3" />
-							Pending
+							{awaitingBuilder
+								? "Awaiting your response"
+								: "Waiting for subcontractor"}
 						</Badge>
 					</div>
 
@@ -200,98 +236,131 @@ export default function BuilderSiteVisitCard({
 						</div>
 					</div>
 
-					{request.subcontractor_notes && (
+					{latestNotes && (
 						<p className="mt-3 text-muted-foreground text-sm italic">
-							"{request.subcontractor_notes}"
+							{latestNotesLabel}: "{latestNotes}"
 						</p>
 					)}
 
-					<div className="mt-4 flex gap-2">
-						<Button
-							size="sm"
-							onClick={() => setShowAcceptDialog(true)}
-							disabled={loading}
-						>
-							<Check className="mr-1 h-4 w-4" />
-							Accept
-						</Button>
-						<Button
-							size="sm"
-							variant="outline"
-							onClick={() => setShowRejectDialog(true)}
-							disabled={loading}
-						>
-							<X className="mr-1 h-4 w-4" />
-							Decline
-						</Button>
-					</div>
+					{!awaitingBuilder && (
+						<p className="mt-3 text-muted-foreground text-sm">
+							You proposed alternative dates. Waiting for the subcontractor to
+							confirm one or counter back.
+						</p>
+					)}
+
+					{awaitingBuilder && (
+						<div className="mt-4 flex gap-2">
+							<Button
+								size="sm"
+								onClick={() => setShowAcceptDialog(true)}
+								disabled={loading}
+							>
+								<Check className="mr-1 h-4 w-4" />
+								Accept
+							</Button>
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => setShowCounterDialog(true)}
+								disabled={loading}
+							>
+								Counter Propose
+							</Button>
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => setShowRejectDialog(true)}
+								disabled={loading}
+							>
+								<X className="mr-1 h-4 w-4" />
+								Decline
+							</Button>
+						</div>
+					)}
 				</CardContent>
 			</Card>
 
-			{/* Accept Dialog */}
-			<Dialog open={showAcceptDialog} onOpenChange={setShowAcceptDialog}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Confirm Site Visit</DialogTitle>
-						<DialogDescription>
-							Select a date to confirm for {request.subcontractor?.full_name}'s
-							site visit.
-						</DialogDescription>
-					</DialogHeader>
-					<div className="space-y-4 py-4">
-						<div className="space-y-2">
-							<Label>Select Visit Date & Time</Label>
-							<div className="grid gap-2">
-								{request.proposed_dates.map((date) => {
-									const timeSlot = request.time_slots?.[toDateKey(date)];
-									const timeDisplay = timeSlot
-										? formatTimeSlot(timeSlot)
-										: null;
-									return (
-										<Button
-											key={date}
-											variant={selectedDate === date ? "default" : "outline"}
-											className="justify-start text-left"
-											onClick={() => setSelectedDate(date)}
-										>
-											<Calendar className="mr-2 h-4 w-4 shrink-0" />
-											<span>
-												{format(parseLocalDateString(date), "EEEE, MMMM d, yyyy")}
+		{/* Accept Dialog */}
+		<Dialog open={showAcceptDialog} onOpenChange={setShowAcceptDialog}>
+			<DialogContent className="sm:max-w-sm">
+				<DialogHeader>
+					<DialogTitle>Confirm Site Visit</DialogTitle>
+					<DialogDescription>
+						Select a date for {request.subcontractor?.full_name}'s visit.
+					</DialogDescription>
+				</DialogHeader>
+				<div className="space-y-3 py-2">
+					<div className="space-y-1.5">
+						<Label>Visit Date & Time</Label>
+						<div className="grid gap-1.5">
+							{request.proposed_dates.map((date) => {
+								const timeSlot = request.time_slots?.[toDateKey(date)];
+								const timeDisplay = timeSlot
+									? formatTimeSlot(timeSlot)
+									: null;
+								return (
+									<Button
+										key={date}
+										variant={selectedDate === date ? "default" : "outline"}
+										className="justify-start text-left"
+										onClick={() => setSelectedDate(date)}
+									>
+										<Calendar className="mr-2 h-4 w-4 shrink-0" />
+										<span>
+											{format(parseLocalDateString(date), "EEE, MMM d, yyyy")}
+										</span>
+										{timeDisplay && (
+											<span className="ml-2 text-sm opacity-80">
+												({timeDisplay})
 											</span>
-											{timeDisplay && (
-												<span className="ml-2 text-sm opacity-80">
-													({timeDisplay})
-												</span>
-											)}
-										</Button>
-									);
-								})}
-							</div>
-						</div>
-						<div className="space-y-2">
-							<Label htmlFor="accept-notes">Notes (optional)</Label>
-							<Textarea
-								id="accept-notes"
-								placeholder="Add any details about site access, meeting point, etc."
-								value={notes}
-								onChange={(e) => setNotes(e.target.value)}
-								rows={3}
-							/>
+										)}
+									</Button>
+								);
+							})}
 						</div>
 					</div>
-					<DialogFooter>
-						<Button
-							variant="outline"
-							onClick={() => setShowAcceptDialog(false)}
-						>
-							Cancel
-						</Button>
-						<Button onClick={handleAccept} disabled={!selectedDate || loading}>
-							{loading ? "Confirming..." : "Confirm Visit"}
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					<div className="space-y-1.5">
+						<Label htmlFor="accept-notes">Notes (optional)</Label>
+						<Textarea
+							id="accept-notes"
+							placeholder="Access details, meeting point, etc."
+							value={notes}
+							onChange={(e) => setNotes(e.target.value)}
+							rows={2}
+						/>
+					</div>
+				</div>
+				<DialogFooter>
+					<Button
+						variant="outline"
+						onClick={() => setShowAcceptDialog(false)}
+					>
+						Cancel
+					</Button>
+					<Button onClick={handleAccept} disabled={!selectedDate || loading}>
+						{loading ? "Confirming..." : "Confirm Visit"}
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+
+			<SiteVisitRequestDialog
+				open={showCounterDialog}
+				onOpenChange={setShowCounterDialog}
+				onSubmit={handleCounter}
+				jobTitle="Counter-Propose Site Visit"
+				jobLocation={`For ${request.subcontractor?.full_name ?? "subcontractor"}`}
+				existingDates={[]}
+				existingTimeSlots={undefined}
+				initialNotes={request.builder_notes}
+				title="Counter-Propose Site Visit"
+				description="Suggest dates and times that work better for you. This will replace the current proposal."
+				notesLabel="Notes for Subcontractor (optional)"
+				notesPlaceholder="Share any access instructions or preferred timing..."
+				submitLabel="Send Counter Proposal"
+				loading={loading}
+			/>
 
 			{/* Reject Dialog */}
 			<Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>

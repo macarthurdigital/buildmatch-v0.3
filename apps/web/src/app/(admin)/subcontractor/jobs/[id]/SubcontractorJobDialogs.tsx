@@ -58,6 +58,37 @@ export function SubcontractorJobDialogs({
 						// #endregion
 						return proposed.map((d: string) => parseLocalDateString(d));
 					})()}
+					existingTimeSlots={siteVisitRequest?.time_slots ?? undefined}
+					initialNotes={
+						siteVisitRequest?.response_required_from === "subcontractor"
+							? siteVisitRequest.builder_notes
+							: siteVisitRequest?.subcontractor_notes
+					}
+					title={
+						siteVisitRequest?.response_required_from === "subcontractor"
+							? "Counter-Propose Site Visit"
+							: "Request Site Visit"
+					}
+					description={
+						siteVisitRequest?.response_required_from === "subcontractor"
+							? "Suggest dates and times that work for you. This will replace the builder's current proposal."
+							: "Select dates and preferred times you're available to inspect the site before submitting your bid."
+					}
+					notesLabel={
+						siteVisitRequest?.response_required_from === "subcontractor"
+							? "Notes for Builder (optional)"
+							: "Notes for Builder (optional)"
+					}
+					notesPlaceholder={
+						siteVisitRequest?.response_required_from === "subcontractor"
+							? "Share any preferred timing or access questions..."
+							: "Any questions about site access..."
+					}
+					submitLabel={
+						siteVisitRequest?.response_required_from === "subcontractor"
+							? "Send Counter Proposal"
+							: "Request Visit"
+					}
 					loading={submittingSiteVisit}
 				/>
 			)}
