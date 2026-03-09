@@ -5,7 +5,7 @@
  * and composes section components that consume useSubcontractorJobDetail. No business logic here.
  */
 
-import { ArrowLeft, MessageSquare } from "lucide-react";
+import { ArrowLeft, BookOpen, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import ReviewPromptCard from "@/components/reviews/ReviewPromptCard";
@@ -48,6 +48,7 @@ import { formatCurrency } from "@/lib/gst";
 import StartDateRequestBanner from "@/components/jobs/StartDateRequestBanner";
 import RateProgressList from "@/components/rate-progress/RateProgressList";
 import RateProgressForm from "@/components/rate-progress/RateProgressForm";
+import { SubcontractorSiteDiaryTab } from "@/components/site-diary/SubcontractorSiteDiaryTab";
 
 export default function SubcontractorJobDetail() {
 	const params = useParams();
@@ -269,6 +270,7 @@ export default function SubcontractorJobDetail() {
 					<div className="overflow-x-auto">
 						<TabsList className="inline-flex ">
 							<TabsTrigger value="overview" className="shrink-0">Overview</TabsTrigger>
+							<TabsTrigger value="site-diary" className="shrink-0">Site Diary</TabsTrigger>
 							<TabsTrigger value="documents" className="shrink-0">Documents</TabsTrigger>
 							<TabsTrigger value="job-history" className="shrink-0">Job history</TabsTrigger>
 						</TabsList>
@@ -568,6 +570,25 @@ export default function SubcontractorJobDetail() {
 					</div>
 				</div>
 							</div>
+					</TabsContent>
+					<TabsContent value="site-diary" className="mt-4">
+						{bidAccepted ? (
+							<SubcontractorSiteDiaryTab
+								jobId={job.id}
+								jobTitle={job.title}
+								ownerSubcontractorId={profile?.id}
+							/>
+						) : (
+							<Card>
+								<CardContent className="py-12 text-center text-muted-foreground">
+									<BookOpen className="mx-auto mb-4 h-12 w-12" />
+									<p>
+										Your private site diary becomes available once your bid is
+										accepted.
+									</p>
+								</CardContent>
+							</Card>
+						)}
 					</TabsContent>
 					<TabsContent value="documents" className="mt-4">
 						<SubcontractorDocumentsTabContent

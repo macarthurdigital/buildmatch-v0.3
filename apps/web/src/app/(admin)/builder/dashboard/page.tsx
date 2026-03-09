@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import PageHeader from "@/components/portal/PageHeader";
+import { TrialBanner } from "@/components/portal/TrialBanner";
 import { OverduePaymentBanner } from "@/components/trust-safety/OverduePaymentBanner";
 import { PendingApprovalsBanner } from "@/components/trust-safety/PendingApprovalsBanner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -43,6 +44,8 @@ export default function BuilderDashboard() {
 
 	return (
 		<div className="space-y-6">
+				<TrialBanner status={subscriptionStatus} compact />
+
 				{/* Overdue Payment Warning */}
 				<OverduePaymentBanner
 					overdueTimeLogsCount={paymentStatus.overdueTimeLogsCount}

@@ -37,6 +37,7 @@ import JobDepository from "@/components/jobs/JobDepository";
 import JobDocumentsSection from "@/components/jobs/JobDocumentsSection";
 import JobInvoicesTab from "@/components/jobs/JobInvoicesTab";
 import StartDateRequestBanner from "@/components/jobs/StartDateRequestBanner";
+import MilestoneDisputeDialog from "@/components/milestones/MilestoneDisputeDialog";
 import { Link2, Receipt } from "lucide-react";
 import type { BuilderJobDetailInitialData } from "./types";
 
@@ -320,6 +321,24 @@ export default function BuilderJobDetailClient({
 						order_index: m.order_index,
 					}))}
 					onSuccess={data.fetchJobDetails}
+				/>
+			)}
+
+			{data.acceptedBid && profile && (
+				<MilestoneDisputeDialog
+					milestone={data.milestoneToDispute}
+					open={data.milestoneDisputeDialogOpen}
+					onOpenChange={data.handleMilestoneDisputeDialogOpenChange}
+					jobId={data.job.id}
+					jobTitle={data.job.title}
+					reporterId={profile.id}
+					reportedPartyId={data.acceptedBid.subcontractor_id}
+					reportedPartyName={
+						data.acceptedBid.subcontractor.full_name ??
+						data.acceptedBid.subcontractor.company_name ??
+						"Subcontractor"
+					}
+					onSuccess={data.handleMilestoneDisputeSuccess}
 				/>
 			)}
 

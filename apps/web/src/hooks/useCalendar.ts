@@ -61,12 +61,17 @@ export interface JobStartEvent {
 
 export interface SiteDiaryEntry {
 	id: string;
-	builder_id: string;
-	project_id: string;
+	builder_id?: string;
+	subcontractor_id?: string;
+	job_id?: string;
+	project_id?: string | null;
 	entry_date: string;
 	weather_conditions: string | null;
 	notes: string | null;
-	project?: { name: string };
+	photos?: string[];
+	owner_scope?: "builder" | "subcontractor";
+	project?: { name: string } | null;
+	job?: { id: string; title: string; location: string | null } | null;
 	attendees?: SiteDiaryAttendee[];
 }
 
@@ -383,6 +388,65 @@ async function fetchCalendarData(params: {
 			trade_type: bid.job!.trade_type,
 		}));
 
+	const { data: subDiaryEntriesRaw, error: subDiaryError } = await supabase
+		.from("sub_site_diary_entries")
+		.select(
+			`
+			*,
+			job:jobs(id, title, location)
+		`,
+		)
+		.gte("entry_date", monthStart)
+		.lte("entry_date", monthEnd)
+		.order("entry_date", { ascending: true });
+
+	if (subDiaryError) throw subDiaryError;
+
+	const subEntriesWithAttendees = await Promise.all(
+		((subDiaryEntriesRaw ?? []) as Array<SiteDiaryEntry>).map(async (entry) => {
+			const { data: attendees } = await supabase
+				.from("sub_site_diary_attendees")
+				.select("*")
+				.eq("diary_entry_id", entry.id);
+
+			const subcontractorIds = [
+				...new Set(
+					(attendees ?? [])
+						.map((attendee) => attendee.subcontractor_id)
+						.filter(Boolean),
+				),
+			] as string[];
+			const { data: attendeeProfiles } =
+				subcontractorIds.length > 0
+					? await supabase
+							.from("profiles")
+							.select("id, full_name, company_name")
+							.in("id", subcontractorIds)
+					: {
+							data: [] as Array<{
+								id: string;
+								full_name: string;
+								company_name: string | null;
+							}>,
+						};
+			const profileMap = new Map(
+				(attendeeProfiles ?? []).map((profile) => [profile.id, profile]),
+			);
+
+			return {
+				...entry,
+				owner_scope: "subcontractor" as const,
+				photos: entry.photos ?? [],
+				attendees: (attendees ?? []).map((attendee) => ({
+					...attendee,
+					subcontractor: attendee.subcontractor_id
+						? profileMap.get(attendee.subcontractor_id) ?? null
+						: null,
+				})),
+			} as unknown as SiteDiaryEntry;
+		}),
+	);
+
 	// External jobs: start dates in range (subcontractor only)
 	const externalJobStarts: ExternalJobStartEvent[] = [];
 	if (profileIds.length > 0) {
@@ -498,7 +562,7 @@ async function fetchCalendarData(params: {
 		siteVisits,
 		pendingSiteVisits,
 		jobStarts,
-		siteDiaryEntries: [],
+		siteDiaryEntries: subEntriesWithAttendees,
 		externalJobStarts,
 		externalTimeLogs,
 		calendarJobOptions,
@@ -749,7 +813,8 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 					events.push({
 						id: d.id,
 						type: "diary",
-						title: `Site Diary: ${d.project?.name ?? "Project"}`,
+						title: `Site Diary: ${d.job?.title ?? d.project?.name ?? "Project"}`,
+						location: d.job?.location ?? undefined,
 						data: d,
 					});
 				});
@@ -791,6 +856,8 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 								? (e.data as SiteVisitEvent).job_id
 								: e.type === "job_start"
 									? (e.data as JobStartEvent).id
+									: e.type === "diary"
+										? (e.data as SiteDiaryEntry).job_id ?? null
 									: e.type === "external_job_start"
 										? (e.data as ExternalJobStartEvent).id
 										: e.type === "external_time_log"

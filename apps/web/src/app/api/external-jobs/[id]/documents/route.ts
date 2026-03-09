@@ -58,6 +58,7 @@ export async function POST(
 		const body = await req.json().catch(() => ({}));
 		const name = body?.name;
 		const url = body?.url;
+		const externalTimeLogId = body?.external_time_log_id;
 		if (!name || typeof name !== "string" || name.trim().length === 0) {
 			return NextResponse.json(
 				{ error: "name is required" },
@@ -70,9 +71,41 @@ export async function POST(
 				{ status: 400 },
 			);
 		}
+		if (externalTimeLogId != null && typeof externalTimeLogId !== "string") {
+			return NextResponse.json(
+				{ error: "external_time_log_id must be a string when provided" },
+				{ status: 400 },
+			);
+		}
+		if (typeof externalTimeLogId === "string" && externalTimeLogId.trim().length > 0) {
+			const { data: linkedLog, error: linkedLogError } = await admin
+				.from("external_time_logs")
+				.select("id")
+				.eq("id", externalTimeLogId)
+				.eq("external_job_id", id)
+				.eq("subcontractor_id", profile.id)
+				.maybeSingle();
+			if (linkedLogError) {
+				console.error("Error validating external time log link:", linkedLogError);
+				return NextResponse.json(
+					{ error: "Failed to validate linked time log" },
+					{ status: 500 },
+				);
+			}
+			if (!linkedLog) {
+				return NextResponse.json(
+					{ error: "Linked time log not found" },
+					{ status: 400 },
+				);
+			}
+		}
 
 		const insert = {
 			external_job_id: id,
+			external_time_log_id:
+				typeof externalTimeLogId === "string" && externalTimeLogId.trim().length > 0
+					? externalTimeLogId.trim()
+					: null,
 			subcontractor_id: profile.id,
 			name: name.trim(),
 			url: url.trim(),

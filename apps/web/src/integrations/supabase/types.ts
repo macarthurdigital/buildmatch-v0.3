@@ -39,6 +39,78 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_activity_logs: {
+        Row: {
+          created_at: string
+          description: string | null
+          event_type: string
+          id: string
+          issue_id: string | null
+          job_id: string | null
+          metadata: Json | null
+          profile_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          event_type: string
+          id?: string
+          issue_id?: string | null
+          job_id?: string | null
+          metadata?: Json | null
+          profile_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          event_type?: string
+          id?: string
+          issue_id?: string | null
+          job_id?: string | null
+          metadata?: Json | null
+          profile_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_activity_logs_issue_id_fkey"
+            columns: ["issue_id"]
+            isOneToOne: false
+            referencedRelation: "job_issues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_activity_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bid_milestones: {
         Row: {
           amount: number
@@ -358,6 +430,7 @@ export type Database = {
       builder_projects: {
         Row: {
           address: string
+          budget: number | null
           builder_id: string
           created_at: string
           id: string
@@ -373,6 +446,7 @@ export type Database = {
         }
         Insert: {
           address: string
+          budget?: number | null
           builder_id: string
           created_at?: string
           id?: string
@@ -388,6 +462,7 @@ export type Database = {
         }
         Update: {
           address?: string
+          budget?: number | null
           builder_id?: string
           created_at?: string
           id?: string
@@ -402,6 +477,96 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      calendar_events: {
+        Row: {
+          all_day: boolean | null
+          created_at: string
+          description: string | null
+          end_time: string | null
+          event_date: string
+          event_type: string
+          id: string
+          job_id: string | null
+          location: string | null
+          profile_id: string
+          project_id: string | null
+          reminder_minutes: number | null
+          start_time: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          all_day?: boolean | null
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          event_date: string
+          event_type?: string
+          id?: string
+          job_id?: string | null
+          location?: string | null
+          profile_id: string
+          project_id?: string | null
+          reminder_minutes?: number | null
+          start_time?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          all_day?: boolean | null
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          event_date?: string
+          event_type?: string
+          id?: string
+          job_id?: string | null
+          location?: string | null
+          profile_id?: string
+          project_id?: string | null
+          reminder_minutes?: number | null
+          start_time?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "builder_projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       conversations: {
         Row: {
@@ -501,6 +666,301 @@ export type Database = {
             foreignKeyName: "dual_access_users_profile_id_fkey"
             columns: ["profile_id"]
             isOneToOne: true
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      external_invoices: {
+        Row: {
+          amount: number
+          created_at: string
+          description: string | null
+          due_date: string | null
+          external_job_id: string
+          gst_amount: number
+          id: string
+          invoice_date: string
+          invoice_number: string
+          line_items: Json | null
+          pdf_url: string | null
+          share_token: string
+          status: string
+          subcontractor_id: string
+          total_inc_gst: number
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          external_job_id: string
+          gst_amount?: number
+          id?: string
+          invoice_date?: string
+          invoice_number: string
+          line_items?: Json | null
+          pdf_url?: string | null
+          share_token?: string
+          status?: string
+          subcontractor_id: string
+          total_inc_gst?: number
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          external_job_id?: string
+          gst_amount?: number
+          id?: string
+          invoice_date?: string
+          invoice_number?: string
+          line_items?: Json | null
+          pdf_url?: string | null
+          share_token?: string
+          status?: string
+          subcontractor_id?: string
+          total_inc_gst?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_invoices_external_job_id_fkey"
+            columns: ["external_job_id"]
+            isOneToOne: false
+            referencedRelation: "external_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_invoices_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_invoices_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      external_job_documents: {
+        Row: {
+          category: string | null
+          created_at: string
+          external_job_id: string
+          external_time_log_id: string | null
+          file_size: number | null
+          file_type: string | null
+          id: string
+          name: string
+          subcontractor_id: string
+          url: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          external_job_id: string
+          external_time_log_id?: string | null
+          file_size?: number | null
+          file_type?: string | null
+          id?: string
+          name: string
+          subcontractor_id: string
+          url: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          external_job_id?: string
+          external_time_log_id?: string | null
+          file_size?: number | null
+          file_type?: string | null
+          id?: string
+          name?: string
+          subcontractor_id?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_job_documents_external_job_id_fkey"
+            columns: ["external_job_id"]
+            isOneToOne: false
+            referencedRelation: "external_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_job_documents_external_time_log_id_fkey"
+            columns: ["external_time_log_id"]
+            isOneToOne: false
+            referencedRelation: "external_time_logs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_job_documents_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_job_documents_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      external_jobs: {
+        Row: {
+          client_address: string | null
+          client_company: string | null
+          client_email: string | null
+          client_name: string | null
+          client_phone: string | null
+          contract_value: number | null
+          created_at: string
+          hourly_rate: number | null
+          id: string
+          location: string | null
+          notes: string | null
+          pricing_type: string | null
+          start_date: string | null
+          status: string
+          subcontractor_id: string
+          title: string
+          trade_type: Database["public"]["Enums"]["trade_type"] | null
+          updated_at: string
+        }
+        Insert: {
+          client_address?: string | null
+          client_company?: string | null
+          client_email?: string | null
+          client_name?: string | null
+          client_phone?: string | null
+          contract_value?: number | null
+          created_at?: string
+          hourly_rate?: number | null
+          id?: string
+          location?: string | null
+          notes?: string | null
+          pricing_type?: string | null
+          start_date?: string | null
+          status?: string
+          subcontractor_id: string
+          title: string
+          trade_type?: Database["public"]["Enums"]["trade_type"] | null
+          updated_at?: string
+        }
+        Update: {
+          client_address?: string | null
+          client_company?: string | null
+          client_email?: string | null
+          client_name?: string | null
+          client_phone?: string | null
+          contract_value?: number | null
+          created_at?: string
+          hourly_rate?: number | null
+          id?: string
+          location?: string | null
+          notes?: string | null
+          pricing_type?: string | null
+          start_date?: string | null
+          status?: string
+          subcontractor_id?: string
+          title?: string
+          trade_type?: Database["public"]["Enums"]["trade_type"] | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_jobs_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_jobs_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      external_time_logs: {
+        Row: {
+          attachment_urls: string[] | null
+          created_at: string
+          description: string | null
+          external_job_id: string
+          hours_worked: number
+          id: string
+          material_items: Json | null
+          materials_margin_applied: number | null
+          subcontractor_id: string
+          timesheet_url: string | null
+          total_amount: number | null
+          work_date: string
+          worker_details: Json | null
+          workers_count: number | null
+        }
+        Insert: {
+          attachment_urls?: string[] | null
+          created_at?: string
+          description?: string | null
+          external_job_id: string
+          hours_worked?: number
+          id?: string
+          material_items?: Json | null
+          materials_margin_applied?: number | null
+          subcontractor_id: string
+          timesheet_url?: string | null
+          total_amount?: number | null
+          work_date: string
+          worker_details?: Json | null
+          workers_count?: number | null
+        }
+        Update: {
+          attachment_urls?: string[] | null
+          created_at?: string
+          description?: string | null
+          external_job_id?: string
+          hours_worked?: number
+          id?: string
+          material_items?: Json | null
+          materials_margin_applied?: number | null
+          subcontractor_id?: string
+          timesheet_url?: string | null
+          total_amount?: number | null
+          work_date?: string
+          worker_details?: Json | null
+          workers_count?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_time_logs_external_job_id_fkey"
+            columns: ["external_job_id"]
+            isOneToOne: false
+            referencedRelation: "external_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_time_logs_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_time_logs_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
             referencedRelation: "profiles_public"
             referencedColumns: ["id"]
           },
@@ -788,54 +1248,124 @@ export type Database = {
       }
       job_issues: {
         Row: {
+          arbitration_completed_at: string | null
+          arbitration_decision: string | null
+          arbitration_fee_paid: boolean | null
+          arbitration_started_at: string | null
+          builder_accepted_at: string | null
+          builder_accepted_proposal: boolean | null
           created_at: string
           description: string
+          dispute_type: string | null
           evidence_urls: string[] | null
           id: string
           issue_type: string
           job_id: string
+          mediation_completed_at: string | null
+          mediation_recommendation: string | null
+          mediation_started_at: string | null
+          milestone_id: string | null
+          proposed_amount: number | null
+          proposed_amount_reason: string | null
+          proposed_at: string | null
           reported_party_id: string | null
+          responded_at: string | null
+          response_deadline: string | null
+          response_evidence_urls: string[] | null
+          response_notes: string | null
+          response_type: string | null
           reporter_id: string
           resolution: string | null
           resolved_at: string | null
           resolved_by: string | null
           status: string
+          subcontractor_accepted_at: string | null
+          subcontractor_accepted_proposal: boolean | null
           title: string
           updated_at: string
         }
         Insert: {
+          arbitration_completed_at?: string | null
+          arbitration_decision?: string | null
+          arbitration_fee_paid?: boolean | null
+          arbitration_started_at?: string | null
+          builder_accepted_at?: string | null
+          builder_accepted_proposal?: boolean | null
           created_at?: string
           description: string
+          dispute_type?: string | null
           evidence_urls?: string[] | null
           id?: string
           issue_type: string
           job_id: string
+          mediation_completed_at?: string | null
+          mediation_recommendation?: string | null
+          mediation_started_at?: string | null
+          milestone_id?: string | null
+          proposed_amount?: number | null
+          proposed_amount_reason?: string | null
+          proposed_at?: string | null
           reported_party_id?: string | null
+          responded_at?: string | null
+          response_deadline?: string | null
+          response_evidence_urls?: string[] | null
+          response_notes?: string | null
+          response_type?: string | null
           reporter_id: string
           resolution?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: string
+          subcontractor_accepted_at?: string | null
+          subcontractor_accepted_proposal?: boolean | null
           title: string
           updated_at?: string
         }
         Update: {
+          arbitration_completed_at?: string | null
+          arbitration_decision?: string | null
+          arbitration_fee_paid?: boolean | null
+          arbitration_started_at?: string | null
+          builder_accepted_at?: string | null
+          builder_accepted_proposal?: boolean | null
           created_at?: string
           description?: string
+          dispute_type?: string | null
           evidence_urls?: string[] | null
           id?: string
           issue_type?: string
           job_id?: string
+          mediation_completed_at?: string | null
+          mediation_recommendation?: string | null
+          mediation_started_at?: string | null
+          milestone_id?: string | null
+          proposed_amount?: number | null
+          proposed_amount_reason?: string | null
+          proposed_at?: string | null
           reported_party_id?: string | null
+          responded_at?: string | null
+          response_deadline?: string | null
+          response_evidence_urls?: string[] | null
+          response_notes?: string | null
+          response_type?: string | null
           reporter_id?: string
           resolution?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: string
+          subcontractor_accepted_at?: string | null
+          subcontractor_accepted_proposal?: boolean | null
           title?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "job_issues_milestone_id_fkey"
+            columns: ["milestone_id"]
+            isOneToOne: false
+            referencedRelation: "job_milestones"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "job_issues_job_id_fkey"
             columns: ["job_id"]
@@ -1014,6 +1544,7 @@ export type Database = {
       }
       job_variations: {
         Row: {
+          acceptor_ip_address: string | null
           amount_change: number
           create_new_milestone: boolean
           created_at: string
@@ -1023,6 +1554,7 @@ export type Database = {
           job_id: string
           milestone_id: string | null
           new_milestone_title: string | null
+          proposer_ip_address: string | null
           requested_by: string
           review_notes: string | null
           reviewed_at: string | null
@@ -1033,6 +1565,7 @@ export type Database = {
           variation_type: string
         }
         Insert: {
+          acceptor_ip_address?: string | null
           amount_change?: number
           create_new_milestone?: boolean
           created_at?: string
@@ -1042,6 +1575,7 @@ export type Database = {
           job_id: string
           milestone_id?: string | null
           new_milestone_title?: string | null
+          proposer_ip_address?: string | null
           requested_by: string
           review_notes?: string | null
           reviewed_at?: string | null
@@ -1052,6 +1586,7 @@ export type Database = {
           variation_type: string
         }
         Update: {
+          acceptor_ip_address?: string | null
           amount_change?: number
           create_new_milestone?: boolean
           created_at?: string
@@ -1061,6 +1596,7 @@ export type Database = {
           job_id?: string
           milestone_id?: string | null
           new_milestone_title?: string | null
+          proposer_ip_address?: string | null
           requested_by?: string
           review_notes?: string | null
           reviewed_at?: string | null
@@ -2255,6 +2791,131 @@ export type Database = {
         }
         Relationships: []
       }
+      sub_site_diary_entries: {
+        Row: {
+          created_at: string
+          created_by_profile_id: string
+          entry_date: string
+          id: string
+          job_id: string
+          notes: string | null
+          photos: string[]
+          subcontractor_id: string
+          updated_at: string
+          weather_conditions: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by_profile_id: string
+          entry_date: string
+          id?: string
+          job_id: string
+          notes?: string | null
+          photos?: string[]
+          subcontractor_id: string
+          updated_at?: string
+          weather_conditions?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by_profile_id?: string
+          entry_date?: string
+          id?: string
+          job_id?: string
+          notes?: string | null
+          photos?: string[]
+          subcontractor_id?: string
+          updated_at?: string
+          weather_conditions?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sub_site_diary_entries_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sub_site_diary_entries_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sub_site_diary_entries_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sub_site_diary_attendees: {
+        Row: {
+          arrival_time: string | null
+          company: string | null
+          created_at: string
+          departure_time: string | null
+          diary_entry_id: string
+          id: string
+          name: string | null
+          notes: string | null
+          subcontractor_id: string | null
+          trade: string | null
+          updated_at: string
+        }
+        Insert: {
+          arrival_time?: string | null
+          company?: string | null
+          created_at?: string
+          departure_time?: string | null
+          diary_entry_id: string
+          id?: string
+          name?: string | null
+          notes?: string | null
+          subcontractor_id?: string | null
+          trade?: string | null
+          updated_at?: string
+        }
+        Update: {
+          arrival_time?: string | null
+          company?: string | null
+          created_at?: string
+          departure_time?: string | null
+          diary_entry_id?: string
+          id?: string
+          name?: string | null
+          notes?: string | null
+          subcontractor_id?: string | null
+          trade?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sub_site_diary_attendees_diary_entry_id_fkey"
+            columns: ["diary_entry_id"]
+            isOneToOne: false
+            referencedRelation: "sub_site_diary_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sub_site_diary_attendees_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sub_site_diary_attendees_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_diary_entries: {
         Row: {
           id: string
@@ -2349,6 +3010,20 @@ export type Database = {
             columns: ["diary_entry_id"]
             isOneToOne: false
             referencedRelation: "site_diary_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_diary_attendees_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_diary_attendees_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
             referencedColumns: ["id"]
           },
         ]

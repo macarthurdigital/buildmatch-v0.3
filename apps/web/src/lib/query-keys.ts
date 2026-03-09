@@ -46,6 +46,8 @@ export const subcontractorKeys = {
 		["subcontractor", "jobDetail", jobId] as const,
 	project: (jobId: string) =>
 		["subcontractor", "project", jobId] as const,
+	siteDiary: (jobId: string) =>
+		["subcontractor", "siteDiary", jobId] as const,
 	acceptedJobsForDocuments: (profileId: string) =>
 		["subcontractor", "acceptedJobsForDocuments", profileId] as const,
 };
@@ -92,6 +94,9 @@ export const adminKeys = {
 	users: ["admin", "users"] as const,
 	jobs: ["admin", "jobs"] as const,
 	bids: ["admin", "bids"] as const,
+	disputes: ["admin", "disputes"] as const,
+	disputeActivityLogs: (issueId: string) =>
+		["admin", "disputes", issueId, "activityLogs"] as const,
 	subcontractorApplications: ["admin", "subcontractorApplications"] as const,
 	builderApplications: ["admin", "builderApplications"] as const,
 	stats: ["admin", "stats"] as const,

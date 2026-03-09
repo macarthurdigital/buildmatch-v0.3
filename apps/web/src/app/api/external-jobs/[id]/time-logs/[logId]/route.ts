@@ -5,6 +5,14 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import {
+	calculateLabourTotal,
+	calculateTimeLogTotal,
+	calculateWorkerHours,
+	parseMaterialItems,
+	parseWorkerDetails,
+	sanitizeMarginPercent,
+} from "@/lib/time-log-types";
 import { getExternalJobAndAssertOwnership } from "../../../lib/get-job";
 
 export async function PATCH(
@@ -21,7 +29,9 @@ export async function PATCH(
 
 		const { data: existing } = await admin
 			.from("external_time_logs")
-			.select("id")
+			.select(
+				"id, worker_details, material_items, materials_margin_applied, total_amount, hours_worked, workers_count",
+			)
 			.eq("id", logId)
 			.eq("external_job_id", id)
 			.eq("subcontractor_id", profile.id)
@@ -58,6 +68,59 @@ export async function PATCH(
 			} else if (key === "attachment_urls") {
 				update[key] = Array.isArray(body[key]) ? body[key] : [];
 			}
+		}
+		const shouldRecalculateDerivedFields = [
+			"worker_details",
+			"material_items",
+			"materials_margin_applied",
+			"hours_worked",
+			"workers_count",
+			"total_amount",
+		].some((key) => body[key] !== undefined);
+		if (shouldRecalculateDerivedFields) {
+			const workerDetails = parseWorkerDetails(
+				body.worker_details !== undefined ? body.worker_details : existing.worker_details,
+			);
+			const materialItems = parseMaterialItems(
+				body.material_items !== undefined ? body.material_items : existing.material_items,
+			);
+			const materialsMarginApplied = sanitizeMarginPercent(
+				body.materials_margin_applied !== undefined
+					? body.materials_margin_applied
+					: existing.materials_margin_applied,
+			);
+			const hasBreakdown = workerDetails.length > 0 || materialItems.length > 0;
+			const fallbackHoursWorked =
+				typeof (body.hours_worked ?? existing.hours_worked) === "number" &&
+				Number.isFinite(body.hours_worked ?? existing.hours_worked)
+					? Number(body.hours_worked ?? existing.hours_worked)
+					: 0;
+			const fallbackWorkersCount =
+				typeof (body.workers_count ?? existing.workers_count) === "number"
+					? Number(body.workers_count ?? existing.workers_count)
+					: 1;
+			const fallbackTotalAmount =
+				typeof (body.total_amount ?? existing.total_amount) === "number" &&
+				Number.isFinite(body.total_amount ?? existing.total_amount)
+					? Number(body.total_amount ?? existing.total_amount)
+					: null;
+
+			update.worker_details = workerDetails;
+			update.material_items = materialItems;
+			update.materials_margin_applied = materialsMarginApplied;
+			update.hours_worked =
+				workerDetails.length > 0
+					? calculateWorkerHours(workerDetails)
+					: fallbackHoursWorked;
+			update.workers_count =
+				workerDetails.length > 0 ? workerDetails.length : fallbackWorkersCount;
+			update.total_amount = hasBreakdown
+				? calculateTimeLogTotal({
+						labourTotal: calculateLabourTotal(workerDetails),
+						materialItems,
+						materialsMarginApplied,
+					})
+				: fallbackTotalAmount;
 		}
 		if (Object.keys(update).length === 0) {
 			return NextResponse.json({ error: "No fields to update" }, { status: 400 });

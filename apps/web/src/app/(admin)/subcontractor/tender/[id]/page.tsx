@@ -52,6 +52,7 @@ export default function SubcontractorTenderDetail() {
   const [existingResponse, setExistingResponse] = useState<any>(null);
   const [scopeItems, setScopeItems] = useState<ScopeItem[]>([]);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
+  const [roughEstimate, setRoughEstimate] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [ndaAccepted, setNdaAccepted] = useState(false);
@@ -76,6 +77,7 @@ export default function SubcontractorTenderDetail() {
       if (responseRes.data) {
         setExistingResponse(responseRes.data);
         setNotes((responseRes.data as any).notes || '');
+        setRoughEstimate((responseRes.data as any).rough_estimate?.toString() || '');
 
         // Load existing line items
         const { data: existingLineItems } = await (supabase as any)
@@ -146,19 +148,22 @@ export default function SubcontractorTenderDetail() {
   };
 
   const grandTotal = lineItems.reduce((sum, item) => sum + calculateTotal(item), 0);
+  const hasEditableAdditionalItems = lineItems.some(li => li.is_additional && li.item_name.trim());
+  const parsedRoughEstimate = parseFloat(roughEstimate);
+  const roughEstimateValue = Number.isFinite(parsedRoughEstimate) ? parsedRoughEstimate : null;
 
   const handleSubmit = async () => {
     if (!id || !profile) return;
     setSubmitting(true);
     try {
-      const hasLineItems = scopeItems.length > 0 || lineItems.some(li => li.is_additional && li.item_name.trim());
-      const totalAmount = hasLineItems ? grandTotal : null;
-      const roughEstimate = hasLineItems ? grandTotal : null;
+      const hasLineItems = scopeItems.length > 0 || hasEditableAdditionalItems;
+      const totalAmount = hasLineItems ? grandTotal : roughEstimateValue;
+      const responseEstimate = hasLineItems ? grandTotal : roughEstimateValue;
 
       const payload = {
         tender_id: id,
         subcontractor_id: profile.id,
-        rough_estimate: roughEstimate,
+        rough_estimate: responseEstimate,
         notes: notes.trim() || null,
         total_amount: totalAmount,
       };
@@ -480,14 +485,17 @@ export default function SubcontractorTenderDetail() {
                 </Button>
 
                 {/* Rough estimate fallback for tenders without scope items */}
-                {!hasScopeItems && lineItems.filter(li => li.is_additional).length === 0 && (
+                {!hasScopeItems && !hasEditableAdditionalItems && (
                   <div className="space-y-2">
                     <Label htmlFor="roughEstimate">Rough Estimate ($)</Label>
                     <Input
                       id="roughEstimate"
                       type="number"
-                      value={lineItems.length === 0 ? '' : ''}
+                      value={roughEstimate}
+                      onChange={e => setRoughEstimate(e.target.value)}
                       placeholder="e.g. 50000"
+                      min="0"
+                      step="0.01"
                     />
                   </div>
                 )}

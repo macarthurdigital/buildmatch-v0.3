@@ -223,14 +223,14 @@ export function buildJobHistoryEntries(input: JobHistoryRawInput): JobHistoryEnt
 			id: `variation-${v.id}-requested`,
 			date: v.created_at,
 			type: "variation_requested",
-			description: `Variation requested: ${v.title}`,
+			description: `Variation proposed and signed: ${v.title}`,
 		});
 		if (v.status === "approved") {
 			result.push({
 				id: `variation-${v.id}-approved`,
 				date: v.updated_at,
 				type: "variation_approved",
-				description: `Variation approved: ${v.title}`,
+				description: `Variation fully approved by both parties: ${v.title}`,
 			});
 		} else if (v.status === "rejected") {
 			result.push({

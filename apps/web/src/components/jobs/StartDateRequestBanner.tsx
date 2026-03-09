@@ -118,6 +118,7 @@ export default function StartDateRequestBanner({
 				.update({
 					confirmed_start_date: proposedStartDate,
 					start_date_status: "approved",
+					start_date: proposedStartDate,
 				} as Record<string, unknown>)
 				.eq("id", jobId);
 			if (error) throw error;
@@ -203,6 +204,7 @@ export default function StartDateRequestBanner({
 					proposed_start_date: builderSuggestedStartDate,
 					confirmed_start_date: builderSuggestedStartDate,
 					start_date_status: "approved",
+					start_date: builderSuggestedStartDate,
 				} as Record<string, unknown>)
 				.eq("id", jobId);
 			if (error) throw error;

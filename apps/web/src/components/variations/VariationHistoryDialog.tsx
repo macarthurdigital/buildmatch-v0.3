@@ -42,8 +42,8 @@ const ACTION_ICONS: Record<string, React.ReactNode> = {
 };
 
 const ACTION_LABELS: Record<string, string> = {
-	created: "Variation Created",
-	approved: "Variation Approved",
+	created: "Variation Proposed & Signed",
+	approved: "Final Approval Recorded",
 	rejected: "Variation Rejected",
 	withdrawn: "Variation Withdrawn",
 	updated: "Variation Updated",
@@ -90,7 +90,8 @@ export default function VariationHistoryDialog({
 				<DialogHeader>
 					<DialogTitle>Variation Audit Trail</DialogTitle>
 					<DialogDescription>
-						Complete history of changes to this variation request.
+						Complete history of proposer sign-off, final approval, and changes
+						to this variation.
 					</DialogDescription>
 				</DialogHeader>
 

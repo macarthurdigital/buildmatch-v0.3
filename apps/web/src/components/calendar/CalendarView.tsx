@@ -284,7 +284,7 @@ export default function CalendarView({ userRole, onOpenSiteDiary, selectedJobIds
             </div>
           </>
         )}
-        {userRole === 'builder' && (
+        {(userRole === 'builder' || userRole === 'subcontractor') && (
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded bg-amber-100 border border-amber-200" />
             <span className="text-muted-foreground">Site Diary</span>

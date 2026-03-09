@@ -8,6 +8,12 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req) => {
+  const bucketName = "contract-documents";
+  let uploadedFilePath: string | null = null;
+  let supabase:
+    | ReturnType<typeof createClient>
+    | null = null;
+
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -36,7 +42,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const { variation_id, job_id } = await req.json();
     if (!variation_id || !job_id) {
@@ -565,8 +571,6 @@ Deno.serve(async (req) => {
     // ── Save PDF ──
     const pdfBytes = await pdfDoc.save();
 
-    const bucketName = "contract-documents";
-
     // Ensure bucket exists
     const { data: buckets } = await supabase.storage.listBuckets();
     const bucketExists = buckets?.some((b: { id: string }) => b.id === bucketName);
@@ -579,6 +583,7 @@ Deno.serve(async (req) => {
 
     const fileName = `addendum-${String(addendumNumber).padStart(2, "0")}-${job_id.substring(0, 8)}-${Date.now()}.pdf`;
     const filePath = `${job_id}/${fileName}`;
+    uploadedFilePath = filePath;
 
     const { error: uploadError } = await supabase.storage
       .from(bucketName)
@@ -621,6 +626,16 @@ Deno.serve(async (req) => {
       }
     );
   } catch (error) {
+    if (uploadedFilePath && supabase) {
+      const { error: cleanupError } = await supabase.storage
+        .from(bucketName)
+        .remove([uploadedFilePath]);
+
+      if (cleanupError) {
+        console.error("Error cleaning up orphaned addendum PDF:", cleanupError);
+      }
+    }
+
     console.error("Error generating addendum PDF:", error);
     return new Response(
       JSON.stringify({ error: (error as Error).message || "Failed to generate addendum PDF" }),

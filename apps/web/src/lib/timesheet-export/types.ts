@@ -22,6 +22,7 @@ export interface TimesheetExportLog {
 	total_amount?: number | null;
 	worker_details?: TimesheetExportWorkerDetail[] | null;
 	material_items?: TimesheetExportMaterialItem[] | null;
+	materials_margin_applied?: number | null;
 }
 
 export interface TimesheetExportAttachment {

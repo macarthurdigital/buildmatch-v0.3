@@ -127,7 +127,7 @@ function PostJobContent() {
 	);
 	const [loadingProjects, setLoadingProjects] = useState(true);
 	const [hasNonStandardTerms, setHasNonStandardTerms] = useState(false);
-	const [paymentTermsDays, setPaymentTermsDays] = useState<string>("45");
+	const [paymentTermsDays, setPaymentTermsDays] = useState<string>("30");
 	const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
 	const router = useRouter();
 	const { profile } = useAuth();
@@ -904,7 +904,7 @@ function PostJobContent() {
 														</span>
 													</div>
 													<p className="text-muted-foreground text-sm">
-														This project has payment terms longer than 30 days
+														Set payment terms other than the standard 14 days
 													</p>
 												</div>
 												<Switch
@@ -926,10 +926,9 @@ function PostJobContent() {
 															<SelectValue />
 														</SelectTrigger>
 														<SelectContent>
+															<SelectItem value="30">30 Days</SelectItem>
 															<SelectItem value="45">45 Days</SelectItem>
 															<SelectItem value="60">60 Days</SelectItem>
-															<SelectItem value="90">90 Days</SelectItem>
-															<SelectItem value="120">120 Days</SelectItem>
 														</SelectContent>
 													</Select>
 													<p className="mt-1 text-muted-foreground text-xs">

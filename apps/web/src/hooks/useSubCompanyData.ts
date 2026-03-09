@@ -22,6 +22,12 @@ interface SubCompanyDataResponse {
 	myMembershipId: string;
 }
 
+interface CreateInviteResponse {
+	invite: SubCompanyInvite & { invite_code: string };
+	emailSent: boolean;
+	emailError?: string | null;
+}
+
 async function fetchSubCompanyData(
 	getHeaders: () => Promise<HeadersInit>,
 ): Promise<SubCompanyDataResponse | null> {
@@ -96,7 +102,7 @@ export function useSubCompanyData() {
 			});
 			const data = await res.json().catch(() => ({}));
 			if (!res.ok) throw new Error(data?.error ?? "Failed to create invite");
-			return data.invite as SubCompanyInvite & { invite_code: string };
+			return data as CreateInviteResponse;
 		},
 		onSuccess: invalidate,
 	});

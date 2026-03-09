@@ -6,8 +6,10 @@ import FeatureGate from '@/components/portal/FeatureGate';
 import CalendarView from '@/components/calendar/CalendarView';
 import SiteDiaryDialog from '@/components/calendar/SiteDiaryDialog';
 import ShareSiteDiaryDialog from '@/components/calendar/ShareSiteDiaryDialog';
+import { useFeatureAccess } from '@/hooks/useFeatureAccess';
 
 export default function BuilderCalendar() {
+  const { canCreate: canManageSiteDiary } = useFeatureAccess('site_diary');
   const [showSiteDiary, setShowSiteDiary] = useState(false);
   const [siteDiaryDate, setSiteDiaryDate] = useState<Date>(new Date());
   const [calendarKey, setCalendarKey] = useState(0);
@@ -33,34 +35,40 @@ export default function BuilderCalendar() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:gap-2">
-          <Button onClick={() => handleOpenSiteDiary(new Date())}>
-            <Plus className="h-4 w-4 mr-2" />
-            Site Diary
-          </Button>
-          <Button onClick={() => setShowShareDialog(true)} variant="outline">
-            <Share2 className="h-4 w-4 mr-2" />
-            Share Site Diary
-          </Button>
-        </div>
+        <FeatureGate feature="site_diary">
+          <div className="flex flex-col gap-2 sm:flex-row sm:gap-2">
+            <Button onClick={() => handleOpenSiteDiary(new Date())}>
+              <Plus className="h-4 w-4 mr-2" />
+              Site Diary
+            </Button>
+            <Button onClick={() => setShowShareDialog(true)} variant="outline">
+              <Share2 className="h-4 w-4 mr-2" />
+              Share Site Diary
+            </Button>
+          </div>
+        </FeatureGate>
 
         <CalendarView 
           key={calendarKey}
           userRole="builder" 
-          onOpenSiteDiary={handleOpenSiteDiary}
+          onOpenSiteDiary={canManageSiteDiary ? handleOpenSiteDiary : undefined}
         />
 
-        <SiteDiaryDialog
-          open={showSiteDiary}
-          onOpenChange={setShowSiteDiary}
-          date={siteDiaryDate}
-          onSaved={handleSiteDiarySaved}
-        />
+        {canManageSiteDiary && (
+          <SiteDiaryDialog
+            open={showSiteDiary}
+            onOpenChange={setShowSiteDiary}
+            date={siteDiaryDate}
+            onSaved={handleSiteDiarySaved}
+          />
+        )}
 
-        <ShareSiteDiaryDialog
-          open={showShareDialog}
-          onOpenChange={setShowShareDialog}
-        />
+        {canManageSiteDiary && (
+          <ShareSiteDiaryDialog
+            open={showShareDialog}
+            onOpenChange={setShowShareDialog}
+          />
+        )}
       </div>
     </FeatureGate>
   );

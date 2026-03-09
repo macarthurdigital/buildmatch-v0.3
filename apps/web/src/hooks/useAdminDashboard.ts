@@ -460,11 +460,15 @@ export function useAdminDashboard() {
 
 				const { data: verifyData, error: verifyError } = await supabase
 					.from("profiles")
-					.select("application_status")
+					.select("application_status, trial_started_at")
 					.eq("id", app.id)
 					.single();
 
-				if (verifyError || verifyData?.application_status !== "approved")
+				if (
+					verifyError ||
+					verifyData?.application_status !== "approved" ||
+					!verifyData?.trial_started_at
+				)
 					throw new Error("Failed to verify update");
 
 				await supabase.from("notifications").insert({
