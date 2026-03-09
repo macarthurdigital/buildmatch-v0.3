@@ -188,7 +188,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			syncSessionToCookies(newSession ?? null);
 
 			if (newSession?.user) {
-				fetchProfileAndDualAccess(newSession.user.id);
+				fetchProfileAndDualAccess(newSession.user.id).catch((err) => {
+					// Ignore React Query cancellation when sign-out happens immediately (e.g. email confirmation callback)
+					const isCancel =
+						err?.name === "CancelledError" ||
+						err?.message === "CancelledError" ||
+						(typeof err?.message === "string" && err.message.toLowerCase().includes("cancel"));
+					if (isCancel) return;
+					logger.error("Error fetching profile after auth change:", err);
+				});
 			} else {
 				setProfile(null);
 				setHasDualAccess(false);
