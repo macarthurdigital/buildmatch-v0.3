@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useAuthHeaders } from '@/hooks/useAuthHeaders';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -52,14 +53,23 @@ interface ScopeItem {
   order_index: number;
 }
 
+interface ClaimedSubcontractor {
+  id: string;
+  profile_id: string | null;
+  claimed_at: string;
+  profile?: { full_name: string | null; company_name: string | null } | null;
+}
+
 export default function TenderDetail() {
   const params = useParams();
   const id = params?.id as string | undefined;
   const { profile } = useAuth();
+  const { getHeaders } = useAuthHeaders();
   const [tender, setTender] = useState<any>(null);
   const [responses, setResponses] = useState<TenderResponse[]>([]);
   const [scopeItems, setScopeItems] = useState<ScopeItem[]>([]);
   const [invitedSubs, setInvitedSubs] = useState<any[]>([]);
+  const [claimedSubs, setClaimedSubs] = useState<ClaimedSubcontractor[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedResponseId, setSelectedResponseId] = useState<string | null>(null);
 
@@ -92,7 +102,41 @@ export default function TenderDetail() {
       const tenderData = tenderRes.data as Record<string, unknown> & { trade_types?: unknown };
       setTender({ ...tenderData, trade_types: (tenderData.trade_types ?? []) as TradeType[] });
       setScopeItems((scopeRes.data || []) as ScopeItem[]);
-      setInvitedSubs((invitesRes.data || []) as any[]);
+      const invitedSubsData = (invitesRes.data || []) as any[];
+      setInvitedSubs(invitedSubsData);
+
+      const { data: shareInvites, error: shareInvitesError } = await (supabase as any)
+        .from('shareable_invites')
+        .select('id')
+        .eq('invite_type', 'tender')
+        .eq('tender_id', id);
+
+      if (shareInvitesError) throw shareInvitesError;
+
+      const shareInviteIds = (shareInvites || []).map((invite: { id: string }) => invite.id);
+      if (shareInviteIds.length > 0) {
+        const { data: claimRows, error: claimError } = await (supabase as any)
+          .from('shareable_invite_claims')
+          .select('id, profile_id, claimed_at, profile:profiles!shareable_invite_claims_profile_id_fkey(full_name, company_name)')
+          .in('invite_id', shareInviteIds)
+          .order('claimed_at', { ascending: false });
+
+        if (claimError) throw claimError;
+
+        const invitedProfileIds = new Set(
+          invitedSubsData
+            .map((invite: { subcontractor_id?: string | null }) => invite.subcontractor_id)
+            .filter(Boolean),
+        );
+
+        setClaimedSubs(
+          ((claimRows || []) as ClaimedSubcontractor[]).filter(
+            (claim) => !claim.profile_id || !invitedProfileIds.has(claim.profile_id),
+          ),
+        );
+      } else {
+        setClaimedSubs([]);
+      }
 
       // Fetch line items for each response
       const responsesData = responsesRes.data || [];
@@ -122,14 +166,30 @@ export default function TenderDetail() {
   useEffect(() => { fetchTender(); }, [fetchTender]);
 
   const handleAcceptDecline = async (responseId: string, action: 'accepted' | 'declined') => {
-    const updates: any = { status: action };
-    if (action === 'accepted') updates.accepted_at = new Date().toISOString();
-    if (action === 'declined') updates.declined_at = new Date().toISOString();
+    try {
+      const headers = await getHeaders();
+      const res = await fetch(`/api/tender-responses/${responseId}/status`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ status: action }),
+      });
 
-    const { error } = await (supabase as any).from('tender_responses').update(updates).eq('id', responseId);
-    if (error) { toast.error(`Failed to ${action === 'accepted' ? 'accept' : 'decline'} response`); return; }
-    toast.success(`Response ${action}`);
-    fetchTender();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || `Failed to ${action === 'accepted' ? 'accept' : 'decline'} response`);
+      }
+
+      setResponses(prev =>
+        prev.map(response =>
+          response.id === responseId ? { ...response, status: action } : response,
+        ),
+      );
+      toast.success(`Response ${action}`);
+      fetchTender();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : `Failed to ${action === 'accepted' ? 'accept' : 'decline'} response`;
+      toast.error(message);
+    }
   };
 
   const handleCloseTender = async () => {
@@ -168,7 +228,7 @@ export default function TenderDetail() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6 max-w-5xl mx-auto mt-20">
         {/* Header */}
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
@@ -326,6 +386,39 @@ export default function TenderDetail() {
                         {inv.subcontractor?.company_name && <span className="text-muted-foreground">· {inv.subcontractor.company_name}</span>}
                       </>
                     )}
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {claimedSubs.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" /> Share Link Claims ({claimedSubs.length})</CardTitle>
+              <CardDescription>
+                Subcontractors who accessed this tender through the off-platform invite link.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {claimedSubs.map((claim) => (
+                  <div key={claim.id} className="flex items-center justify-between gap-3 rounded-lg border p-2 text-sm">
+                    <div>
+                      {claim.profile_id ? (
+                        <SubcontractorProfileLink
+                          profileId={claim.profile_id}
+                          displayName={claim.profile?.full_name || 'Unknown'}
+                          companyName={claim.profile?.company_name || null}
+                        />
+                      ) : (
+                        <span className="font-medium">{claim.profile?.full_name || 'Unknown'}</span>
+                      )}
+                    </div>
+                    <span className="text-muted-foreground">
+                      Claimed {format(new Date(claim.claimed_at), 'MMM d, yyyy')}
+                    </span>
                   </div>
                 ))}
               </div>

@@ -30,6 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { calculateGST, formatCurrency } from "@/lib/gst";
 import { usePdfDownload } from "@/hooks/usePdfDownload";
+import { pdfExportStyles } from "@/lib/pdfExport";
 import type { ExternalInvoice, ExternalTimeLog } from "@/lib/types";
 import {
 	useCreateExternalInvoice,
@@ -492,42 +493,51 @@ export function ExternalInvoicesTab({
 						<>
 							<div
 								id="ext-invoice-pdf"
-								className="bg-white text-black p-8 space-y-6 rounded-lg"
+								className="p-8 space-y-6 rounded-lg"
+								style={pdfExportStyles.root}
 							>
 								<div className="flex justify-between items-start">
 									<div>
-										<h2 className="text-2xl font-bold text-gray-900">INVOICE</h2>
-										<p className="text-gray-600 mt-1">
+										<h2 className="text-2xl font-bold" style={pdfExportStyles.title}>
+											INVOICE
+										</h2>
+										<p className="mt-1" style={pdfExportStyles.subtleText}>
 											{previewInvoice.invoice_number}
 										</p>
 									</div>
-									<div className="text-right text-sm text-gray-600">
-										<p className="font-semibold text-gray-900">
+									<div className="text-right text-sm" style={pdfExportStyles.subtleText}>
+										<p className="font-semibold" style={pdfExportStyles.title}>
 											{profile?.company_name || profile?.full_name}
 										</p>
 										{profile?.email && <p>{profile.email}</p>}
 									</div>
 								</div>
 
-								<Separator className="bg-gray-200" />
+								<Separator style={pdfExportStyles.panelBorder} />
 
 								<div className="grid grid-cols-2 gap-6 text-sm">
 									<div>
-										<p className="text-gray-500 font-medium mb-1">BILL TO</p>
-										<p className="font-semibold text-gray-900">{clientName}</p>
+										<p className="font-medium mb-1" style={pdfExportStyles.mutedText}>
+											BILL TO
+										</p>
+										<p className="font-semibold" style={pdfExportStyles.title}>
+											{clientName}
+										</p>
 										{clientCompany && (
-											<p className="text-gray-600">{clientCompany}</p>
+											<p style={pdfExportStyles.subtleText}>{clientCompany}</p>
 										)}
 										{clientEmail && (
-											<p className="text-gray-600">{clientEmail}</p>
+											<p style={pdfExportStyles.subtleText}>{clientEmail}</p>
 										)}
 										{clientAddress && (
-											<p className="text-gray-600">{clientAddress}</p>
+											<p style={pdfExportStyles.subtleText}>{clientAddress}</p>
 										)}
 									</div>
 									<div className="text-right">
-										<p className="text-gray-500 font-medium mb-1">DETAILS</p>
-										<p className="text-gray-600">
+										<p className="font-medium mb-1" style={pdfExportStyles.mutedText}>
+											DETAILS
+										</p>
+										<p style={pdfExportStyles.subtleText}>
 											Date:{" "}
 											{format(
 												new Date(previewInvoice.invoice_date),
@@ -535,7 +545,7 @@ export function ExternalInvoicesTab({
 											)}
 										</p>
 										{previewInvoice.due_date && (
-											<p className="text-gray-600">
+											<p style={pdfExportStyles.subtleText}>
 												Due:{" "}
 												{format(
 													new Date(previewInvoice.due_date),
@@ -546,14 +556,20 @@ export function ExternalInvoicesTab({
 									</div>
 								</div>
 
-								<div className="border border-gray-200 rounded-lg overflow-hidden">
+								<div
+									className="border rounded-lg overflow-hidden"
+									style={pdfExportStyles.panelBorder}
+								>
 									<table className="w-full text-sm">
-										<thead className="bg-gray-50">
+										<thead style={pdfExportStyles.panelSurface}>
 											<tr>
-												<th className="text-left p-3 text-gray-600 font-medium">
+												<th className="text-left p-3 font-medium" style={pdfExportStyles.subtleText}>
 													Description
 												</th>
-												<th className="text-right p-3 text-gray-600 font-medium">
+												<th
+													className="text-right p-3 font-medium"
+													style={pdfExportStyles.subtleText}
+												>
 													Amount
 												</th>
 											</tr>
@@ -563,11 +579,11 @@ export function ExternalInvoicesTab({
 												? previewInvoice.line_items
 												: []
 											).map((item: { description?: string; amount?: number }, i: number) => (
-												<tr key={i} className="border-t border-gray-100">
-													<td className="p-3 text-gray-900">
+												<tr key={i} className="border-t" style={pdfExportStyles.rowBorder}>
+													<td className="p-3" style={pdfExportStyles.title}>
 														{item.description ?? "-"}
 													</td>
-													<td className="p-3 text-right text-gray-900">
+													<td className="p-3 text-right" style={pdfExportStyles.title}>
 														{formatCurrency(item.amount ?? 0)}
 													</td>
 												</tr>
@@ -579,22 +595,25 @@ export function ExternalInvoicesTab({
 								<div className="flex justify-end">
 									<div className="w-64 space-y-1 text-sm">
 										<div className="flex justify-between">
-											<span className="text-gray-600">Subtotal:</span>
-											<span className="text-gray-900">
+											<span style={pdfExportStyles.subtleText}>Subtotal:</span>
+											<span style={pdfExportStyles.title}>
 												{formatCurrency(previewInvoice.amount)}
 											</span>
 										</div>
 										{previewInvoice.gst_amount > 0 && (
 											<div className="flex justify-between">
-												<span className="text-gray-600">GST (10%):</span>
-												<span className="text-gray-900">
+												<span style={pdfExportStyles.subtleText}>GST (10%):</span>
+												<span style={pdfExportStyles.title}>
 													{formatCurrency(previewInvoice.gst_amount)}
 												</span>
 											</div>
 										)}
-										<div className="flex justify-between font-bold text-base border-t border-gray-200 pt-2">
-											<span className="text-gray-900">Total:</span>
-											<span className="text-gray-900">
+										<div
+											className="flex justify-between font-bold text-base border-t pt-2"
+											style={pdfExportStyles.panelBorder}
+										>
+											<span style={pdfExportStyles.title}>Total:</span>
+											<span style={pdfExportStyles.title}>
 												{formatCurrency(previewInvoice.total_inc_gst)}
 											</span>
 										</div>

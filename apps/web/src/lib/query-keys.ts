@@ -46,6 +46,8 @@ export const subcontractorKeys = {
 		["subcontractor", "jobDetail", jobId] as const,
 	project: (jobId: string) =>
 		["subcontractor", "project", jobId] as const,
+	siteDiary: (jobId: string) =>
+		["subcontractor", "siteDiary", jobId] as const,
 	acceptedJobsForDocuments: (profileId: string) =>
 		["subcontractor", "acceptedJobsForDocuments", profileId] as const,
 };

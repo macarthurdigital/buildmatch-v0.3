@@ -82,8 +82,20 @@ export default function SubcontractorCompanyPage() {
 		const email = invitedEmail.trim();
 		if (!email) return;
 		try {
-			await data.createInvite(email, inviteRole);
-			toast({ title: "Invite created" });
+			const result = await data.createInvite(email, inviteRole);
+			if (result.emailSent) {
+				toast({
+					title: "Invite created",
+					description: `Email sent to ${email}.`,
+				});
+			} else {
+				toast({
+					title: "Invite created",
+					description:
+						result.emailError ??
+						"Email could not be sent. Share the signup link manually.",
+				});
+			}
 			setInvitedEmail("");
 		} catch (e) {
 			toast({

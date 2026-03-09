@@ -2,6 +2,7 @@ import { useState } from 'react';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { useToast } from '@/hooks/use-toast';
+import { sanitizePdfCloneColors } from '@/lib/pdfExport';
 
 interface UsePdfDownloadOptions {
   filename?: string;
@@ -26,12 +27,6 @@ export function usePdfDownload() {
         throw new Error('Element not found');
       }
 
-      // Temporarily remove print:hidden elements and add print styles
-      const printHiddenElements = element.querySelectorAll('.print\\:hidden');
-      printHiddenElements.forEach((el) => {
-        (el as HTMLElement).style.display = 'none';
-      });
-
       // Generate canvas from HTML
       const canvas = await html2canvas(element, {
         scale: 2, // Higher quality
@@ -39,11 +34,20 @@ export function usePdfDownload() {
         allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
-      });
+        onclone: (clonedDocument) => {
+          const clonedElement = clonedDocument.getElementById(elementId);
+          if (!(clonedElement instanceof HTMLElement)) {
+            return;
+          }
 
-      // Restore print:hidden elements
-      printHiddenElements.forEach((el) => {
-        (el as HTMLElement).style.display = '';
+          clonedElement
+            .querySelectorAll<HTMLElement>('.print\\:hidden')
+            .forEach((clonedNode) => {
+              clonedNode.style.display = 'none';
+            });
+
+          sanitizePdfCloneColors(element, clonedElement);
+        },
       });
 
       // Calculate PDF dimensions (A4)

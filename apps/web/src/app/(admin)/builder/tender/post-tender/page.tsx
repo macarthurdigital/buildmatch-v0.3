@@ -32,10 +32,10 @@ const PRICING_TYPES = [
 ];
 
 const PAYMENT_TERMS = [
-  { value: '7', label: '7 days' },
   { value: '14', label: '14 days' },
   { value: '30', label: '30 days' },
-  { value: '30+', label: '30+ days (details required)' },
+  { value: '45', label: '45 days' },
+  { value: '60', label: '60 days' },
 ];
 
 const AU_STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];

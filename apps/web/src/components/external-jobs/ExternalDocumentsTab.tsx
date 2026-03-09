@@ -58,6 +58,7 @@ import { validateFile } from "@/lib/fileValidation";
 import { useCreateExternalDocument, useDeleteExternalDocument } from "@/hooks/useExternalJobs";
 import { getSignedUrlForPath } from "@/hooks/useSignedUrlCached";
 import { usePdfDownload } from "@/hooks/usePdfDownload";
+import { pdfExportStyles } from "@/lib/pdfExport";
 import { toast } from "sonner";
 
 const BUCKET = "external-job-files";
@@ -96,17 +97,18 @@ function DocumentListPdfSection({
 	return (
 		<div
 			id={id}
-			className="sr-only bg-white p-8 text-black"
+			className="p-8"
+			style={{ ...pdfExportStyles.hidden, ...pdfExportStyles.root }}
 			aria-hidden
 		>
 			<div className="space-y-4">
 				<h2 className="text-xl font-bold">{title}</h2>
-				<p className="text-sm text-gray-500">
+				<p className="text-sm" style={pdfExportStyles.mutedText}>
 					Generated: {format(new Date(), "dd MMM yyyy")} • {documents.length} item(s)
 				</p>
 				<table className="w-full border-collapse text-sm">
 					<thead>
-						<tr className="border-b border-gray-300">
+						<tr className="border-b" style={pdfExportStyles.headerBorder}>
 							<th className="text-left py-2 font-semibold">Name</th>
 							<th className="text-left py-2 font-semibold">Category</th>
 							<th className="text-right py-2 font-semibold">Size</th>
@@ -115,13 +117,15 @@ function DocumentListPdfSection({
 					</thead>
 					<tbody>
 						{documents.map((doc) => (
-							<tr key={doc.id} className="border-b border-gray-100">
+							<tr key={doc.id} className="border-b" style={pdfExportStyles.rowBorder}>
 								<td className="py-2 font-medium">{doc.name}</td>
-								<td className="py-2 text-gray-700">{doc.category ?? "—"}</td>
+								<td className="py-2" style={pdfExportStyles.bodyText}>
+									{doc.category ?? "—"}
+								</td>
 								<td className="py-2 text-right">
 									{formatFileSize(doc.file_size)}
 								</td>
-								<td className="py-2 text-gray-600">
+								<td className="py-2" style={pdfExportStyles.subtleText}>
 									{format(new Date(doc.created_at), "dd MMM yyyy")}
 								</td>
 							</tr>

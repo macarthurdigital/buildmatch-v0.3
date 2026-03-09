@@ -18,6 +18,10 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { validateFile } from '@/lib/fileValidation';
+import {
+  buildProjectInvoiceStoragePath,
+  type ProjectInvoiceUploadMode,
+} from '@/lib/invoices/project-invoice-storage';
 
 interface DiaryEntry {
   id: string;
@@ -56,14 +60,21 @@ interface ProjectInvoice {
 
 interface SubcontractorInvoicesTabProps {
   projectId: string;
+  jobId?: string;
+  uploadMode?: ProjectInvoiceUploadMode;
 }
 
-export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInvoicesTabProps) {
-  const { profile } = useAuth();
+export default function SubcontractorInvoicesTab({
+  projectId,
+  jobId,
+  uploadMode = 'builder',
+}: SubcontractorInvoicesTabProps) {
+  const { profile, user } = useAuth();
   const queryClient = useQueryClient();
   const { data: invoices = [], isLoading: loading } = useProjectInvoices(projectId);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const isSubcontractorUpload = uploadMode === 'subcontractor';
   
   // Form state
   const [description, setDescription] = useState('');
@@ -142,8 +153,23 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
       setOcrScanning(true);
       try {
         const fileExt = file.name.split('.').pop();
-        // First segment MUST be projectId for storage RLS to allow upload
-        const tempPath = `${projectId}/ocr-temp/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+        if (!fileExt) {
+          toast.error('Invalid file type');
+          return;
+        }
+        if (!profile) {
+          toast.error('You must be signed in to upload invoices');
+          return;
+        }
+
+        const tempPath = buildProjectInvoiceStoragePath({
+          fileExt,
+          projectId,
+          uploadMode,
+          actorProfileId: profile.id,
+          actorUserId: user?.id,
+          isTemp: true,
+        });
 
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from('project-invoices')
@@ -202,13 +228,28 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
       toast.error('Please fill in all required fields');
       return;
     }
+    if (isSubcontractorUpload && !jobId) {
+      toast.error('This invoice must be linked to a job');
+      return;
+    }
 
     setUploading(true);
 
     try {
       // Upload file to storage
       const fileExt = selectedFile.name.split('.').pop();
-      const fileName = `${projectId}/${profile.id}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+      if (!fileExt) {
+        toast.error('Invalid file type');
+        return;
+      }
+
+      const fileName = buildProjectInvoiceStoragePath({
+        fileExt,
+        projectId,
+        uploadMode,
+        actorProfileId: profile.id,
+        actorUserId: user?.id,
+      });
 
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('project-invoices')
@@ -226,8 +267,9 @@ export default function SubcontractorInvoicesTab({ projectId }: SubcontractorInv
         .from('project_invoices')
         .insert({
           project_id: projectId,
+          job_id: isSubcontractorUpload ? jobId ?? null : null,
           uploaded_by: profile.id,
-          subcontractor_id: null, // Builder uploading on behalf
+          subcontractor_id: isSubcontractorUpload ? profile.id : null,
           description,
           amount: parseFloat(amount),
           invoice_date: invoiceDate,

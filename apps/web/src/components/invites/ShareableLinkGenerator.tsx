@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
-import { Copy, Link2, Loader2, RefreshCw } from 'lucide-react';
+import { Copy, Link2, Loader2 } from 'lucide-react';
 
 interface ShareableLinkGeneratorProps {
   inviteType: 'job' | 'tender';
@@ -27,7 +27,7 @@ export default function ShareableLinkGenerator({ inviteType, jobId, tenderId }: 
     if (!profile) return;
     setLoading(true);
     try {
-      let query = supabase
+      let query = (supabase as any)
         .from('shareable_invites')
         .select('invite_token')
         .eq('invite_type', inviteType)
@@ -56,7 +56,7 @@ export default function ShareableLinkGenerator({ inviteType, jobId, tenderId }: 
       if (inviteType === 'job') insertData.job_id = jobId;
       if (inviteType === 'tender') insertData.tender_id = tenderId;
 
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('shareable_invites')
         .insert(insertData)
         .select('invite_token')
@@ -73,7 +73,8 @@ export default function ShareableLinkGenerator({ inviteType, jobId, tenderId }: 
     }
   };
 
-  const inviteUrl = inviteToken ? `${window.location.origin}/invite/${inviteToken}` : '';
+  const invitePath = inviteType === 'tender' ? `/tender-invite/${inviteToken}` : `/invite/${inviteToken}`;
+  const inviteUrl = inviteToken ? `${window.location.origin}${invitePath}` : '';
 
   const copyLink = () => {
     navigator.clipboard.writeText(inviteUrl);

@@ -69,6 +69,7 @@ export default function EventDetailSheet({
   const getJobId = (): string | null => {
     if (event.type === 'job_start') return data.id;
     if (event.type === 'site_visit') return data.job_id;
+    if (event.type === 'diary') return data.job_id ?? null;
     if (event.type === 'external_job_start') return data.id;
     if (event.type === 'external_time_log') return data.external_job_id;
     if ((event.type === 'custom' || event.type === 'delivery') && data.job_id) return data.job_id;
@@ -237,6 +238,12 @@ export default function EventDetailSheet({
 
           {event.type === 'diary' && (
             <>
+              {data.job?.title && (
+                <div className={detailRow}>
+                  <Briefcase className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="font-medium">{data.job.title}</span>
+                </div>
+              )}
               {data.weather_conditions && (
                 <div className="mt-4 rounded-lg bg-muted p-4 text-sm">
                   <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Weather</p>

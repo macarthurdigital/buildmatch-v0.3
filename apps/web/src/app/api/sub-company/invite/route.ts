@@ -4,6 +4,7 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import { getSiteUrl, sendTransactionalEmail } from "@/lib/email-server";
 import { assertSubCompanyAdmin } from "../lib/helpers";
 
 function randomInviteCode(): string {
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
 	try {
 		const { profile, admin } = await getAuthenticatedUser(req, {
 			requiredRole: "subcontractor",
+			selectFields: ["full_name"],
 		});
 
 		const body = await req.json().catch(() => ({}));
@@ -52,8 +54,45 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
+		const inviteWithCode = { ...invite, invite_code: inviteCode };
+		if (!invite.claim_token) {
+			console.error("Created sub_company_invite missing claim_token:", invite.id);
+			return NextResponse.json({
+				invite: inviteWithCode,
+				emailSent: false,
+				emailError: "Invite signup link was unavailable. Share the signup link manually.",
+			});
+		}
+
+		const baseUrl = getSiteUrl().replace(/\/$/, "");
+		const inviteLink = `${baseUrl}/join-sub-company?token=${invite.claim_token}`;
+
+		const { data: company } = await admin
+			.from("sub_companies")
+			.select("name")
+			.eq("id", companyId)
+			.maybeSingle();
+
+		const companyName = (company as { name?: string } | null)?.name ?? "your company";
+		const toEmail = invite.invited_email;
+		const name = toEmail.split("@")[0] || "there";
+
+		const emailResult = await sendTransactionalEmail({
+			type: "company_invite",
+			to: toEmail,
+			name,
+			inviteLink,
+			companyName,
+			inviterName:
+				typeof profile.full_name === "string" ? profile.full_name : undefined,
+		});
+
 		return NextResponse.json({
-			invite: { ...invite, invite_code: inviteCode },
+			invite: inviteWithCode,
+			emailSent: emailResult.success,
+			emailError: emailResult.success
+				? null
+				: emailResult.error ?? "Failed to send invite email",
 		});
 	} catch (e) {
 		if (e instanceof NextResponse) return e;

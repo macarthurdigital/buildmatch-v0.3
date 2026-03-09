@@ -39,29 +39,21 @@ export default function SubcontractorTenders() {
   const fetchTenders = async () => {
     if (!profile) return;
     try {
-      // Get tenders I'm invited to
-      const { data: invites, error: invErr } = await (supabase as any)
-        .from('tender_invites')
-        .select('tender_id')
-        .eq('subcontractor_id', profile.id);
-
-      if (invErr) throw invErr;
-      const tenderIds = (invites || []).map((i: any) => i.tender_id);
-
-      if (tenderIds.length === 0) {
-        setTenders([]);
-        setLoading(false);
-        return;
-      }
-
-      // Fetch tender details with builder info
+      // RLS already limits tenders to ones this subcontractor can access
+      // via direct invites, claimed share links, or prior responses.
       const { data, error } = await (supabase as any)
         .from('tenders')
         .select('*, builder:profiles!tenders_builder_id_fkey(full_name, company_name)')
-        .in('id', tenderIds)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
+
+      const tenderIds = (data || []).map((t: any) => t.id);
+
+      if (tenderIds.length === 0) {
+        setTenders([]);
+        return;
+      }
 
       // Check which tenders I've already responded to
       const { data: responses } = await (supabase as any)

@@ -29,6 +29,7 @@ import { SubcontractorDocumentsTabContent } from "@/app/(admin)/subcontractor/jo
 import { SubcontractorTimeLogsSection } from "@/app/(admin)/subcontractor/jobs/[id]/SubcontractorTimeLogsSection";
 import SubcontractorInvoicesTab from "@/components/invoices/SubcontractorInvoicesTab";
 import JobInvoicesTab from "@/components/jobs/JobInvoicesTab";
+import { SubcontractorSiteDiaryTab } from "@/components/site-diary/SubcontractorSiteDiaryTab";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SubcontractorProjectDetailPage() {
@@ -222,20 +223,11 @@ export default function SubcontractorProjectDetailPage() {
 					</TabsList>
 
 					<TabsContent value="diary" className="mt-6">
-						<Card>
-							<CardContent className="py-12 text-center">
-								<BookOpen className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-								<p className="mb-4 text-muted-foreground">
-									Site diary is managed by the builder. View job details for
-									documents and activity.
-								</p>
-								<Button asChild variant="outline">
-									<Link href={`/subcontractor/jobs/${project.jobId}`}>
-										View Job Details
-									</Link>
-								</Button>
-							</CardContent>
-						</Card>
+						<SubcontractorSiteDiaryTab
+							jobId={project.jobId}
+							jobTitle={displayTitle}
+							ownerSubcontractorId={profile?.id}
+						/>
 					</TabsContent>
 
 					<TabsContent value="documents" className="mt-6">
@@ -302,6 +294,8 @@ export default function SubcontractorProjectDetailPage() {
 								{project.projectId ? (
 									<SubcontractorInvoicesTab
 										projectId={project.projectId}
+										jobId={project.jobId}
+										uploadMode="subcontractor"
 									/>
 								) : (
 									<Card>

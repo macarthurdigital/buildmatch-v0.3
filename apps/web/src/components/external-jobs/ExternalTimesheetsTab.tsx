@@ -50,6 +50,7 @@ import { ReceiptUploadField } from "@/components/time-tracking/ReceiptUploadFiel
 import { TimesheetExportDialog } from "@/components/time-tracking/TimesheetExportDialog";
 import { usePdfDownload } from "@/hooks/usePdfDownload";
 import { useAuthHeaders } from "@/hooks/useAuthHeaders";
+import { pdfExportStyles } from "@/lib/pdfExport";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -372,6 +373,7 @@ export function ExternalTimesheetsTab({
 
 	const totalApproved = timeLogs.reduce((s, l) => s + (l.total_amount ?? 0), 0);
 	const totalHours = timeLogs.reduce((s, l) => s + l.hours_worked, 0);
+	const subcontractorDisplayName = profile?.company_name || profile?.full_name || null;
 
 	return (
 		<div className="space-y-4">
@@ -711,49 +713,121 @@ export function ExternalTimesheetsTab({
 			{/* Hidden printable div for PDF export */}
 			<div
 				id="external-timesheet-pdf"
-				className="sr-only bg-white p-8 text-black"
+				className="p-8"
+				style={{ ...pdfExportStyles.hidden, ...pdfExportStyles.root }}
 				aria-hidden
 			>
-				<div className="space-y-4">
+				<div className="space-y-6">
+					{/* Header */}
 					<div>
 						<h2 className="text-xl font-bold">Timesheet</h2>
-						<p className="font-medium text-gray-700">{jobTitle}</p>
-						{clientName && (
-							<p className="text-sm text-gray-600">Client: {clientName}</p>
+						<p className="font-medium" style={pdfExportStyles.bodyText}>
+							{jobTitle}
+						</p>
+						{subcontractorDisplayName && (
+							<p className="text-sm" style={pdfExportStyles.subtleText}>
+								Subcontractor: {subcontractorDisplayName}
+							</p>
 						)}
-						<p className="text-sm text-gray-500">
+						{clientName && (
+							<p className="text-sm" style={pdfExportStyles.subtleText}>
+								Client: {clientName}
+							</p>
+						)}
+						<p className="text-sm" style={pdfExportStyles.mutedText}>
 							Generated: {format(new Date(), "dd MMM yyyy")}
 						</p>
 					</div>
-					<table className="w-full border-collapse text-sm">
-						<thead>
-							<tr className="border-b border-gray-300">
-								<th className="text-left py-2 font-semibold">Date</th>
-								<th className="text-left py-2 font-semibold">Description</th>
-								<th className="text-right py-2 font-semibold">Hours</th>
-								<th className="text-right py-2 font-semibold">Workers</th>
-								<th className="text-right py-2 font-semibold">Amount</th>
-							</tr>
-						</thead>
-						<tbody>
-							{timeLogs.map((log) => (
-								<tr key={log.id} className="border-b border-gray-100">
-									<td className="py-2">
-										{format(new Date(log.work_date + "T00:00:00"), "dd MMM yyyy")}
-									</td>
-									<td className="py-2 text-gray-700">
-										{log.description ?? "—"}
-									</td>
-									<td className="py-2 text-right">{log.hours_worked}</td>
-									<td className="py-2 text-right">{log.workers_count ?? 1}</td>
-									<td className="py-2 text-right">
+
+					{/* One card per log entry */}
+					{timeLogs.map((log) => {
+						const workers = Array.isArray(log.worker_details)
+							? (log.worker_details as { name?: string; rate?: number; hours?: number }[])
+							: [];
+						const materials = Array.isArray(log.material_items)
+							? (log.material_items as { description?: string; amount?: number }[])
+							: [];
+
+						return (
+							<div
+								key={log.id}
+								className="border rounded"
+								style={pdfExportStyles.panelBorder}
+							>
+								{/* Entry header row */}
+								<div
+									className="flex justify-between items-start p-3 border-b"
+									style={pdfExportStyles.headerBorder}
+								>
+									<div>
+										<p className="font-semibold text-sm">
+											{format(new Date(log.work_date + "T00:00:00"), "dd MMM yyyy")}
+										</p>
+										{log.description && (
+											<p className="text-sm mt-0.5" style={pdfExportStyles.bodyText}>
+												{log.description}
+											</p>
+										)}
+										<p className="text-sm mt-0.5" style={pdfExportStyles.mutedText}>
+											{(log.workers_count ?? 1) > 1
+												? `${log.workers_count} workers · ${log.hours_worked} hrs`
+												: `${log.hours_worked} hrs`}
+										</p>
+									</div>
+									<p className="font-bold text-sm">
 										${(log.total_amount ?? 0).toLocaleString()}
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-					<div className="flex justify-end border-t border-gray-200 pt-3">
+									</p>
+								</div>
+
+								{/* Labour breakdown */}
+								{workers.length > 0 && (
+									<div className="p-3 border-b" style={pdfExportStyles.rowBorder}>
+										<p
+											className="text-xs font-semibold uppercase tracking-wide mb-1"
+											style={pdfExportStyles.mutedText}
+										>
+											Labour
+										</p>
+										{workers.map((w, i) => (
+											<div key={i} className="flex justify-between text-sm py-0.5">
+												<span style={pdfExportStyles.bodyText}>
+													{w.name?.trim() || `Worker ${i + 1}`}: {w.hours}hrs × ${w.rate}/hr
+												</span>
+												<span style={pdfExportStyles.title}>
+													${((w.rate ?? 0) * (w.hours ?? 0)).toLocaleString()}
+												</span>
+											</div>
+										))}
+									</div>
+								)}
+
+								{/* Materials breakdown */}
+								{materials.length > 0 && (
+									<div className="p-3">
+										<p
+											className="text-xs font-semibold uppercase tracking-wide mb-1"
+											style={pdfExportStyles.mutedText}
+										>
+											Materials
+										</p>
+										{materials.map((m, i) => (
+											<div key={i} className="flex justify-between text-sm py-0.5">
+												<span style={pdfExportStyles.bodyText}>
+													{m.description || `Item ${i + 1}`}
+												</span>
+												<span style={pdfExportStyles.title}>
+													${(m.amount ?? 0).toLocaleString()}
+												</span>
+											</div>
+										))}
+									</div>
+								)}
+							</div>
+						);
+					})}
+
+					{/* Totals */}
+					<div className="flex justify-end border-t pt-3" style={pdfExportStyles.panelBorder}>
 						<div className="w-48 space-y-1 text-sm">
 							<div className="flex justify-between font-medium">
 								<span>Total hours:</span>

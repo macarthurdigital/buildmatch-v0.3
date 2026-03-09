@@ -349,6 +349,36 @@ export interface ExternalJobDiaryEntry {
   updated_at: string;
 }
 
+export interface SubSiteDiaryAttendee {
+  id: string;
+  diary_entry_id: string;
+  subcontractor_id: string | null;
+  name: string | null;
+  company: string | null;
+  trade: string | null;
+  notes: string | null;
+  arrival_time: string | null;
+  departure_time: string | null;
+  created_at: string;
+  updated_at: string;
+  subcontractor?: Pick<Profile, "id" | "full_name" | "company_name"> | null;
+}
+
+export interface SubSiteDiaryEntry {
+  id: string;
+  subcontractor_id: string;
+  job_id: string;
+  entry_date: string;
+  weather_conditions: string | null;
+  notes: string | null;
+  photos: string[];
+  created_by_profile_id: string;
+  created_at: string;
+  updated_at: string;
+  attendees?: SubSiteDiaryAttendee[];
+  job?: Pick<Job, "id" | "title" | "location"> | null;
+}
+
 export interface ExternalInvoice {
   id: string;
   external_job_id: string;
