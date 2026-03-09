@@ -295,7 +295,7 @@ export default function SubcontractorJobDetail() {
 							)}
 
 							<div className="grid gap-6 lg:grid-cols-3">
-					<div className="space-y-6 p-2 lg:col-span-2 lg:h-[calc(100vh-24rem)] lg:overflow-y-auto">
+					<div className="space-y-6 p-2 lg:col-span-2 ">
 						<SubcontractorJobOverviewCard
 							job={job}
 							signedImageUrls={signedImageUrls}
@@ -485,7 +485,7 @@ export default function SubcontractorJobDetail() {
 							/>
 						)}
 					</div>
-					<div className="space-y-6 py-2 lg:h-[calc(100vh-24rem)] lg:overflow-y-auto">
+					<div className="space-y-6 py-2 ">
 						<SubcontractorBidCard
 							job={job}
 							existingBid={existingBid}

@@ -204,27 +204,6 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
     );
   }
 
-  if (documents.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <FolderOpen className="h-5 w-5" />
-            Project Documents
-          </CardTitle>
-          <CardDescription>
-            Documents and contracts for this job will appear here
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground text-center py-4">
-            No documents yet. Contracts will be generated automatically when a bid is accepted.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
   // Group documents by type
   const grouped: Record<string, JobDocumentAssignment[]> = {};
   for (const tab of tabDefinitions) {
@@ -237,7 +216,7 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2">
           <FolderOpen className="h-5 w-5" />
-          Project Documents ({documents.length})
+          Project Documents{documents.length > 0 ? ` (${documents.length})` : ''}
         </CardTitle>
         <CardDescription>
           Documents from the project assigned to this job
