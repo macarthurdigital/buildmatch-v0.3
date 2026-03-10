@@ -2,7 +2,7 @@ export interface ProjectDocument {
   id: string;
   name: string;
   url: string;
-  type: 'plan' | 'schedule' | 'photo';
+  type: 'plan' | 'schedule' | 'photo' | 'receipt';
   uploaded_at: string;
   version?: number;
   supersedes_id?: string | null;
@@ -20,6 +20,7 @@ export interface BuilderProject {
   plans: ProjectDocument[];
   schedules: ProjectDocument[];
   photos: ProjectDocument[];
+  receipts: ProjectDocument[];
   status: 'active' | 'completed' | 'archived';
   budget?: number | null;
   created_at: string;

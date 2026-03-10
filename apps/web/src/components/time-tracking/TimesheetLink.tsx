@@ -5,9 +5,10 @@ import { supabase } from "@/integrations/supabase/client";
 
 interface TimesheetLinkProps {
 	timesheetUrl: string;
+	label?: string;
 }
 
-export function TimesheetLink({ timesheetUrl }: TimesheetLinkProps) {
+export function TimesheetLink({ timesheetUrl, label = "View Timesheet" }: TimesheetLinkProps) {
 	const [loading, setLoading] = useState(false);
 
 	const handleClick = async (e: React.MouseEvent) => {
@@ -19,27 +20,40 @@ export function TimesheetLink({ timesheetUrl }: TimesheetLinkProps) {
 			let bucket = "swms-documents";
 			let path = timesheetUrl;
 
-			// Check if it's a full Supabase URL
+			// Check if it's a full Supabase storage URL (public or signed)
 			const urlParts = timesheetUrl.match(
-				/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/,
+				/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/(.+?)(?:\?.*)?$/,
 			);
 			if (urlParts) {
 				bucket = urlParts[1];
-				path = urlParts[2];
+				path = decodeURIComponent(urlParts[2]);
 			} else if (timesheetUrl.startsWith("http")) {
-				// If it's an external URL, just open it
-				window.open(timesheetUrl, "_blank");
+				// If it's an external URL, open directly via link to avoid popup blockers
+				const link = document.createElement("a");
+				link.href = timesheetUrl;
+				link.target = "_blank";
+				link.rel = "noopener noreferrer";
+				document.body.appendChild(link);
+				link.click();
+				document.body.removeChild(link);
 				return;
 			}
 
 			const { data, error } = await supabase.storage
 				.from(bucket)
-				.createSignedUrl(decodeURIComponent(path), 3600);
+				.createSignedUrl(path, 3600);
 
 			if (error) throw error;
 
 			if (data?.signedUrl) {
-				window.open(data.signedUrl, "_blank");
+				// Use link element to avoid popup blockers
+				const link = document.createElement("a");
+				link.href = data.signedUrl;
+				link.target = "_blank";
+				link.rel = "noopener noreferrer";
+				document.body.appendChild(link);
+				link.click();
+				document.body.removeChild(link);
 			}
 		} catch (error) {
 			console.error("Error generating signed URL:", error);
@@ -51,6 +65,7 @@ export function TimesheetLink({ timesheetUrl }: TimesheetLinkProps) {
 
 	return (
 		<button
+			type="button"
 			onClick={handleClick}
 			disabled={loading}
 			className="mt-1 flex items-center gap-1 text-primary text-sm hover:underline disabled:opacity-50"
@@ -60,7 +75,7 @@ export function TimesheetLink({ timesheetUrl }: TimesheetLinkProps) {
 			) : (
 				<FileText className="h-3 w-3" />
 			)}
-			View Timesheet
+			{label}
 		</button>
 	);
 }

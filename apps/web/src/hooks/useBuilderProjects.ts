@@ -45,6 +45,9 @@ async function fetchBuilderProjects(
 		photos: (Array.isArray(project.photos)
 			? project.photos
 			: []) as unknown as ProjectDocument[],
+		receipts: (Array.isArray(project.receipts)
+			? project.receipts
+			: []) as unknown as ProjectDocument[],
 		jobs_count: countByProjectId[project.id] ?? 0,
 	})) as BuilderProjectWithCount[];
 }

@@ -85,7 +85,8 @@ export async function fetchBuilderJobDetail(
 			.from("time_logs")
 			.select("*")
 			.eq("job_id", jobId)
-			.order("work_date", { ascending: false }),
+			.order("work_date", { ascending: false })
+			.limit(2000),
 
 		supabase
 			.from("job_completion_requests")

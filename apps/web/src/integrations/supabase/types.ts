@@ -437,6 +437,7 @@ export type Database = {
           name: string
           photos: Json | null
           plans: Json | null
+          receipts: Json | null
           schedules: Json | null
           site_access_details: string | null
           state: string
@@ -453,6 +454,7 @@ export type Database = {
           name: string
           photos?: Json | null
           plans?: Json | null
+          receipts?: Json | null
           schedules?: Json | null
           site_access_details?: string | null
           state: string
@@ -469,6 +471,7 @@ export type Database = {
           name?: string
           photos?: Json | null
           plans?: Json | null
+          receipts?: Json | null
           schedules?: Json | null
           site_access_details?: string | null
           state?: string
@@ -2644,12 +2647,17 @@ export type Database = {
       time_logs: {
         Row: {
           approved_at: string | null
+          attachments: string[] | null
           bid_id: string
           created_at: string
           description: string | null
           hours_worked: number
           id: string
           job_id: string
+          material_items: Json | null
+          materials_margin_applied: number | null
+          rejection_notes: string | null
+          rejection_reason: string | null
           status: string
           subcontractor_id: string
           timesheet_url: string | null
@@ -2661,12 +2669,17 @@ export type Database = {
         }
         Insert: {
           approved_at?: string | null
+          attachments?: string[] | null
           bid_id: string
           created_at?: string
           description?: string | null
           hours_worked: number
           id?: string
           job_id: string
+          material_items?: Json | null
+          materials_margin_applied?: number | null
+          rejection_notes?: string | null
+          rejection_reason?: string | null
           status?: string
           subcontractor_id: string
           timesheet_url?: string | null
@@ -2678,12 +2691,17 @@ export type Database = {
         }
         Update: {
           approved_at?: string | null
+          attachments?: string[] | null
           bid_id?: string
           created_at?: string
           description?: string | null
           hours_worked?: number
           id?: string
           job_id?: string
+          material_items?: Json | null
+          materials_margin_applied?: number | null
+          rejection_notes?: string | null
+          rejection_reason?: string | null
           status?: string
           subcontractor_id?: string
           timesheet_url?: string | null

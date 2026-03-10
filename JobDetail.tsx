@@ -164,12 +164,13 @@ export default function BuilderJobDetail() {
 
       if (visitsData) setSiteVisits(visitsData as unknown as SiteVisitWithSubcontractor[]);
 
-      // Fetch time logs for hourly jobs
+      // Fetch time logs for hourly jobs (all entries for this job)
       const { data: timeLogsData } = await supabase
         .from('time_logs')
         .select('*')
         .eq('job_id', id)
-        .order('work_date', { ascending: false });
+        .order('work_date', { ascending: false })
+        .limit(2000);
 
       if (timeLogsData) setTimeLogs(timeLogsData as TimeLog[]);
 

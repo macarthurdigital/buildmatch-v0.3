@@ -242,6 +242,11 @@ export function HourlyJobSection({
 				logs={timeLogs}
 				hourlyRate={hourlyRate}
 				userType="builder"
+				marginPercent={
+					acceptedBid?.pricing_type === "cost_plus"
+						? (acceptedBid?.margin_percent ?? null)
+						: null
+				}
 				onApprove={onApproveTimeLog}
 				onReject={onRejectTimeLog}
 				loading={processingTimeLog}

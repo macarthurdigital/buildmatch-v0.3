@@ -17,6 +17,7 @@ import {
 	calculateGST,
 } from "@/lib/gst";
 import { logger } from "@/lib/logger";
+import { calculateTimeLogTotal } from "@/lib/time-log-types";
 import {
 	createNotification,
 	getUserIdFromProfileId,
@@ -313,7 +314,8 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 								.from("time_logs")
 								.select("*")
 								.eq("bid_id", bid.id as string)
-								.order("work_date", { ascending: false });
+								.order("work_date", { ascending: false })
+								.limit(2000);
 							if (timeLogsData) setTimeLogs(timeLogsData as TimeLog[]);
 
 							const { data: completionData } = await supabase
@@ -1316,26 +1318,34 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 				}
 
 				let totalHours = data.hours_worked;
-				let totalAmount = data.total_amount || 0;
-				let workerDetailsJson: { id: string; rate: number; hours: number }[] | null = null;
+				let labourAmount = data.total_amount || 0;
+				let workerDetailsJson: { id: string; name?: string; rate: number; hours: number }[] | null = null;
 				let workersCount = data.workers_count;
 				if (data.worker_details && data.worker_details.length > 0) {
 					totalHours = data.worker_details.reduce(
 						(sum, w) => sum + (Number.parseFloat(w.hours) || 0),
 						0,
 					);
-					totalAmount = data.worker_details.reduce((sum, w) => {
+					labourAmount = data.worker_details.reduce((sum, w) => {
 						const rate = Number.parseFloat(w.rate) || 0;
 						const hours = Number.parseFloat(w.hours) || 0;
 						return sum + rate * hours;
 					}, 0);
 					workerDetailsJson = data.worker_details.map((w) => ({
 						id: w.id,
+						...(typeof (w as { name?: string }).name === "string" && (w as { name: string }).name.trim() !== ""
+							? { name: (w as { name: string }).name.trim() }
+							: {}),
 						rate: Number.parseFloat(w.rate) || 0,
 						hours: Number.parseFloat(w.hours) || 0,
 					}));
 					workersCount = workerDetailsJson.length;
 				}
+				const totalAmount = calculateTimeLogTotal({
+					labourTotal: labourAmount,
+					materialItems: data.material_items ?? [],
+					materialsMarginApplied: data.materials_margin_applied ?? 0,
+				});
 				const { data: pendingSameDay, error: pendingFetchError } = await supabase
 					.from("time_logs")
 					.select("id, created_at")
