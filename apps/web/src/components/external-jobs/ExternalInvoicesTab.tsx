@@ -588,6 +588,7 @@ export function ExternalInvoicesTab({
 										total={Number(previewInvoice.total_inc_gst)}
 										gstIncluded={(previewInvoice.gst_amount ?? 0) > 0}
 										showMargin={false}
+										alwaysShowGst
 									/>
 								</div>
 							</div>

@@ -26,6 +26,8 @@ export interface InvoiceTotalsProps {
 	showMargin?: boolean;
 	/** Apply reference PDF styling (muted labels, bold final line, thin top border, fixed width) */
 	useReferenceStyles?: boolean;
+	/** When true, always show the GST row (e.g. $0.00) so preview matches PDF layout */
+	alwaysShowGst?: boolean;
 }
 
 function formatAud(value: number): string {
@@ -44,9 +46,11 @@ export function InvoiceTotals({
 	gstIncluded = false,
 	showMargin = true,
 	useReferenceStyles = false,
+	alwaysShowGst = false,
 }: InvoiceTotalsProps) {
-	const showGst = gstIncluded && gstAmount > 0;
-	const totalLabel = showGst
+	const showGst = (gstIncluded && gstAmount > 0) || alwaysShowGst;
+	const hasGst = gstIncluded && gstAmount > 0;
+	const totalLabel = hasGst
 		? showMargin
 			? TOTAL_DUE_LABEL
 			: TOTAL_INC_GST_LABEL

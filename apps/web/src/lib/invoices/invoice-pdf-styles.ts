@@ -53,7 +53,7 @@ export const invoicePdfSpacing = {
 	/** Vertical gap between sections (header → table → totals) - reference ~24px */
 	sectionGap: 24,
 	/** Table row height */
-	tableRowHeight: 44,
+	tableRowHeight: 24,
 	/** Table header padding - reference ~12px */
 	tableHeaderPadding: 12,
 	/** Gap between totals rows - reference 4-6px */
