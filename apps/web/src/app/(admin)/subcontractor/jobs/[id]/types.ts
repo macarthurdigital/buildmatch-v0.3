@@ -56,7 +56,7 @@ export interface SubcontractorTimeLogsSectionProps {
 		description: string;
 		timesheet_file?: File;
 		total_amount?: number;
-		worker_details?: { id: string; rate: string; hours: string }[];
+		worker_details?: { id: string; name?: string; rate: string; hours: string }[];
 		material_items?: MaterialItem[];
 		materials_margin_applied?: number;
 		receipt_files?: File[];

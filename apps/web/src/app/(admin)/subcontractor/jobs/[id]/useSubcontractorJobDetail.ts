@@ -1318,7 +1318,7 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 
 				let totalHours = data.hours_worked;
 				let labourAmount = data.total_amount || 0;
-				let workerDetailsJson: { id: string; rate: number; hours: number }[] | null = null;
+				let workerDetailsJson: { id: string; name?: string; rate: number; hours: number }[] | null = null;
 				let workersCount = data.workers_count;
 				if (data.worker_details && data.worker_details.length > 0) {
 					totalHours = data.worker_details.reduce(
@@ -1332,6 +1332,9 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 					}, 0);
 					workerDetailsJson = data.worker_details.map((w) => ({
 						id: w.id,
+						...(typeof (w as { name?: string }).name === "string" && (w as { name: string }).name.trim() !== ""
+							? { name: (w as { name: string }).name.trim() }
+							: {}),
 						rate: Number.parseFloat(w.rate) || 0,
 						hours: Number.parseFloat(w.hours) || 0,
 					}));

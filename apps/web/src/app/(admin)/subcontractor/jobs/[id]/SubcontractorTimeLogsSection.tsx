@@ -114,9 +114,19 @@ export function SubcontractorTimeLogsSection({
 				logs={timeLogs}
 				hourlyRate={hourlyRate}
 				userType="subcontractor"
+				marginPercent={
+					existingBid?.pricing_type === "cost_plus"
+						? (existingBid?.margin_percent ?? null)
+						: null
+				}
 			/>
 			<TimeLogForm
 				hourlyRate={hourlyRate}
+				marginPercent={
+					existingBid?.pricing_type === "cost_plus"
+						? (existingBid?.margin_percent ?? null)
+						: null
+				}
 				onSubmit={onSubmitTimeLog}
 				loading={submittingTimeLog}
 			/>

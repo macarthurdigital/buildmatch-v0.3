@@ -3,6 +3,7 @@ import {
 	Calendar as CalendarIcon,
 	Clock,
 	FileText,
+	Package,
 	Plus,
 	Trash2,
 	Upload,
@@ -32,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { getFileTypeDescription, validateFile } from "@/lib/fileValidation";
 import { cn } from "@/lib/utils";
+import { getCommissionRate } from "@/lib/commission";
 import type { MaterialItem } from "@/lib/time-log-types";
 import {
 	calculateMaterialsTotal,
@@ -43,12 +45,15 @@ import { ReceiptUploadField } from "./ReceiptUploadField";
 
 interface WorkerEntry {
 	id: string;
+	name: string;
 	rate: string;
 	hours: string;
 }
 
 interface TimeLogFormProps {
 	hourlyRate: number;
+	marginPercent?: number | null;
+	commissionRate?: number | null;
 	onSubmit: (data: {
 		hours_worked: number;
 		workers_count: number;
@@ -66,6 +71,8 @@ interface TimeLogFormProps {
 
 export default function TimeLogForm({
 	hourlyRate,
+	marginPercent,
+	commissionRate,
 	onSubmit,
 	loading = false,
 }: TimeLogFormProps) {
@@ -75,7 +82,7 @@ export default function TimeLogForm({
 
 	// Detailed mode state
 	const [workerEntries, setWorkerEntries] = useState<WorkerEntry[]>([
-		{ id: "1", rate: hourlyRate.toString(), hours: "" },
+		{ id: "1", name: "", rate: hourlyRate.toString(), hours: "" },
 	]);
 
 	// Total mode state
@@ -93,7 +100,7 @@ export default function TimeLogForm({
 		if (workerEntries.length < 10) {
 			setWorkerEntries([
 				...workerEntries,
-				{ id: Date.now().toString(), rate: hourlyRate.toString(), hours: "" },
+				{ id: Date.now().toString(), name: "", rate: hourlyRate.toString(), hours: "" },
 			]);
 		}
 	};
@@ -104,7 +111,7 @@ export default function TimeLogForm({
 		}
 	};
 
-	const updateWorker = (id: string, field: "rate" | "hours", value: string) => {
+	const updateWorker = (id: string, field: "name" | "rate" | "hours", value: string) => {
 		setWorkerEntries(
 			workerEntries.map((w) => (w.id === id ? { ...w, [field]: value } : w)),
 		);
@@ -188,7 +195,7 @@ export default function TimeLogForm({
 			}
 
 			// Reset form
-			setWorkerEntries([{ id: "1", rate: hourlyRate.toString(), hours: "" }]);
+			setWorkerEntries([{ id: "1", name: "", rate: hourlyRate.toString(), hours: "" }]);
 			setTotalAmount("");
 			setWorkDate(new Date());
 			setDescription("");
@@ -211,7 +218,7 @@ export default function TimeLogForm({
 					Log Time
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[500px]">
+			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[520px]">
 				<DialogHeader>
 					<DialogTitle>Log Time Worked</DialogTitle>
 					<DialogDescription>
@@ -300,105 +307,56 @@ export default function TimeLogForm({
 								{workerEntries.map((worker, index) => (
 									<div
 										key={worker.id}
-										className="flex items-center gap-2 rounded-lg bg-secondary/30 p-2"
+										className="flex flex-col gap-2 rounded-lg bg-secondary/30 p-2"
 									>
-										<span className="w-16 shrink-0 text-muted-foreground text-xs">
-											Worker {index + 1}
-										</span>
-										<div className="grid flex-1 grid-cols-2 gap-2">
-											<div>
-												<Input
-													type="number"
-													placeholder="$/hr"
-													value={worker.rate}
-													onChange={(e) =>
-														updateWorker(worker.id, "rate", e.target.value)
-													}
-													className="h-8 text-sm"
-													min="1"
-												/>
-											</div>
-											<div>
-												<Input
-													type="number"
-													placeholder="Hours"
-													value={worker.hours}
-													onChange={(e) =>
-														updateWorker(worker.id, "hours", e.target.value)
-													}
-													className="h-8 text-sm"
-													min="0.5"
-													step="0.5"
-												/>
-											</div>
+										<div className="flex items-center gap-2">
+											<Input
+												type="text"
+												placeholder={`Worker ${index + 1} name (optional)`}
+												value={worker.name}
+												onChange={(e) =>
+													updateWorker(worker.id, "name", e.target.value)
+												}
+												className="h-8 flex-1 text-sm"
+											/>
+											{workerEntries.length > 1 && (
+												<Button
+													type="button"
+													variant="ghost"
+													size="sm"
+													onClick={() => removeWorker(worker.id)}
+													className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+												>
+													<Trash2 className="h-4 w-4" />
+												</Button>
+											)}
 										</div>
-										{workerEntries.length > 1 && (
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => removeWorker(worker.id)}
-												className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-											>
-												<Trash2 className="h-4 w-4" />
-											</Button>
-										)}
+										<div className="grid grid-cols-2 gap-2">
+											<Input
+												type="number"
+												placeholder="$/hr"
+												value={worker.rate}
+												onChange={(e) =>
+													updateWorker(worker.id, "rate", e.target.value)
+												}
+												className="h-8 text-sm"
+												min={1}
+											/>
+											<Input
+												type="number"
+												placeholder="Hours"
+												value={worker.hours}
+												onChange={(e) =>
+													updateWorker(worker.id, "hours", e.target.value)
+												}
+												className="h-8 text-sm"
+												min={0.5}
+												step={0.5}
+											/>
+										</div>
 									</div>
 								))}
 							</div>
-
-							{/* Detailed Total */}
-							{isDetailedValid() && (
-								<div className="rounded-lg border border-primary/20 bg-primary/10 p-3">
-									<div className="space-y-1 text-sm">
-										{workerEntries.map((worker, index) => {
-											const rate = Number.parseFloat(worker.rate) || 0;
-											const hours = Number.parseFloat(worker.hours) || 0;
-											return (
-												<div
-													key={worker.id}
-													className="flex justify-between text-muted-foreground"
-												>
-													<span>
-														Worker {index + 1}: {hours}hrs × ${rate}/hr
-													</span>
-													<span>${(rate * hours).toLocaleString()}</span>
-												</div>
-											);
-										})}
-										{(materialItems.some((m) => m.amount > 0 || m.description.trim() !== "") ||
-											sanitizeMarginPercent(materialsMarginApplied) > 0) && (
-											<>
-												<div className="flex justify-between border-primary/20 border-t pt-1 text-muted-foreground">
-													<span>Labour</span>
-													<span>${calculateDetailedTotal().toLocaleString()}</span>
-												</div>
-												<div className="flex justify-between text-muted-foreground">
-													<span>Materials + margin</span>
-													<span>
-														$
-														{calculateMaterialsTotal(
-															materialItems,
-															sanitizeMarginPercent(materialsMarginApplied),
-														).toLocaleString()}
-													</span>
-												</div>
-											</>
-										)}
-										<div className="flex justify-between border-primary/20 border-t pt-1 font-medium text-foreground">
-											<span>Total</span>
-											<span>
-												$
-												{calculateTimeLogTotal({
-													labourTotal: calculateDetailedTotal(),
-													materialItems,
-													materialsMarginApplied: sanitizeMarginPercent(materialsMarginApplied),
-												}).toLocaleString()}
-											</span>
-										</div>
-									</div>
-								</div>
-							)}
 						</>
 					) : (
 						<>
@@ -418,45 +376,6 @@ export default function TimeLogForm({
 									verification
 								</p>
 							</div>
-
-							{Number.parseFloat(totalAmount) > 0 && (
-								<div className="rounded-lg border border-primary/20 bg-primary/10 p-3">
-									<div className="space-y-1 text-sm">
-										<div className="flex justify-between text-muted-foreground">
-											<span>Labour (entered)</span>
-											<span>
-												${Number.parseFloat(totalAmount).toLocaleString()}
-											</span>
-										</div>
-										{(materialItems.some((m) => m.amount > 0 || m.description.trim() !== "") ||
-											sanitizeMarginPercent(materialsMarginApplied) > 0) && (
-											<div className="flex justify-between text-muted-foreground">
-												<span>Materials + margin</span>
-												<span>
-													$
-													{calculateMaterialsTotal(
-														materialItems,
-														sanitizeMarginPercent(materialsMarginApplied),
-													).toLocaleString()}
-												</span>
-											</div>
-										)}
-										<div className="flex justify-between border-primary/20 border-t pt-1 font-medium text-foreground">
-											<span>Total</span>
-											<span>
-												$
-												{(
-													Number.parseFloat(totalAmount) +
-													calculateMaterialsTotal(
-														materialItems,
-														sanitizeMarginPercent(materialsMarginApplied),
-													)
-												).toLocaleString()}
-											</span>
-										</div>
-									</div>
-								</div>
-							)}
 						</>
 					)}
 
@@ -471,11 +390,23 @@ export default function TimeLogForm({
 						/>
 					</div>
 
-					<MaterialItemsField
-						value={materialItems}
-						onChange={setMaterialItems}
-						disabled={loading || localSubmitting}
-					/>
+					<div className="space-y-2">
+						<div className="flex items-center gap-2">
+							<Package className="h-4 w-4 text-muted-foreground" />
+							<Label>Materials & Other Costs</Label>
+							<span className="text-muted-foreground text-xs">(optional)</span>
+						</div>
+						<p className="text-muted-foreground text-xs italic">
+							Add materials, equipment hire, or other reimbursable costs with receipts.
+						</p>
+					</div>
+					<div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2">
+						<MaterialItemsField
+							value={materialItems}
+							onChange={setMaterialItems}
+							disabled={loading || localSubmitting}
+						/>
+					</div>
 					<div className="space-y-2">
 						<Label htmlFor="materials_margin">Materials margin (%)</Label>
 						<Input
@@ -489,6 +420,121 @@ export default function TimeLogForm({
 							disabled={loading || localSubmitting}
 						/>
 					</div>
+
+					{/* Combined total: shown after labour + materials so the price reflects everything */}
+					{((entryMode === "detailed" && isDetailedValid()) ||
+						(entryMode === "total" && Number.parseFloat(totalAmount) > 0)) && (
+						<div className="rounded-lg border border-primary/20 bg-primary/10 p-3">
+							<div className="space-y-1 text-sm">
+								{entryMode === "detailed" &&
+									workerEntries.map((worker, index) => {
+										const rate = Number.parseFloat(worker.rate) || 0;
+										const hours = Number.parseFloat(worker.hours) || 0;
+										const displayName = worker.name.trim() || `Worker ${index + 1}`;
+										return (
+											<div
+												key={worker.id}
+												className="flex justify-between text-muted-foreground"
+											>
+												<span>
+													{displayName}: {hours}hrs × ${rate}/hr
+												</span>
+												<span>${(rate * hours).toLocaleString()}</span>
+											</div>
+										);
+									})}
+								{entryMode === "total" && (
+									<div className="flex justify-between text-muted-foreground">
+										<span>Labour (entered)</span>
+										<span>
+											${Number.parseFloat(totalAmount).toLocaleString()}
+										</span>
+									</div>
+								)}
+								{(materialItems.some((m) => m.amount > 0 || m.description.trim() !== "") ||
+									sanitizeMarginPercent(materialsMarginApplied) > 0) && (
+									<>
+										{entryMode === "detailed" && (
+											<div className="flex justify-between border-primary/20 border-t pt-1 text-muted-foreground">
+												<span>Labour</span>
+												<span>
+													$
+													{(entryMode === "detailed"
+														? calculateDetailedTotal()
+														: Number.parseFloat(totalAmount) || 0
+													).toLocaleString()}
+												</span>
+											</div>
+										)}
+										<div className="flex justify-between text-muted-foreground">
+											<span>Materials + margin</span>
+											<span>
+												$
+												{calculateMaterialsTotal(
+													materialItems,
+													sanitizeMarginPercent(materialsMarginApplied),
+												).toLocaleString()}
+											</span>
+										</div>
+									</>
+								)}
+								<div className="flex justify-between border-primary/20 border-t pt-1 font-medium text-foreground">
+									<span>Total</span>
+									<span>
+										$
+										{(entryMode === "detailed"
+											? calculateTimeLogTotal({
+													labourTotal: calculateDetailedTotal(),
+													materialItems,
+													materialsMarginApplied: sanitizeMarginPercent(materialsMarginApplied),
+												})
+											: Number.parseFloat(totalAmount) +
+												calculateMaterialsTotal(
+													materialItems,
+													sanitizeMarginPercent(materialsMarginApplied),
+												)
+										).toLocaleString()}
+									</span>
+								</div>
+								{(marginPercent != null || commissionRate != null) &&
+									(() => {
+										const grandTotal =
+											entryMode === "detailed"
+												? calculateTimeLogTotal({
+														labourTotal: calculateDetailedTotal(),
+														materialItems,
+														materialsMarginApplied: sanitizeMarginPercent(materialsMarginApplied),
+													})
+												: Number.parseFloat(totalAmount) +
+													calculateMaterialsTotal(
+														materialItems,
+														sanitizeMarginPercent(materialsMarginApplied),
+													);
+										if (grandTotal <= 0) return null;
+										const feeRate =
+											commissionRate ??
+											getCommissionRate({
+												amountExGst: grandTotal,
+												completedJobsWithBuilder: 0,
+											}).finalRate;
+										const feeAmount = grandTotal * feeRate;
+										const netPayout = grandTotal - feeAmount;
+										return (
+											<div className="mt-2 rounded border border-amber-500/20 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200">
+												BuildMatch platform fee ({(feeRate * 100).toFixed(1)}%):{" "}
+												<strong>
+													${feeAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+												</strong>{" "}
+												— your net payout:{" "}
+												<strong>
+													${netPayout.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+												</strong>
+											</div>
+										);
+									})()}
+							</div>
+						</div>
+					)}
 
 					<div className="space-y-2">
 						<Label>
@@ -516,22 +562,23 @@ export default function TimeLogForm({
 									id="timesheet-upload"
 									accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
 									className="hidden"
-									onChange={(e) => {
-										const file = e.target.files?.[0];
-										if (file) {
-											// SECURITY: Validate file type and size
-											const result = validateFile(file, "documents");
-											if (result.valid) {
-												setTimesheetFile(file);
-											} else {
-												toast({
-													title: "Invalid file",
-													description: result.error,
-													variant: "destructive",
-												});
-											}
+								onChange={(e) => {
+									const file = e.target.files?.[0];
+									if (file) {
+										// SECURITY: Validate file type and size
+										const result = validateFile(file, "documents");
+										if (result.valid) {
+											setTimesheetFile(file);
+										} else {
+											toast({
+												title: "Invalid file",
+												description: result.error,
+												variant: "destructive",
+											});
 										}
-									}}
+									}
+									e.target.value = "";
+								}}
 								/>
 								<label htmlFor="timesheet-upload" className="cursor-pointer">
 									<Upload className="mx-auto mb-1 h-6 w-6 text-muted-foreground" />

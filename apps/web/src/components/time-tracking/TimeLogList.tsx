@@ -23,47 +23,9 @@ import {
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { TimesheetLink } from "./TimesheetLink";
+import { REJECTION_REASON_LABELS } from "./TimeLogRejectDialog";
+import PaymentPolicyBlurb from "@/components/payments/PaymentPolicyBlurb";
 import type { MaterialItem } from "@/lib/time-log-types";
-import { FileText, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
-
-const SWMS_BUCKET = "swms-documents";
-
-/** Link that opens a storage path via signed URL (e.g. for receipts). */
-function AttachmentLink({ path, label }: { path: string; label: string }) {
-	const [loading, setLoading] = useState(false);
-	const handleClick = async (e: React.MouseEvent) => {
-		e.preventDefault();
-		setLoading(true);
-		try {
-			const { data, error } = await supabase.storage
-				.from(SWMS_BUCKET)
-				.createSignedUrl(decodeURIComponent(path), 3600);
-			if (error) throw error;
-			if (data?.signedUrl) window.open(data.signedUrl, "_blank");
-		} catch {
-			toast.error("Unable to open file. Please try again.");
-		} finally {
-			setLoading(false);
-		}
-	};
-	return (
-		<button
-			type="button"
-			onClick={handleClick}
-			disabled={loading}
-			className="mt-1 flex items-center gap-1 text-primary text-sm hover:underline disabled:opacity-50"
-		>
-			{loading ? (
-				<Loader2 className="h-3 w-3 animate-spin" />
-			) : (
-				<FileText className="h-3 w-3" />
-			)}
-			{label}
-		</button>
-	);
-}
 
 function parseMaterialItems(raw: unknown): MaterialItem[] {
 	if (!Array.isArray(raw)) return [];
@@ -81,6 +43,7 @@ function parseMaterialItems(raw: unknown): MaterialItem[] {
 
 export interface WorkerDetail {
 	id: string;
+	name?: string;
 	rate: number;
 	hours: number;
 }
@@ -106,12 +69,15 @@ export interface TimeLog {
 	materials_margin_applied?: number | null;
 	/** Storage paths for receipt/attachment files (internal job time logs) */
 	attachments?: string[] | null;
+	rejection_reason?: string | null;
+	rejection_notes?: string | null;
 }
 
 interface TimeLogListProps {
 	logs: TimeLog[];
 	hourlyRate: number;
 	userType: "builder" | "subcontractor";
+	marginPercent?: number | null;
 	onApprove?: (log: TimeLog) => void;
 	onReject?: (log: TimeLog) => void;
 	loading?: boolean;
@@ -139,6 +105,7 @@ export default function TimeLogList({
 	logs,
 	hourlyRate,
 	userType,
+	marginPercent,
 	onApprove,
 	onReject,
 	loading = false,
@@ -169,6 +136,7 @@ export default function TimeLogList({
 		const normalized = (log.worker_details as any[])
 			.map((w) => ({
 				id: String(w?.id ?? ""),
+				name: typeof w?.name === "string" && w.name.trim() !== "" ? w.name.trim() : undefined,
 				rate: Number(w?.rate ?? 0),
 				hours: Number(w?.hours ?? 0),
 			}))
@@ -192,6 +160,20 @@ export default function TimeLogList({
 
 	// Helper to calculate amount for a log (handles legacy data properly)
 	const getLogAmount = (log: TimeLog): number => {
+		const materials = parseMaterialItems(log.material_items);
+		const materialsTotal = materials.reduce((s, m) => s + m.amount, 0);
+		const marginPct = log.materials_margin_applied ?? 0;
+
+		// When marginPercent is provided and log has materials with margin, compute labour + materials + margin
+		if (marginPercent != null && materials.length > 0 && marginPct > 0) {
+			const workerDetails = parseWorkerDetails(log);
+			const labourTotal = workerDetails
+				? workerDetails.reduce((sum, w) => sum + w.rate * w.hours, 0)
+				: getLogHours(log) * hourlyRate;
+			const marginAmount = materialsTotal * (marginPct / 100);
+			return Math.round((labourTotal + materialsTotal + marginAmount) * 100) / 100;
+		}
+
 		// Use stored total_amount if available (new format)
 		if (log.total_amount != null) return log.total_amount;
 
@@ -202,7 +184,6 @@ export default function TimeLogList({
 		}
 
 		// For legacy data: hours_worked is the TOTAL hours across all workers
-		// (Note: old code incorrectly stored average, but we display based on what's stored)
 		return getLogHours(log) * hourlyRate;
 	};
 
@@ -223,7 +204,35 @@ export default function TimeLogList({
 		.filter((l) => l.status === "pending")
 		.reduce((sum, l) => sum + getLogHours(l), 0);
 
+	const hasOverdueLogs = logs.some(
+		(l) => l.status === "pending" && getDaysPending(l) >= 7,
+	);
+	const hasUrgentLogs = logs.some(
+		(l) =>
+			l.status === "pending" &&
+			getDaysPending(l) >= 5 &&
+			getDaysPending(l) < 7,
+	);
+
 	return (
+		<div className="space-y-4">
+			<PaymentPolicyBlurb paymentType="hourly" userType={userType} />
+			{userType === "builder" && hasUrgentLogs && !hasOverdueLogs && (
+				<div className="flex items-center gap-2 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
+					<Clock className="h-4 w-4 shrink-0 text-amber-600" />
+					<span>
+						<strong>Action Recommended:</strong> You have time logs approaching the 7-day deadline. Approve now to maintain your 5★ rating.
+					</span>
+				</div>
+			)}
+			{userType === "builder" && hasOverdueLogs && (
+				<div className="flex items-center gap-2 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
+					<AlertTriangle className="h-4 w-4 shrink-0" />
+					<span>
+						<strong>Overdue:</strong> You have time logs past the 7-day deadline. Your &quot;Pays on Time&quot; rating will be affected. Approve now to prevent further impact.
+					</span>
+				</div>
+			)}
 		<Card>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
@@ -253,8 +262,11 @@ export default function TimeLogList({
 
 							// Type guard for worker details
 							const workerDetails = parseWorkerDetails(log);
+							const materials = parseMaterialItems(log.material_items);
 							const hasWorkerDetails =
 								workerDetails && workerDetails.length > 0;
+							const hasExpandableDetails =
+								hasWorkerDetails || materials.length > 0;
 							const isExpanded = expandedLogId === log.id;
 							const displayHours = getLogHours(log);
 							const daysPending = getDaysPending(log);
@@ -315,65 +327,59 @@ export default function TimeLogList({
 															{daysPending}d pending
 														</Badge>
 													)}
-												{log.status === "pending" &&
-													userType === "subcontractor" &&
-													daysPending > 0 && (
-														<Badge
-															variant={isOverdue ? "destructive" : "outline"}
-															className="flex items-center gap-1"
-														>
-															{isOverdue && (
-																<AlertTriangle className="h-3 w-3" />
-															)}
-															{daysPending}d pending
-														</Badge>
-													)}
 											</div>
 											{log.description && (
 												<p className="text-muted-foreground text-sm">
 													{log.description}
 												</p>
 											)}
-											{log.timesheet_url && (
-												<TimesheetLink timesheetUrl={log.timesheet_url} />
+											{log.status === "rejected" && log.rejection_reason && (
+												<div className="mt-2 space-y-1 rounded-md border border-destructive/20 bg-destructive/10 p-2 text-sm">
+													<p className="font-medium text-destructive">
+														Rejected: {REJECTION_REASON_LABELS[log.rejection_reason] ?? log.rejection_reason}
+													</p>
+													{log.rejection_notes && (
+														<p className="text-muted-foreground">{log.rejection_notes}</p>
+													)}
+												</div>
 											)}
+											{log.attachments && log.attachments.length > 0 ? (
+												<div className="mt-1 flex flex-wrap gap-1">
+													{log.attachments.map((url, i) => (
+														<TimesheetLink
+															key={url}
+															timesheetUrl={url}
+															label={i === 0 ? "Timesheet" : `Attachment ${i}`}
+														/>
+													))}
+												</div>
+											) : log.timesheet_url ? (
+												<TimesheetLink timesheetUrl={log.timesheet_url} />
+											) : null}
 											{(() => {
-												const materials = parseMaterialItems(log.material_items);
-												const hasMaterials = materials.length > 0;
+												const materialsInline = parseMaterialItems(log.material_items);
+												const hasMaterials = materialsInline.length > 0;
 												const margin = log.materials_margin_applied ?? 0;
-												const attachmentPaths = Array.isArray(log.attachments)
-													? log.attachments
-													: [];
-												if (!hasMaterials && attachmentPaths.length === 0)
-													return null;
+												if (!hasMaterials) return null;
 												return (
-													<div className="mt-2 space-y-1">
-														{hasMaterials && (
-															<div className="rounded border border-border bg-muted/30 p-2 text-sm">
-																<p className="mb-1 font-medium">Materials</p>
-																{materials.map((m, i) => (
-																	<div
-																		key={i}
-																		className="flex justify-between text-muted-foreground"
-																	>
-																		<span>{m.description || "—"}</span>
-																		<span>${m.amount.toLocaleString()}</span>
-																	</div>
-																))}
-																{margin > 0 && (
-																	<p className="mt-1 text-muted-foreground text-xs">
-																		Margin: {margin}%
-																	</p>
-																)}
-															</div>
-														)}
-														{attachmentPaths.map((path, i) => (
-															<AttachmentLink
-																key={path}
-																path={path}
-																label={`Receipt ${i + 1}`}
-															/>
-														))}
+													<div className="mt-2">
+														<div className="rounded border border-border bg-muted/30 p-2 text-sm">
+															<p className="mb-1 font-medium">Materials</p>
+															{materialsInline.map((m, i) => (
+																<div
+																	key={i}
+																	className="flex justify-between text-muted-foreground"
+																>
+																	<span>{m.description || "—"}</span>
+																	<span>${m.amount.toLocaleString()}</span>
+																</div>
+															))}
+															{margin > 0 && (
+																<p className="mt-1 text-muted-foreground text-xs">
+																	Margin: {margin}%
+																</p>
+															)}
+														</div>
 													</div>
 												);
 											})()}
@@ -405,7 +411,7 @@ export default function TimeLogList({
 															</p>
 														);
 													})()}
-												{hasWorkerDetails && (
+												{hasExpandableDetails && (
 													<Collapsible
 														open={isExpanded}
 														onOpenChange={() =>
@@ -457,8 +463,8 @@ export default function TimeLogList({
 										</div>
 									</div>
 
-									{/* Worker Details Expandable Section */}
-									{hasWorkerDetails && workerDetails && (
+									{/* Expandable Detail Section */}
+									{hasExpandableDetails && (
 										<Collapsible
 											open={isExpanded}
 											onOpenChange={() =>
@@ -466,32 +472,89 @@ export default function TimeLogList({
 											}
 										>
 											<CollapsibleContent>
-												<div className="border-t bg-muted/30 p-3">
-													<p className="mb-2 font-medium text-sm">
-														Worker Breakdown:
-													</p>
-													<div className="space-y-1">
-														{workerDetails.map((worker, index) => (
-															<div
-																key={worker.id}
-																className="flex justify-between text-sm"
-															>
-																<span className="text-muted-foreground">
-																	Worker {index + 1}: {worker.hours}hrs × $
-																	{`${worker.rate}/hr`}
-																</span>
-																<span className="font-medium">
-																	$
-																	{(
-																		worker.rate * worker.hours
-																	).toLocaleString()}
-																</span>
+												<div className="space-y-3 border-t bg-muted/30 p-3">
+													{workerDetails && workerDetails.length > 0 && (
+														<div>
+															<p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+																Labour
+															</p>
+															<div className="space-y-1">
+																{workerDetails.map((worker, index) => (
+																	<div
+																		key={worker.id}
+																		className="flex justify-between text-sm"
+																	>
+																		<span className="text-muted-foreground">
+																			{worker.name?.trim() || `Worker ${index + 1}`}: {worker.hours}hrs × $
+																			{worker.rate}/hr
+																		</span>
+																		<span className="font-medium">
+																			$
+																			{(
+																				worker.rate * worker.hours
+																			).toLocaleString()}
+																		</span>
+																	</div>
+																))}
 															</div>
-														))}
-														<div className="mt-1 flex justify-between border-t pt-1 font-medium text-sm">
-															<span>Total</span>
-															<span>${displayAmount.toLocaleString()}</span>
 														</div>
+													)}
+													{materials.length > 0 && (() => {
+														const materialsSubtotal = materials.reduce((s, m) => s + m.amount, 0);
+														const marginPct = log.materials_margin_applied ?? 0;
+														const showMargin = marginPct > 0;
+														const materialsMarginAmount = showMargin
+															? materialsSubtotal * (marginPct / 100)
+															: 0;
+														return (
+															<div>
+																<p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+																	Materials & Other
+																</p>
+																<div className="space-y-1">
+																	{materials.map((m, i) => (
+																		<div
+																			key={i}
+																			className="flex justify-between text-sm"
+																		>
+																			<span className="text-muted-foreground">{m.description || "—"}</span>
+																			<span className="font-medium">${m.amount.toLocaleString()}</span>
+																		</div>
+																	))}
+																	{showMargin && (
+																		<div className="flex justify-between text-sm text-primary/80">
+																			<span>Materials margin ({marginPct}%)</span>
+																			<span className="font-medium">
+																				${materialsMarginAmount.toLocaleString(undefined, {
+																					minimumFractionDigits: 2,
+																					maximumFractionDigits: 2,
+																				})}
+																			</span>
+																		</div>
+																	)}
+																	{marginPercent != null && marginPercent > 0 && marginPct === 0 && (
+																		<p className="text-xs italic text-muted-foreground">
+																			No margin applied on materials
+																		</p>
+																	)}
+																</div>
+															</div>
+														);
+													})()}
+													<div className="flex justify-between border-t pt-2 text-sm font-medium">
+														<span>
+															Total
+															{marginPercent != null &&
+															(log.materials_margin_applied ?? 0) > 0
+																? " (inc. materials margin)"
+																: ""}
+														</span>
+														<span>
+															${displayAmount.toLocaleString(undefined, {
+																minimumFractionDigits: 2,
+																maximumFractionDigits: 2,
+															})}
+														</span>
 													</div>
 												</div>
 											</CollapsibleContent>
@@ -504,5 +567,6 @@ export default function TimeLogList({
 				)}
 			</CardContent>
 		</Card>
+		</div>
 	);
 }
