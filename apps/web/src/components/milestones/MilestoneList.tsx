@@ -447,23 +447,7 @@ export default function MilestoneList({
 																	{ addSuffix: true },
 																)}
 															</p>
-															{timeRemaining && (
-																<p
-																	className={`flex flex-wrap items-center gap-1 text-xs ${isUrgent ? "font-medium text-red-600" : "text-muted-foreground"}`}
-																>
-																	<Timer className="h-3 w-3" />
-																	{isUrgent
-																		? `⚠️ Only ${timeRemaining} left!`
-																		: `${timeRemaining} left to review`}
-																	{userType === "subcontractor" &&
-																		" (auto-pays if no response)"}
-																</p>
-															)}
-															{!timeRemaining && (
-																<p className="font-medium text-green-600 text-xs">
-																	✓ 7-day window passed - payment processing
-																</p>
-															)}
+															
 														</div>
 													)}
 												{milestone.status === "approved" &&

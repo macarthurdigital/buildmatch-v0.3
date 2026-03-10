@@ -1,4 +1,9 @@
 import type { CSSProperties } from "react";
+import {
+	invoicePdfColors,
+	invoicePdfFontSizes,
+	invoicePdfSpacing,
+} from "@/lib/invoices/invoice-pdf-styles";
 
 export const pdfExportColors = {
 	page: "#ffffff",
@@ -10,6 +15,81 @@ export const pdfExportColors = {
 	borderStrong: "#d1d5db",
 	border: "#e5e7eb",
 	surface: "#f9fafb",
+} as const;
+
+/** Invoice PDF styling – exact match to reference. Use for invoice HTML-to-PDF. */
+export const invoicePdfExportStyles = {
+	root: {
+		backgroundColor: invoicePdfColors.page,
+		color: invoicePdfColors.body,
+	} satisfies CSSProperties,
+	title: {
+		color: invoicePdfColors.title,
+		fontSize: `${invoicePdfFontSizes.titleSize}px`,
+		fontWeight: 700,
+	} satisfies CSSProperties,
+	invoiceNumber: {
+		color: invoicePdfColors.muted,
+		fontSize: `${invoicePdfFontSizes.invoiceNumberSize}px`,
+	} satisfies CSSProperties,
+	description: {
+		color: invoicePdfColors.muted,
+		fontSize: `${invoicePdfFontSizes.descriptionSize}px`,
+	} satisfies CSSProperties,
+	dateLabel: {
+		color: invoicePdfColors.muted,
+		fontSize: `${invoicePdfFontSizes.dateLabelSize}px`,
+	} satisfies CSSProperties,
+	dateValue: {
+		color: invoicePdfColors.title,
+		fontSize: `${invoicePdfFontSizes.dateValueSize}px`,
+		fontWeight: 600,
+	} satisfies CSSProperties,
+	tableHeader: {
+		backgroundColor: invoicePdfColors.tableHeaderBg,
+		color: invoicePdfColors.title,
+		fontSize: `${invoicePdfFontSizes.tableHeaderSize}px`,
+		fontWeight: 700,
+		padding: `${invoicePdfSpacing.tableHeaderPadding}px`,
+		borderBottom: `${invoicePdfSpacing.dividerThickness}px solid ${invoicePdfColors.border}`,
+	} satisfies CSSProperties,
+	tableCell: {
+		color: invoicePdfColors.body,
+		fontSize: `${invoicePdfFontSizes.tableCellSize}px`,
+		padding: `${invoicePdfSpacing.tableHeaderPadding}px`,
+	} satisfies CSSProperties,
+	totalsBlock: {
+		width: `${invoicePdfSpacing.totalsBlockWidth}px`,
+		marginLeft: "auto",
+	} satisfies CSSProperties,
+	totalsLabel: {
+		color: invoicePdfColors.muted,
+		fontSize: `${invoicePdfFontSizes.totalsLabelSize}px`,
+	} satisfies CSSProperties,
+	totalsValue: {
+		color: invoicePdfColors.title,
+		fontSize: `${invoicePdfFontSizes.totalsValueSize}px`,
+	} satisfies CSSProperties,
+	totalDueLabel: {
+		color: invoicePdfColors.title,
+		fontSize: `${invoicePdfFontSizes.totalDueSize}px`,
+		fontWeight: 700,
+		borderTop: `${invoicePdfSpacing.dividerThickness}px solid ${invoicePdfColors.totalsTotalDivider}`,
+		paddingTop: invoicePdfSpacing.totalsDividerMargin,
+		marginTop: invoicePdfSpacing.totalsDividerMargin,
+	} satisfies CSSProperties,
+	totalDueValue: {
+		color: invoicePdfColors.title,
+		fontSize: `${invoicePdfFontSizes.totalDueValueSize}px`,
+		fontWeight: 700,
+		borderTop: `${invoicePdfSpacing.dividerThickness}px solid ${invoicePdfColors.totalsTotalDivider}`,
+		paddingTop: invoicePdfSpacing.totalsDividerMargin,
+		marginTop: invoicePdfSpacing.totalsDividerMargin,
+	} satisfies CSSProperties,
+	divider: {
+		borderBottom: `${invoicePdfSpacing.dividerThickness}px solid ${invoicePdfColors.border}`,
+		marginBottom: invoicePdfSpacing.sectionGap,
+	} satisfies CSSProperties,
 } as const;
 
 export const pdfExportStyles = {
@@ -66,6 +146,11 @@ const COLOR_PROPERTIES = [
 	"textDecorationColor",
 	"outlineColor",
 	"caretColor",
+	"fill",
+	"stroke",
+	"floodColor",
+	"stopColor",
+	"lightingColor",
 ] as const;
 
 function createColorNormalizer() {
@@ -98,6 +183,10 @@ function getElementTree(root: HTMLElement): HTMLElement[] {
 	return [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
 }
 
+function camelToKebab(s: string): string {
+	return s.replace(/([A-Z])/g, "-$1").toLowerCase();
+}
+
 export function sanitizePdfCloneColors(
 	sourceRoot: HTMLElement,
 	clonedRoot: HTMLElement,
@@ -117,9 +206,15 @@ export function sanitizePdfCloneColors(
 		const computedStyle = window.getComputedStyle(sourceNode);
 
 		for (const property of COLOR_PROPERTIES) {
-			const normalized = normalizeColorValue(context, computedStyle[property]);
+			const value = computedStyle[property as keyof CSSStyleDeclaration];
+			if (typeof value !== "string" || !value) continue;
+			const normalized = normalizeColorValue(context, value);
 			if (normalized) {
-				clonedNode.style[property] = normalized;
+				(clonedNode as HTMLElement).style.setProperty(
+					camelToKebab(property),
+					normalized,
+					"important",
+				);
 			}
 		}
 	}

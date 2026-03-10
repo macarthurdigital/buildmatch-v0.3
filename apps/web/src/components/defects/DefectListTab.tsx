@@ -53,8 +53,9 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
 
   // Plan selection & pin mode
   const [selectedPlanUrl, setSelectedPlanUrl] = useState<string>(plans[0]?.url || '');
+  const [currentPdfPage, setCurrentPdfPage] = useState(1);
   const [isDropMode, setIsDropMode] = useState(false);
-  const [pendingPin, setPendingPin] = useState<{ x: number; y: number } | null>(null);
+  const [pendingPin, setPendingPin] = useState<{ x: number; y: number; page?: number } | null>(null);
 
   // Detail sheet
   const [selectedDefect, setSelectedDefect] = useState<ProjectDefectRow | null>(null);
@@ -85,6 +86,7 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
       title: d.title,
       status: d.status as any,
       priority: d.priority as any,
+      page: d.pin_page ?? 1,
     }));
 
   if (plans.length === 0) {
@@ -105,7 +107,7 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <Select value={selectedPlanUrl} onValueChange={(v) => { setSelectedPlanUrl(v); setIsDropMode(false); }}>
+        <Select value={selectedPlanUrl} onValueChange={(v) => { setSelectedPlanUrl(v); setCurrentPdfPage(1); setIsDropMode(false); }}>
           <SelectTrigger className="w-[240px]">
             <SelectValue placeholder="Select plan" />
           </SelectTrigger>
@@ -144,8 +146,10 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
           imageUrl={selectedPlanUrl}
           pins={pinsForCurrentPlan}
           isDropMode={isDropMode}
-          onPinDrop={(x, y) => {
-            setPendingPin({ x, y });
+          selectedPage={selectedPlanUrl.toLowerCase().endsWith('.pdf') ? currentPdfPage : undefined}
+          onPageChange={selectedPlanUrl.toLowerCase().endsWith('.pdf') ? setCurrentPdfPage : undefined}
+          onPinDrop={(x, y, page) => {
+            setPendingPin({ x, y, page });
             setIsDropMode(false);
           }}
           onPinClick={(pin) => {
@@ -175,6 +179,9 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
                 <p className="font-medium text-sm truncate">{d.title}</p>
                 <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
                   <span>{format(new Date(d.created_at), 'MMM d')}</span>
+                  {d.pin_page != null && d.pin_page > 1 && (
+                    <span>Page {d.pin_page}</span>
+                  )}
                   {d.assigned_to && d.assignee_name && (
                     <span>→ {d.assignee_name}</span>
                   )}
@@ -196,6 +203,7 @@ export default function DefectListTab({ projectId, plans, jobs }: DefectListTabP
           planImageUrl={selectedPlanUrl}
           pinX={pendingPin.x}
           pinY={pendingPin.y}
+          pinPage={pendingPin.page ?? 1}
           subcontractors={subcontractors}
           jobs={jobs}
           createdBy={profile.id}

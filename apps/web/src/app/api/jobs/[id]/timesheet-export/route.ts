@@ -130,6 +130,8 @@ export async function POST(
 			total_amount: l.total_amount != null ? Number(l.total_amount) : null,
 			worker_details: Array.isArray(l.worker_details) ? (l.worker_details as TimesheetExportLog["worker_details"]) : null,
 			material_items: Array.isArray(l.material_items) ? (l.material_items as TimesheetExportLog["material_items"]) : null,
+			materials_margin_applied:
+				l.materials_margin_applied != null ? Number(l.materials_margin_applied) : null,
 		}));
 
 		const pdfBytes = await buildTimesheetExportPdf({

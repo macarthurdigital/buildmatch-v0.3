@@ -16,6 +16,8 @@ export interface ContractPdfJob {
   insurance_required?: boolean | null;
   start_date?: string | null;
   urgency?: string | null;
+  /** Non-standard payment terms in days (null = standard 14 days) */
+  payment_terms_days?: number | null;
 }
 
 export interface ContractPdfBidMilestone {
@@ -58,6 +60,8 @@ export interface ContractPdfBuilder {
   abn?: string | null;
   builder_license_number?: string | null;
   company_logo_url?: string | null;
+  /** Company/business address for tax invoice letterhead */
+  company_address?: string | null;
 }
 
 export interface ContractPdfSubcontractor {
@@ -67,6 +71,8 @@ export interface ContractPdfSubcontractor {
   email?: string | null;
   phone?: string | null;
   abn?: string | null;
+  /** Business address for tax invoice letterhead (from subcontractor_profiles.business_address) */
+  address?: string | null;
 }
 
 export interface ContractPdfSubProfile {

@@ -41,6 +41,7 @@ export interface ClientInvoiceRow {
 	payment_account_name?: string | null;
 	payment_instructions?: string | null;
 	builder_abn?: string | null;
+	builder_company_address?: string | null;
 	company_logo_url?: string | null;
 }
 

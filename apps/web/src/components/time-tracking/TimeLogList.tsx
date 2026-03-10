@@ -254,7 +254,10 @@ export default function TimeLogList({
 						No time logged yet
 					</p>
 				) : (
-					<div className="space-y-3">
+					<div
+						className="space-y-3 max-h-[70vh] overflow-y-auto pr-1"
+						aria-label={`${logs.length} time log entries`}
+					>
 						{logs.map((log) => {
 							const config = statusConfig[log.status];
 							const StatusIcon = config.icon;

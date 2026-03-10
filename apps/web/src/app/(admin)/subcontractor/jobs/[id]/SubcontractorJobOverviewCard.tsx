@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Calendar, Clock, FileText, Image as ImageIcon, MapPin, Shield } from "lucide-react";
+import { Calendar, Clock, CreditCard, FileText, Image as ImageIcon, MapPin, Shield } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
 	Card,
@@ -155,6 +155,21 @@ export function SubcontractorJobOverviewCard({
 							</div>
 						</div>
 					)}
+
+					<div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
+						<CreditCard className="h-5 w-5 text-primary" />
+						<div>
+							<p className="text-muted-foreground text-sm">Payment terms</p>
+							<p className="font-medium">
+								{job.payment_terms_days != null
+									? `${job.payment_terms_days} days`
+									: "Standard (14 days)"}
+							</p>
+							{job.payment_terms_days != null && (
+								<p className="text-muted-foreground text-xs">Non-standard</p>
+							)}
+						</div>
+					</div>
 				</div>
 			</CardContent>
 		</Card>

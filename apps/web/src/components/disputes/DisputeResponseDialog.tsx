@@ -135,16 +135,6 @@ export default function DisputeResponseDialog({
           updateData.resolved_at = new Date().toISOString();
           updateData.resolution = 'Accepted by reported party';
 
-          if (dispute.milestone_id) {
-            await supabase
-              .from('job_milestones')
-              .update({ 
-                status: 'paid',
-                paid_at: new Date().toISOString(),
-                approved_at: new Date().toISOString()
-              })
-              .eq('id', dispute.milestone_id);
-          }
         }
       } else if (responseType === 'counter') {
         // Counter-propose with a different amount

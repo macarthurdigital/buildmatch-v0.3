@@ -7,8 +7,31 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { formatCurrency, formatDate, A4_SIZE, appendFileToPdfDocument } from "./pdf-utils";
+import {
+	INVOICE_TITLE,
+	BILL_TO_LABEL,
+	SUBTOTAL_LABEL,
+	TOTAL_MARGIN_LABEL,
+	GST_LABEL,
+	TOTAL_DUE_LABEL,
+	NOTES_LABEL,
+	PAYMENT_DETAILS_LABEL,
+	DATE_LABEL,
+	DUE_DATE_LABEL,
+} from "./invoice-template";
+import {
+	invoicePdfColors,
+	invoicePdfFontSizes,
+	invoicePdfSpacing,
+	hexToRgb,
+} from "./invoice-pdf-styles";
 
 const BUCKET = "project-invoices";
+
+function pdfRgb(hex: string) {
+	const c = hexToRgb(hex);
+	return rgb(c.r, c.g, c.b);
+}
 
 export interface MergeClientInvoiceParams {
 	clientInvoiceId: string;
@@ -67,126 +90,162 @@ export async function mergeClientInvoicePdf(
 		summaryPage.drawText(builderProfile.company_name, {
 			x: 50,
 			y,
-			size: 16,
+			size: invoicePdfFontSizes.titleSize,
 			font: helveticaBold,
-			color: rgb(0.2, 0.2, 0.2),
+			color: pdfRgb(invoicePdfColors.body),
 		});
+		let letterheadY = y - (invoicePdfSpacing.headerGap + 4);
 		if (inv.builder_abn) {
 			summaryPage.drawText(`ABN: ${String(inv.builder_abn)}`, {
 				x: 50,
-				y: y - 18,
-				size: 10,
+				y: letterheadY,
+				size: invoicePdfFontSizes.invoiceNumberSize,
 				font: helvetica,
-				color: rgb(0.5, 0.5, 0.5),
+				color: pdfRgb(invoicePdfColors.muted),
 			});
-			y -= 40;
-		} else {
-			y -= 28;
+			letterheadY -= 14;
 		}
+		if (inv.builder_company_address && String(inv.builder_company_address).trim()) {
+			const addrLines = String(inv.builder_company_address).trim().split("\n").slice(0, 4);
+			for (const line of addrLines) {
+				summaryPage.drawText(line.substring(0, 60), {
+					x: 50,
+					y: letterheadY,
+					size: invoicePdfFontSizes.descriptionSize,
+					font: helvetica,
+					color: pdfRgb(invoicePdfColors.muted),
+				});
+				letterheadY -= 12;
+			}
+		}
+		y = letterheadY - 10;
+	} else {
+		y -= 28;
 	}
 
-	summaryPage.drawText("INVOICE", {
+	// Accent line below letterhead (reference divider colour)
+	summaryPage.drawRectangle({
+		x: 50,
+		y: y - 2,
+		width: width - 100,
+		height: invoicePdfSpacing.dividerThickness,
+		color: pdfRgb(invoicePdfColors.border),
+	});
+	y -= invoicePdfSpacing.sectionGap;
+
+	// Body: title, number, dates (reference sizes and colours)
+	summaryPage.drawText(INVOICE_TITLE.toUpperCase(), {
 		x: 50,
 		y,
-		size: 28,
+		size: invoicePdfFontSizes.titleSize,
 		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
+		color: pdfRgb(invoicePdfColors.body),
 	});
 	summaryPage.drawText(String(invoiceData.invoice_number), {
 		x: 50,
-		y: y - 25,
-		size: 14,
+		y: y - invoicePdfSpacing.headerGap,
+		size: invoicePdfFontSizes.invoiceNumberSize,
 		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
+		color: pdfRgb(invoicePdfColors.muted),
 	});
 
-	summaryPage.drawText("Date", {
+	summaryPage.drawText(DATE_LABEL, {
 		x: width - 150,
 		y,
-		size: 10,
+		size: invoicePdfFontSizes.dateLabelSize,
 		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
+		color: pdfRgb(invoicePdfColors.muted),
 	});
 	summaryPage.drawText(formatDate(String(invoiceData.invoice_date)), {
 		x: width - 150,
 		y: y - 14,
-		size: 12,
+		size: invoicePdfFontSizes.dateValueSize,
 		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
+		color: pdfRgb(invoicePdfColors.body),
 	});
 	if (invoiceData.due_date) {
-		summaryPage.drawText("Due Date", {
+		summaryPage.drawText(DUE_DATE_LABEL, {
 			x: width - 150,
 			y: y - 35,
-			size: 10,
+			size: invoicePdfFontSizes.dateLabelSize,
 			font: helvetica,
-			color: rgb(0.4, 0.4, 0.4),
+			color: pdfRgb(invoicePdfColors.muted),
 		});
 		summaryPage.drawText(formatDate(String(invoiceData.due_date)), {
 			x: width - 150,
 			y: y - 49,
-			size: 12,
+			size: invoicePdfFontSizes.dateValueSize,
 			font: helveticaBold,
-			color: rgb(0.1, 0.1, 0.1),
+			color: pdfRgb(invoicePdfColors.body),
 		});
 	}
 	y -= 80;
 
 	if (invoiceData.client_name) {
-		summaryPage.drawText("Bill To", {
+		summaryPage.drawText(BILL_TO_LABEL, {
 			x: 50,
 			y,
-			size: 10,
+			size: invoicePdfFontSizes.dateLabelSize,
 			font: helvetica,
-			color: rgb(0.4, 0.4, 0.4),
+			color: pdfRgb(invoicePdfColors.muted),
 		});
 		summaryPage.drawText(String(invoiceData.client_name), {
 			x: 50,
 			y: y - 16,
-			size: 14,
+			size: invoicePdfFontSizes.dateValueSize,
 			font: helveticaBold,
-			color: rgb(0.1, 0.1, 0.1),
+			color: pdfRgb(invoicePdfColors.body),
 		});
 		y -= 50;
 	}
 
-	y -= 20;
+	y -= invoicePdfSpacing.sectionGap;
+	const tableLeft = 50;
+	const totalsBlockLeft = width - 50 - invoicePdfSpacing.totalsBlockWidth;
 	summaryPage.drawRectangle({
-		x: 50,
+		x: tableLeft,
 		y: y - 5,
 		width: width - 100,
-		height: 25,
-		color: rgb(0.95, 0.95, 0.95),
+		height: invoicePdfSpacing.tableRowHeight + 4,
+		color: pdfRgb(invoicePdfColors.tableHeaderBg),
 	});
 	summaryPage.drawText("Description", {
-		x: 55,
+		x: tableLeft + 5,
 		y: y + 5,
-		size: 10,
+		size: invoicePdfFontSizes.tableHeaderSize,
 		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
+		color: pdfRgb(invoicePdfColors.body),
 	});
 	summaryPage.drawText("Amount", {
 		x: 280,
 		y: y + 5,
-		size: 10,
+		size: invoicePdfFontSizes.tableHeaderSize,
 		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
+		color: pdfRgb(invoicePdfColors.body),
 	});
 	summaryPage.drawText("Margin", {
 		x: 370,
 		y: y + 5,
-		size: 10,
+		size: invoicePdfFontSizes.tableHeaderSize,
 		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
+		color: pdfRgb(invoicePdfColors.body),
 	});
 	summaryPage.drawText("Total", {
 		x: 470,
 		y: y + 5,
-		size: 10,
+		size: invoicePdfFontSizes.tableHeaderSize,
 		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
+		color: pdfRgb(invoicePdfColors.body),
 	});
-	y -= 30;
+	y -= invoicePdfSpacing.tableRowHeight + 4;
+	// Thin line under header
+	summaryPage.drawLine({
+		start: { x: tableLeft, y },
+		end: { x: width - 50, y },
+		thickness: invoicePdfSpacing.dividerThickness,
+		color: pdfRgb(invoicePdfColors.border),
+	});
+	y -= invoicePdfSpacing.totalsGap;
 
 	const items = lineItems ?? [];
 	for (const item of items) {
@@ -197,96 +256,125 @@ export async function mergeClientInvoicePdf(
 		const marginPercent = (item as { margin_percent?: number }).margin_percent ?? 0;
 		const total = Number((item as { total?: number }).total ?? amount);
 		summaryPage.drawText(truncatedDesc, {
-			x: 55,
+			x: tableLeft + 5,
 			y,
-			size: 10,
+			size: invoicePdfFontSizes.tableCellSize,
 			font: helvetica,
-			color: rgb(0.1, 0.1, 0.1),
+			color: pdfRgb(invoicePdfColors.body),
 		});
 		summaryPage.drawText(formatCurrency(amount), {
 			x: 280,
 			y,
-			size: 10,
+			size: invoicePdfFontSizes.tableCellSize,
 			font: helvetica,
-			color: rgb(0.1, 0.1, 0.1),
+			color: pdfRgb(invoicePdfColors.body),
 		});
 		summaryPage.drawText(`${marginPercent}%`, {
 			x: 370,
 			y,
-			size: 10,
+			size: invoicePdfFontSizes.tableCellSize,
 			font: helvetica,
-			color: rgb(0.5, 0.5, 0.5),
+			color: pdfRgb(invoicePdfColors.muted),
 		});
 		summaryPage.drawText(formatCurrency(total), {
 			x: 470,
 			y,
-			size: 10,
+			size: invoicePdfFontSizes.tableCellSize,
 			font: helveticaBold,
-			color: rgb(0.1, 0.1, 0.1),
+			color: pdfRgb(invoicePdfColors.body),
 		});
-		y -= 22;
+		y -= invoicePdfSpacing.tableRowHeight;
 	}
 
-	y -= 20;
+	y -= invoicePdfSpacing.sectionGap;
+	// Totals block: thin line above, right-aligned
 	summaryPage.drawLine({
-		start: { x: 350, y: y + 10 },
+		start: { x: totalsBlockLeft, y: y + 10 },
 		end: { x: width - 50, y: y + 10 },
-		thickness: 1,
-		color: rgb(0.8, 0.8, 0.8),
+		thickness: invoicePdfSpacing.dividerThickness,
+		color: pdfRgb(invoicePdfColors.border),
 	});
-	summaryPage.drawText("Subtotal", {
-		x: 370,
+	summaryPage.drawText(SUBTOTAL_LABEL, {
+		x: totalsBlockLeft + 20,
 		y,
-		size: 10,
+		size: invoicePdfFontSizes.totalsLabelSize,
 		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
+		color: pdfRgb(invoicePdfColors.muted),
 	});
-	summaryPage.drawText(
-		formatCurrency(Number(invoiceData.subtotal)),
-		{ x: 470, y, size: 10, font: helvetica, color: rgb(0.1, 0.1, 0.1) }
-	);
-	y -= 18;
-	summaryPage.drawText("Total Margin", {
-		x: 370,
+	summaryPage.drawText(formatCurrency(Number(invoiceData.subtotal)), {
+		x: width - 50 - 80,
 		y,
-		size: 10,
+		size: invoicePdfFontSizes.totalsValueSize,
 		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
+		color: pdfRgb(invoicePdfColors.body),
 	});
-	summaryPage.drawText(
-		formatCurrency(Number(invoiceData.margin_amount)),
-		{ x: 470, y, size: 10, font: helvetica, color: rgb(0.1, 0.1, 0.1) }
-	);
-	y -= 25;
+	y -= invoicePdfSpacing.totalsGap;
+	summaryPage.drawText(TOTAL_MARGIN_LABEL, {
+		x: totalsBlockLeft + 20,
+		y,
+		size: invoicePdfFontSizes.totalsLabelSize,
+		font: helvetica,
+		color: pdfRgb(invoicePdfColors.muted),
+	});
+	summaryPage.drawText(formatCurrency(Number(invoiceData.margin_amount)), {
+		x: width - 50 - 80,
+		y,
+		size: invoicePdfFontSizes.totalsValueSize,
+		font: helvetica,
+		color: pdfRgb(invoicePdfColors.body),
+	});
+	y -= invoicePdfSpacing.totalsGap;
+
+	const gstIncluded = Boolean(inv.gst_included);
+	const gstAmount = Number(inv.gst_amount ?? 0);
+	if (gstIncluded && gstAmount > 0) {
+		summaryPage.drawText(GST_LABEL, {
+			x: totalsBlockLeft + 20,
+			y,
+			size: invoicePdfFontSizes.totalsLabelSize,
+			font: helvetica,
+			color: pdfRgb(invoicePdfColors.muted),
+		});
+		summaryPage.drawText(formatCurrency(gstAmount), {
+			x: width - 50 - 80,
+			y,
+			size: invoicePdfFontSizes.totalsValueSize,
+			font: helvetica,
+			color: pdfRgb(invoicePdfColors.body),
+		});
+		y -= invoicePdfSpacing.totalsGap;
+	}
+
+	y -= 7;
 	summaryPage.drawLine({
-		start: { x: 350, y: y + 10 },
+		start: { x: totalsBlockLeft, y: y + 10 },
 		end: { x: width - 50, y: y + 10 },
-		thickness: 2,
-		color: rgb(0.1, 0.1, 0.1),
+		thickness: invoicePdfSpacing.dividerThickness,
+		color: pdfRgb(invoicePdfColors.border),
 	});
-	summaryPage.drawText("Total Due", {
-		x: 370,
+	summaryPage.drawText(gstIncluded && gstAmount > 0 ? TOTAL_DUE_LABEL : "Total Due", {
+		x: totalsBlockLeft + 20,
 		y,
-		size: 12,
+		size: invoicePdfFontSizes.totalDueSize,
 		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
+		color: pdfRgb(invoicePdfColors.body),
 	});
 	summaryPage.drawText(formatCurrency(Number(invoiceData.total)), {
-		x: 470,
+		x: width - 50 - 80,
 		y,
-		size: 12,
+		size: invoicePdfFontSizes.totalDueSize,
 		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
+		color: pdfRgb(invoicePdfColors.body),
 	});
 
 	if (invoiceData.notes) {
 		y -= 50;
-		summaryPage.drawText("Notes", {
+		summaryPage.drawText(NOTES_LABEL, {
 			x: 50,
 			y,
-			size: 10,
+			size: invoicePdfFontSizes.dateLabelSize,
 			font: helvetica,
-			color: rgb(0.4, 0.4, 0.4),
+			color: pdfRgb(invoicePdfColors.muted),
 		});
 		y -= 16;
 		const noteLines = String(invoiceData.notes).split("\n").slice(0, 3);
@@ -294,9 +382,9 @@ export async function mergeClientInvoicePdf(
 			summaryPage.drawText(line.substring(0, 80), {
 				x: 50,
 				y,
-				size: 10,
+				size: invoicePdfFontSizes.tableCellSize,
 				font: helvetica,
-				color: rgb(0.3, 0.3, 0.3),
+				color: pdfRgb(invoicePdfColors.body),
 			});
 			y -= 14;
 		}
@@ -308,18 +396,18 @@ export async function mergeClientInvoicePdf(
 		inv.payment_account_number
 	) {
 		y -= 40;
-		summaryPage.drawText("Payment Details", {
+		summaryPage.drawText(PAYMENT_DETAILS_LABEL, {
 			x: 50,
 			y,
-			size: 11,
+			size: invoicePdfFontSizes.tableHeaderSize,
 			font: helveticaBold,
-			color: rgb(0.2, 0.2, 0.2),
+			color: pdfRgb(invoicePdfColors.body),
 		});
 		y -= 18;
 		if (inv.payment_account_name) {
 			summaryPage.drawText(
 				`Account Name: ${String(inv.payment_account_name)}`,
-				{ x: 50, y, size: 10, font: helvetica, color: rgb(0.3, 0.3, 0.3) }
+				{ x: 50, y, size: invoicePdfFontSizes.tableCellSize, font: helvetica, color: pdfRgb(invoicePdfColors.body) }
 			);
 			y -= 14;
 		}
@@ -327,23 +415,23 @@ export async function mergeClientInvoicePdf(
 			summaryPage.drawText(`BSB: ${String(inv.payment_bsb)}`, {
 				x: 50,
 				y,
-				size: 10,
+				size: invoicePdfFontSizes.tableCellSize,
 				font: helvetica,
-				color: rgb(0.3, 0.3, 0.3),
+				color: pdfRgb(invoicePdfColors.body),
 			});
 			y -= 14;
 		}
 		if (inv.payment_account_number) {
 			summaryPage.drawText(
 				`Account Number: ${String(inv.payment_account_number)}`,
-				{ x: 50, y, size: 10, font: helvetica, color: rgb(0.3, 0.3, 0.3) }
+				{ x: 50, y, size: invoicePdfFontSizes.tableCellSize, font: helvetica, color: pdfRgb(invoicePdfColors.body) }
 			);
 			y -= 14;
 		}
 		if (inv.payment_instructions) {
 			summaryPage.drawText(
 				String(inv.payment_instructions).substring(0, 80),
-				{ x: 50, y, size: 10, font: helvetica, color: rgb(0.3, 0.3, 0.3) }
+				{ x: 50, y, size: invoicePdfFontSizes.tableCellSize, font: helvetica, color: pdfRgb(invoicePdfColors.body) }
 			);
 			y -= 14;
 		}
@@ -352,9 +440,9 @@ export async function mergeClientInvoicePdf(
 	summaryPage.drawText("Supporting documentation attached", {
 		x: 50,
 		y: 40,
-		size: 9,
+		size: invoicePdfFontSizes.descriptionSize,
 		font: helvetica,
-		color: rgb(0.5, 0.5, 0.5),
+		color: pdfRgb(invoicePdfColors.muted),
 	});
 
 	// Append subcontractor invoice files

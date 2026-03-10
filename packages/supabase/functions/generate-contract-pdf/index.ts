@@ -372,6 +372,12 @@ Deno.serve(async (req) => {
     drawFieldPair("Job Title", job.title || "—");
     drawFieldPair("Trade", job.trade_type || "—");
     drawFieldPair("Location", `${job.suburb || ""}, ${job.state || ""}`.trim().replace(/^,|,$/g, "") || "—");
+    drawFieldPair(
+      "Payment terms",
+      job.payment_terms_days != null
+        ? `${job.payment_terms_days} days (non-standard)`
+        : "Standard (14 days)"
+    );
 
     if (job.description) {
       checkNewPage(30);

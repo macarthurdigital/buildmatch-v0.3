@@ -13,6 +13,7 @@ export interface ProjectDefectRow {
 	plan_image_url: string;
 	pin_x: number;
 	pin_y: number;
+	pin_page?: number | null;
 	title: string;
 	description: string | null;
 	photos: string[];

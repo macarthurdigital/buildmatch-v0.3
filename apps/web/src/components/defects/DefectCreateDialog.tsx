@@ -37,7 +37,7 @@ interface DefectCreateDialogProps {
   planImageUrl: string;
   pinX: number;
   pinY: number;
-  
+  pinPage?: number;
   subcontractors: Subcontractor[];
   jobs: { id: string; title: string }[];
   createdBy: string;
@@ -51,6 +51,7 @@ export default function DefectCreateDialog({
   planImageUrl,
   pinX,
   pinY,
+  pinPage = 1,
   subcontractors,
   jobs,
   createdBy,
@@ -113,6 +114,7 @@ export default function DefectCreateDialog({
         plan_image_url: planImageUrl,
         pin_x: pinX,
         pin_y: pinY,
+        pin_page: pinPage ?? 1,
         title: title.trim(),
         description: description.trim() || null,
         photos,

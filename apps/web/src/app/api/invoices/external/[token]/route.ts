@@ -70,6 +70,32 @@ export async function GET(
 			.eq("id", invoice.external_job_id)
 			.maybeSingle();
 
+		// Issuer (subcontractor) for tax invoice letterhead: ABN + address
+		let issuer: { company_name: string | null; abn: string | null; address: string | null } = {
+			company_name: null,
+			abn: null,
+			address: null,
+		};
+		if (invoice.subcontractor_id) {
+			const { data: profile } = await admin
+				.from("profiles")
+				.select("company_name, abn")
+				.eq("id", invoice.subcontractor_id)
+				.maybeSingle();
+			const { data: subProfile } = await admin
+				.from("subcontractor_profiles")
+				.select("business_address")
+				.eq("profile_id", invoice.subcontractor_id)
+				.maybeSingle();
+			if (profile) {
+				issuer = {
+					company_name: profile.company_name ?? null,
+					abn: profile.abn ?? null,
+					address: subProfile?.business_address ?? null,
+				};
+			}
+		}
+
 		return NextResponse.json({
 			invoice: {
 				id: invoice.id,
@@ -93,6 +119,7 @@ export async function GET(
 						client_company: job.client_company,
 					}
 				: null,
+			issuer,
 		});
 	} catch (e) {
 		console.error("GET /api/invoices/external/[token] error:", e);

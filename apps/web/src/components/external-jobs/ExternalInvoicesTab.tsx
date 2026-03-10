@@ -26,11 +26,21 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { calculateGST, formatCurrency } from "@/lib/gst";
 import { usePdfDownload } from "@/hooks/usePdfDownload";
-import { pdfExportStyles } from "@/lib/pdfExport";
+import { INVOICE_TITLE, DATE_LABEL, DUE_DATE_LABEL } from "@/lib/invoices/invoice-template";
+import { InvoiceTotals } from "@/components/invoices/InvoiceTotals";
+import { generateExternalInvoicePdf, downloadBytesAsPdf } from "@/lib/invoices/generate-external-invoice-pdf";
 import type { ExternalInvoice, ExternalTimeLog } from "@/lib/types";
 import {
 	useCreateExternalInvoice,
@@ -68,6 +78,7 @@ export function ExternalInvoicesTab({
 }: ExternalInvoicesTabProps) {
 	const { profile } = useAuth();
 	const { downloadPdf, generating } = usePdfDownload();
+	const [pdfGenerating, setPdfGenerating] = useState(false);
 
 	const [showCreate, setShowCreate] = useState(false);
 	const [previewInvoice, setPreviewInvoice] = useState<ExternalInvoice | null>(null);
@@ -491,149 +502,133 @@ export function ExternalInvoicesTab({
 					</DialogHeader>
 					{previewInvoice && (
 						<>
-							<div
-								id="ext-invoice-pdf"
-								className="p-8 space-y-6 rounded-lg"
-								style={pdfExportStyles.root}
-							>
-								<div className="flex justify-between items-start">
-									<div>
-										<h2 className="text-2xl font-bold" style={pdfExportStyles.title}>
-											INVOICE
-										</h2>
-										<p className="mt-1" style={pdfExportStyles.subtleText}>
-											{previewInvoice.invoice_number}
-										</p>
-									</div>
-									<div className="text-right text-sm" style={pdfExportStyles.subtleText}>
-										<p className="font-semibold" style={pdfExportStyles.title}>
-											{profile?.company_name || profile?.full_name}
-										</p>
-										{profile?.email && <p>{profile.email}</p>}
-									</div>
-								</div>
-
-								<Separator style={pdfExportStyles.panelBorder} />
-
-								<div className="grid grid-cols-2 gap-6 text-sm">
-									<div>
-										<p className="font-medium mb-1" style={pdfExportStyles.mutedText}>
-											BILL TO
-										</p>
-										<p className="font-semibold" style={pdfExportStyles.title}>
-											{clientName}
-										</p>
-										{clientCompany && (
-											<p style={pdfExportStyles.subtleText}>{clientCompany}</p>
+							<div id="ext-invoice-pdf" className="p-8 rounded-lg">
+								{/* Letterhead - match client shared invoice */}
+								{(profile?.company_name || (profile as { abn?: string })?.abn || (profile as { company_address?: string })?.company_address) && (
+									<div className="mb-4 border-b pb-4">
+										{profile?.company_name && (
+											<h1 className="text-xl font-bold tracking-tight">{profile.company_name}</h1>
 										)}
-										{clientEmail && (
-											<p style={pdfExportStyles.subtleText}>{clientEmail}</p>
+										{(profile as { abn?: string })?.abn && (
+											<p className="text-xs text-muted-foreground mt-1">ABN: {(profile as { abn?: string }).abn}</p>
 										)}
-										{clientAddress && (
-											<p style={pdfExportStyles.subtleText}>{clientAddress}</p>
-										)}
-									</div>
-									<div className="text-right">
-										<p className="font-medium mb-1" style={pdfExportStyles.mutedText}>
-											DETAILS
-										</p>
-										<p style={pdfExportStyles.subtleText}>
-											Date:{" "}
-											{format(
-												new Date(previewInvoice.invoice_date),
-												"dd MMM yyyy",
-											)}
-										</p>
-										{previewInvoice.due_date && (
-											<p style={pdfExportStyles.subtleText}>
-												Due:{" "}
-												{format(
-													new Date(previewInvoice.due_date),
-													"dd MMM yyyy",
-												)}
+										{(profile as { company_address?: string })?.company_address && (
+											<p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">
+												{(profile as { company_address?: string }).company_address}
 											</p>
 										)}
+										<div className="mt-2 h-0.5 w-full bg-primary/20 rounded" aria-hidden />
 									</div>
-								</div>
+								)}
 
-								<div
-									className="border rounded-lg overflow-hidden"
-									style={pdfExportStyles.panelBorder}
-								>
-									<table className="w-full text-sm">
-										<thead style={pdfExportStyles.panelSurface}>
-											<tr>
-												<th className="text-left p-3 font-medium" style={pdfExportStyles.subtleText}>
-													Description
-												</th>
-												<th
-													className="text-right p-3 font-medium"
-													style={pdfExportStyles.subtleText}
-												>
-													Amount
-												</th>
-											</tr>
-										</thead>
-										<tbody>
-											{(Array.isArray(previewInvoice.line_items)
-												? previewInvoice.line_items
-												: []
-											).map((item: { description?: string; amount?: number }, i: number) => (
-												<tr key={i} className="border-t" style={pdfExportStyles.rowBorder}>
-													<td className="p-3" style={pdfExportStyles.title}>
-														{item.description ?? "-"}
-													</td>
-													<td className="p-3 text-right" style={pdfExportStyles.title}>
-														{formatCurrency(item.amount ?? 0)}
-													</td>
-												</tr>
-											))}
-										</tbody>
-									</table>
-								</div>
-
-								<div className="flex justify-end">
-									<div className="w-64 space-y-1 text-sm">
-										<div className="flex justify-between">
-											<span style={pdfExportStyles.subtleText}>Subtotal:</span>
-											<span style={pdfExportStyles.title}>
-												{formatCurrency(previewInvoice.amount)}
-											</span>
-										</div>
-										{previewInvoice.gst_amount > 0 && (
-											<div className="flex justify-between">
-												<span style={pdfExportStyles.subtleText}>GST (10%):</span>
-												<span style={pdfExportStyles.title}>
-													{formatCurrency(previewInvoice.gst_amount)}
-												</span>
-											</div>
+								{/* Header - match client CardHeader */}
+								<div className="flex justify-between items-start border-b pb-4">
+									<div>
+										<h2 className="text-xl font-bold">{INVOICE_TITLE.toUpperCase()}</h2>
+										<p className="text-sm text-muted-foreground mt-1">{previewInvoice.invoice_number}</p>
+										<p className="mt-1 text-sm text-muted-foreground">
+											{clientCompany ? `${clientName} – ${clientCompany}` : clientName}
+										</p>
+									</div>
+									<div className="text-right">
+										<p className="text-xs text-muted-foreground">{DATE_LABEL}</p>
+										<p className="text-sm font-medium">{format(new Date(previewInvoice.invoice_date), "dd MMMM yyyy")}</p>
+										{previewInvoice.due_date && (
+											<>
+												<p className="text-xs text-muted-foreground mt-2">{DUE_DATE_LABEL}</p>
+												<p className="text-sm font-medium">{format(new Date(previewInvoice.due_date), "dd MMMM yyyy")}</p>
+											</>
 										)}
-										<div
-											className="flex justify-between font-bold text-base border-t pt-2"
-											style={pdfExportStyles.panelBorder}
-										>
-											<span style={pdfExportStyles.title}>Total:</span>
-											<span style={pdfExportStyles.title}>
-												{formatCurrency(previewInvoice.total_inc_gst)}
-											</span>
-										</div>
 									</div>
+								</div>
+
+								{/* Table - match client: border rounded-lg overflow-hidden, Tailwind only */}
+								<div className="border rounded-lg overflow-hidden mt-4">
+									<Table>
+										<TableHeader>
+											<TableRow>
+												<TableHead className="w-[50%] text-sm">Description</TableHead>
+												<TableHead className="text-right text-sm">Quantity</TableHead>
+												<TableHead className="text-right text-sm">Amount</TableHead>
+												<TableHead className="text-right text-sm">Total</TableHead>
+											</TableRow>
+										</TableHeader>
+										<TableBody>
+											{(Array.isArray(previewInvoice.line_items) ? previewInvoice.line_items : []).map(
+												(
+													item: {
+														description?: string;
+														amount?: number;
+														quantity?: number;
+														total?: number;
+													},
+													i: number
+												) => {
+													const qty = item.quantity ?? 1;
+													const amt = item.amount ?? 0;
+													const total = item.total ?? amt * qty;
+													return (
+														<TableRow key={i}>
+															<TableCell className="font-medium text-sm">{item.description ?? "-"}</TableCell>
+															<TableCell className="text-right text-sm">{qty}</TableCell>
+															<TableCell className="text-right text-sm">{formatCurrency(amt)}</TableCell>
+															<TableCell className="text-right font-medium text-sm">{formatCurrency(total)}</TableCell>
+														</TableRow>
+													);
+												}
+											)}
+										</TableBody>
+									</Table>
+								</div>
+
+								<div className="mt-4">
+									<InvoiceTotals
+										subtotal={Number(previewInvoice.amount)}
+										gstAmount={Number(previewInvoice.gst_amount)}
+										total={Number(previewInvoice.total_inc_gst)}
+										gstIncluded={(previewInvoice.gst_amount ?? 0) > 0}
+										showMargin={false}
+									/>
 								</div>
 							</div>
 
 							<DialogFooter className="print:hidden">
 								<Button
 									variant="outline"
-									onClick={() =>
-										downloadPdf("ext-invoice-pdf", {
-											filename: `${previewInvoice.invoice_number}.pdf`,
-										})
-									}
-									disabled={generating}
+									onClick={async () => {
+										if (!previewInvoice) return;
+										setPdfGenerating(true);
+										try {
+											const items = Array.isArray(previewInvoice.line_items)
+												? (previewInvoice.line_items as { description?: string; amount?: number; quantity?: number; total?: number }[])
+												: [];
+											const bytes = await generateExternalInvoicePdf({
+												invoiceNumber: previewInvoice.invoice_number,
+												invoiceDate: previewInvoice.invoice_date,
+												dueDate: previewInvoice.due_date ?? undefined,
+												subtitle: clientCompany ? `${clientName} – ${clientCompany}` : clientName,
+												lineItems: items,
+												subtotal: Number(previewInvoice.amount),
+												gstAmount: Number(previewInvoice.gst_amount ?? 0),
+												totalIncGst: Number(previewInvoice.total_inc_gst),
+												gstIncluded: (previewInvoice.gst_amount ?? 0) > 0,
+												issuerCompanyName: profile?.company_name ?? undefined,
+												issuerAbn: (profile as { abn?: string } | null)?.abn ?? undefined,
+												issuerAddress: (profile as { company_address?: string } | null)?.company_address ?? undefined,
+											});
+											downloadBytesAsPdf(bytes, `${previewInvoice.invoice_number}.pdf`);
+										} catch (e) {
+											console.error("PDF generation error:", e);
+											toast.error(e instanceof Error ? e.message : "Failed to generate PDF");
+										} finally {
+											setPdfGenerating(false);
+										}
+									}}
+									disabled={pdfGenerating}
 									className="gap-2"
 								>
 									<Download className="h-4 w-4" />
-									{generating ? "Generating…" : "Download PDF"}
+									{pdfGenerating ? "Generating…" : "Download PDF"}
 								</Button>
 								{previewInvoice.share_token && (
 									<Button

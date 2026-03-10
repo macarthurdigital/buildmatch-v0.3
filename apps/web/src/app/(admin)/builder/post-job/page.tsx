@@ -188,6 +188,9 @@ function PostJobContent() {
 					photos: (Array.isArray(p.photos)
 						? p.photos
 						: []) as unknown as ProjectDocument[],
+					receipts: (Array.isArray(p.receipts)
+						? p.receipts
+						: []) as unknown as ProjectDocument[],
 				})) as BuilderProject[];
 
 				setProjects(typedProjects);
@@ -593,12 +596,6 @@ function PostJobContent() {
 						<CardDescription>
 							Fill in the details below to post a job and start receiving bids
 							from subcontractors.
-							{subscriptionStatus?.current_tier === "starter" && (
-								<span className="mt-1 block font-medium text-accent">
-									{3 - subscriptionStatus.job_count} free job
-									{3 - subscriptionStatus.job_count !== 1 ? "s" : ""} remaining
-								</span>
-							)}
 						</CardDescription>
 					</CardHeader>
 					<CardContent>

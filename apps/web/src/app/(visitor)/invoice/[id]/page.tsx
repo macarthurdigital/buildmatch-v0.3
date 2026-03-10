@@ -9,6 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Loader2, Download, FileText, CreditCard } from 'lucide-react';
 import { format } from 'date-fns';
 import { usePdfDownload } from '@/hooks/usePdfDownload';
+import { INVOICE_TITLE, BILL_TO_LABEL, NOTES_LABEL, PAYMENT_DETAILS_LABEL, DATE_LABEL, DUE_DATE_LABEL } from '@/lib/invoices/invoice-template';
+import { InvoiceTotals } from '@/components/invoices/InvoiceTotals';
 
 interface InvoiceItem {
   id: string;
@@ -38,6 +40,7 @@ interface Invoice {
   payment_account_name?: string | null;
   payment_instructions?: string | null;
   builder_abn?: string | null;
+  builder_company_address?: string | null;
   company_logo_url?: string | null;
   created_by?: string | null;
 }
@@ -169,36 +172,40 @@ export default function SharedInvoice() {
         <div id="invoice-content">
           <Card className="print:shadow-none print:border-none">
             {/* Letterhead - Builder's branding */}
-            {(logoUrl || companyName) && (
+            {(logoUrl || companyName || invoice.builder_abn || invoice.builder_company_address) && (
               <div className="bg-muted/50 px-6 py-6 border-b print:py-4">
                 <div className="flex items-center gap-4">
                   {logoUrl && (
                     <img src={logoUrl} alt="Company logo" className="h-20 w-20 rounded-lg object-contain" />
                   )}
-                  {companyName && (
-                    <div>
+                  <div>
+                    {companyName && (
                       <h1 className="text-2xl font-bold tracking-tight">{companyName}</h1>
-                      {invoice.builder_abn && (
-                        <p className="text-sm text-muted-foreground">ABN: {invoice.builder_abn}</p>
-                      )}
-                    </div>
-                  )}
+                    )}
+                    {invoice.builder_abn && (
+                      <p className="text-sm text-muted-foreground">ABN: {invoice.builder_abn}</p>
+                    )}
+                    {invoice.builder_company_address && (
+                      <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{invoice.builder_company_address}</p>
+                    )}
+                  </div>
                 </div>
+                <div className="mt-2 h-0.5 w-full bg-primary/20 rounded" aria-hidden />
               </div>
             )}
 
             <CardHeader className="border-b">
               <div className="flex justify-between items-start">
                 <div>
-                  <CardTitle className="text-3xl font-bold">INVOICE</CardTitle>
+                  <CardTitle className="text-3xl font-bold">{INVOICE_TITLE.toUpperCase()}</CardTitle>
                   <p className="text-lg text-muted-foreground mt-1">{invoice.invoice_number}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm text-muted-foreground">Date</p>
+                  <p className="text-sm text-muted-foreground">{DATE_LABEL}</p>
                   <p className="font-medium">{format(new Date(invoice.invoice_date), 'dd MMMM yyyy')}</p>
                   {invoice.due_date && (
                     <>
-                      <p className="text-sm text-muted-foreground mt-2">Due Date</p>
+                      <p className="text-sm text-muted-foreground mt-2">{DUE_DATE_LABEL}</p>
                       <p className="font-medium">{format(new Date(invoice.due_date), 'dd MMMM yyyy')}</p>
                     </>
                   )}
@@ -209,7 +216,7 @@ export default function SharedInvoice() {
             <CardContent className="py-6 space-y-6">
               {invoice.client_name && (
                 <div>
-                  <p className="text-sm text-muted-foreground">Bill To</p>
+                  <p className="text-sm text-muted-foreground">{BILL_TO_LABEL}</p>
                   <p className="font-medium text-lg">{invoice.client_name}</p>
                 </div>
               )}
@@ -245,32 +252,18 @@ export default function SharedInvoice() {
               </div>
 
               {/* Totals */}
-              <div className="flex justify-end">
-                <div className="w-full max-w-xs space-y-2">
-                  <div className="flex justify-between py-2">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span>${Number(invoice.subtotal).toLocaleString('en-AU', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                  <div className="flex justify-between py-2">
-                    <span className="text-muted-foreground">Total Margin</span>
-                    <span>${Number(invoice.margin_amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                  {invoice.gst_included && invoice.gst_amount > 0 && (
-                    <div className="flex justify-between py-2">
-                      <span className="text-muted-foreground">GST (10%)</span>
-                      <span>${Number(invoice.gst_amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between py-3 border-t-2 border-foreground font-bold text-lg">
-                    <span>Total Due {invoice.gst_included ? '(inc. GST)' : ''}</span>
-                    <span>${Number(invoice.total).toLocaleString('en-AU', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                </div>
-              </div>
+              <InvoiceTotals
+                subtotal={Number(invoice.subtotal)}
+                marginAmount={Number(invoice.margin_amount)}
+                gstAmount={Number(invoice.gst_amount)}
+                total={Number(invoice.total)}
+                gstIncluded={invoice.gst_included}
+                showMargin={true}
+              />
 
               {invoice.notes && (
                 <div className="pt-4 border-t">
-                  <p className="text-sm text-muted-foreground mb-2">Notes</p>
+                  <p className="text-sm text-muted-foreground mb-2">{NOTES_LABEL}</p>
                   <p className="text-sm whitespace-pre-wrap">{invoice.notes}</p>
                 </div>
               )}
@@ -280,7 +273,7 @@ export default function SharedInvoice() {
                 <div className="pt-4 border-t">
                   <p className="text-sm font-medium mb-3 flex items-center gap-2">
                     <CreditCard className="h-4 w-4" />
-                    Payment Details
+                    {PAYMENT_DETAILS_LABEL}
                   </p>
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     {invoice.payment_account_name && (

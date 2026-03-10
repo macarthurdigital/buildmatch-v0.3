@@ -76,6 +76,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
   const [paymentAccountName, setPaymentAccountName] = useState('');
   const [paymentInstructions, setPaymentInstructions] = useState('');
   const [builderAbn, setBuilderAbn] = useState('');
+  const [builderCompanyAddress, setBuilderCompanyAddress] = useState('');
   const [builderLogoUrl, setBuilderLogoUrl] = useState('');
   const [builderCompanyName, setBuilderCompanyName] = useState('');
   const [showPaymentDetails, setShowPaymentDetails] = useState(false);
@@ -94,7 +95,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('abn, payment_bsb, payment_account_number, payment_account_name, payment_instructions, company_logo_url, company_name')
+        .select('abn, payment_bsb, payment_account_number, payment_account_name, payment_instructions, company_logo_url, company_name, company_address')
         .eq('id', profile.id)
         .single();
       
@@ -108,6 +109,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
         setPaymentInstructions((data as any).payment_instructions || '');
         setBuilderLogoUrl((data as any).company_logo_url || '');
         setBuilderCompanyName((data as any).company_name || '');
+        setBuilderCompanyAddress((data as any).company_address || '');
         // Auto-expand if payment details exist
         if ((data as any).payment_bsb || (data as any).payment_account_number) {
           setShowPaymentDetails(true);
@@ -262,6 +264,7 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
           payment_account_name: paymentAccountName || null,
           payment_instructions: paymentInstructions || null,
           builder_abn: builderAbn || null,
+          builder_company_address: builderCompanyAddress?.trim() || null,
           company_logo_url: builderLogoUrl || null,
         })
         .select()
@@ -526,14 +529,18 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
         </style>
       </head>
       <body>
-        ${(invoice.company_logo_url || builderLogoUrl || builderCompanyName) ? `
-        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #eee;">
+        ${(invoice.company_logo_url || builderLogoUrl || builderCompanyName || invoice.builder_abn || invoice.builder_company_address) ? `
+        <div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 2px solid #0d9488;">
           ${(invoice.company_logo_url || builderLogoUrl) ? `<img src="${invoice.company_logo_url || builderLogoUrl}" alt="Logo" style="height: 48px; width: 48px; object-fit: contain; border-radius: 8px;" />` : ''}
-          ${builderCompanyName ? `<div><strong style="font-size: 16px;">${builderCompanyName}</strong>${invoice.builder_abn ? `<br/><span style="font-size: 12px; color: #666;">ABN: ${invoice.builder_abn}</span>` : ''}</div>` : ''}
+          <div>
+            ${builderCompanyName ? `<strong style="font-size: 16px;">${builderCompanyName}</strong>` : ''}
+            ${invoice.builder_abn ? `<br/><span style="font-size: 12px; color: #666;">ABN: ${invoice.builder_abn}</span>` : ''}
+            ${invoice.builder_company_address ? `<br/><span style="font-size: 12px; color: #666; white-space: pre-wrap;">${String(invoice.builder_company_address).replace(/</g, '&lt;')}</span>` : ''}
+          </div>
         </div>
         ` : ''}
         <div class="header">
-          <h1>INVOICE</h1>
+          <h1>TAX INVOICE</h1>
           <p style="color: #666; margin: 0; font-size: 18px;">${invoice.invoice_number}</p>
         </div>
         
@@ -924,7 +931,17 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
                               className="h-8 text-sm"
                             />
                           </div>
-                          <div className="space-y-1">
+                          <div className="space-y-1 col-span-2">
+                            <Label className="text-xs">Company address (for tax invoice)</Label>
+                            <Textarea
+                              value={builderCompanyAddress}
+                              onChange={(e) => setBuilderCompanyAddress(e.target.value)}
+                              placeholder="Street, Suburb State PCODE"
+                              className="min-h-[60px] text-sm resize-y"
+                              rows={2}
+                            />
+                          </div>
+                          <div className="space-y-1 col-span-2">
                             <Label className="text-xs">Additional Instructions</Label>
                             <Input
                               value={paymentInstructions}
@@ -1057,7 +1074,15 @@ export default function ClientInvoicesTab({ projectId, projectName }: ClientInvo
                       <img src={builderLogoUrl} alt="Company logo" className="h-12 w-12 rounded-lg object-contain" />
                     ) : null}
                     <div>
-                      <h2 className="text-3xl font-bold tracking-tight">INVOICE</h2>
+                      {(builderCompanyName || selectedInvoice.builder_abn || selectedInvoice.builder_company_address) && (
+                        <div className="mb-2">
+                          {builderCompanyName && <p className="font-bold text-base">{builderCompanyName}</p>}
+                          {selectedInvoice.builder_abn && <p className="text-sm text-muted-foreground">ABN: {selectedInvoice.builder_abn}</p>}
+                          {selectedInvoice.builder_company_address && <p className="text-sm text-muted-foreground whitespace-pre-wrap mt-1">{selectedInvoice.builder_company_address}</p>}
+                          <div className="h-0.5 w-24 bg-primary/20 rounded mt-2" />
+                        </div>
+                      )}
+                      <h2 className="text-3xl font-bold tracking-tight">TAX INVOICE</h2>
                       <p className="text-lg text-muted-foreground mt-1">{selectedInvoice.invoice_number}</p>
                     </div>
                   </div>
