@@ -314,7 +314,8 @@ export function useSubcontractorJobDetail(id: string | undefined) {
 								.from("time_logs")
 								.select("*")
 								.eq("bid_id", bid.id as string)
-								.order("work_date", { ascending: false });
+								.order("work_date", { ascending: false })
+								.limit(2000);
 							if (timeLogsData) setTimeLogs(timeLogsData as TimeLog[]);
 
 							const { data: completionData } = await supabase

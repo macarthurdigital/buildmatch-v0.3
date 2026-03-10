@@ -240,6 +240,8 @@ export default function TimeLogList({
 					Time Logs
 				</CardTitle>
 				<CardDescription>
+					{logs.length} {logs.length === 1 ? "entry" : "entries"}
+					{" • "}
 					Approved: {totalApprovedHours}hrs ($
 					{totalApprovedAmount.toLocaleString()})
 					{totalPendingHours > 0 &&
