@@ -67,6 +67,7 @@ async function fetchProject(
 		plans: (Array.isArray(data.plans) ? data.plans : []) as unknown as ProjectDocument[],
 		schedules: (Array.isArray(data.schedules) ? data.schedules : []) as unknown as ProjectDocument[],
 		photos: (Array.isArray(data.photos) ? data.photos : []) as unknown as ProjectDocument[],
+		receipts: (Array.isArray(data.receipts) ? data.receipts : []) as unknown as ProjectDocument[],
 	} as BuilderProject;
 }
 
@@ -135,7 +136,7 @@ export default function ProjectDetail() {
 	const totalBudgetDisplay = budgetSummaryQuery.data ?? 0;
 	const [mainTab, setMainTab] = useState<string>("jobs");
 	const [contractsSubTab, setContractsSubTab] = useState<"invoicing" | "timesheets">("invoicing");
-	const [documentType, setDocumentType] = useState<"plans" | "schedules" | "photos">("plans");
+	const [documentType, setDocumentType] = useState<"plans" | "schedules" | "photos" | "receipts">("plans");
 	const [editingBudget, setEditingBudget] = useState(false);
 	const [budgetEditValue, setBudgetEditValue] = useState("");
 	const [savingBudget, setSavingBudget] = useState(false);
@@ -236,7 +237,7 @@ export default function ProjectDetail() {
 	};
 
 	const updateProjectDocuments = async (
-		type: "plans" | "schedules" | "photos",
+		type: "plans" | "schedules" | "photos" | "receipts",
 		documents: ProjectDocument[],
 	) => {
 		if (!project || !id) return;
@@ -640,7 +641,7 @@ export default function ProjectDetail() {
 							value={documentType}
 							onValueChange={(v) =>
 								setDocumentType(
-									v === "schedules" ? "schedules" : v === "photos" ? "photos" : "plans",
+									v === "schedules" ? "schedules" : v === "photos" ? "photos" : v === "receipts" ? "receipts" : "plans",
 								)
 							}
 							className="w-full"
@@ -654,7 +655,9 @@ export default function ProjectDetail() {
 												? "schedules"
 												: v === "photos"
 													? "photos"
-													: "plans",
+													: v === "receipts"
+														? "receipts"
+														: "plans",
 										)
 									}
 								>
@@ -665,6 +668,7 @@ export default function ProjectDetail() {
 										<SelectItem value="plans">Plans</SelectItem>
 										<SelectItem value="schedules">Schedules</SelectItem>
 										<SelectItem value="photos">Photos</SelectItem>
+										<SelectItem value="receipts">Receipts</SelectItem>
 									</SelectContent>
 								</Select>
 							</div>
@@ -681,6 +685,10 @@ export default function ProjectDetail() {
 									<Image className="mr-2 h-4 w-4" />
 									Photos
 								</TabsTrigger>
+								<TabsTrigger value="receipts">
+									<Receipt className="mr-2 h-4 w-4" />
+									Receipts
+								</TabsTrigger>
 							</TabsList>
 							<div className="mt-4 sm:mt-4">
 								<ProjectDocumentSection
@@ -690,7 +698,9 @@ export default function ProjectDetail() {
 											? project.plans
 											: documentType === "schedules"
 												? project.schedules
-												: project.photos
+												: documentType === "photos"
+													? project.photos
+													: project.receipts
 									}
 									onDocumentsChange={(docs) =>
 										updateProjectDocuments(documentType, docs)

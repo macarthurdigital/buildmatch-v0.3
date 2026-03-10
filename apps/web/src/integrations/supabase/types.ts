@@ -437,6 +437,7 @@ export type Database = {
           name: string
           photos: Json | null
           plans: Json | null
+          receipts: Json | null
           schedules: Json | null
           site_access_details: string | null
           state: string
@@ -453,6 +454,7 @@ export type Database = {
           name: string
           photos?: Json | null
           plans?: Json | null
+          receipts?: Json | null
           schedules?: Json | null
           site_access_details?: string | null
           state: string
@@ -469,6 +471,7 @@ export type Database = {
           name?: string
           photos?: Json | null
           plans?: Json | null
+          receipts?: Json | null
           schedules?: Json | null
           site_access_details?: string | null
           state?: string

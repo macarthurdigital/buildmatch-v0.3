@@ -8,6 +8,7 @@ import {
 	Link2,
 	ListChecks,
 	Loader2,
+	Receipt,
 	RotateCw,
 	Upload,
 	X,
@@ -76,7 +77,7 @@ import AssignDocumentToJobsDialog from "@/components/projects/AssignDocumentToJo
 import SendToDepositoryDialog from "@/components/projects/SendToDepositoryDialog";
 
 interface ProjectDocumentSectionProps {
-	type: "plans" | "schedules" | "photos";
+	type: "plans" | "schedules" | "photos" | "receipts";
 	documents: ProjectDocument[];
 	onDocumentsChange: (documents: ProjectDocument[]) => void;
 	projectId: string;
@@ -108,6 +109,14 @@ const sectionConfig = {
 		accept: "image/*",
 		category: "images" as const,
 		uploadType: "photo" as const,
+	},
+	receipts: {
+		title: "Receipts",
+		description: "Invoices, purchase receipts, expense receipts",
+		icon: Receipt,
+		accept: ".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.gif",
+		category: "documents" as const,
+		uploadType: "receipt" as const,
 	},
 };
 
@@ -282,6 +291,7 @@ export default function ProjectDocumentSection({
 		plan: "Plans & Drawings",
 		schedule: "Invoices & Payments",
 		photo: "Plans & Drawings",
+		receipt: "Receipts",
 	};
 
 	async function syncRevisionToJobs(

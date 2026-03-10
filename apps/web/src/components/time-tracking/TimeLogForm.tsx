@@ -33,6 +33,11 @@ import { toast } from "@/hooks/use-toast";
 import { getFileTypeDescription, validateFile } from "@/lib/fileValidation";
 import { cn } from "@/lib/utils";
 import type { MaterialItem } from "@/lib/time-log-types";
+import {
+	calculateMaterialsTotal,
+	calculateTimeLogTotal,
+	sanitizeMarginPercent,
+} from "@/lib/time-log-types";
 import { MaterialItemsField } from "./MaterialItemsField";
 import { ReceiptUploadField } from "./ReceiptUploadField";
 
@@ -145,7 +150,7 @@ export default function TimeLogForm({
 			);
 			const marginNum =
 				materialsMarginApplied.trim() !== ""
-					? Number(materialsMarginApplied)
+					? sanitizeMarginPercent(materialsMarginApplied)
 					: undefined;
 
 			if (entryMode === "detailed") {
@@ -361,9 +366,35 @@ export default function TimeLogForm({
 												</div>
 											);
 										})}
+										{(materialItems.some((m) => m.amount > 0 || m.description.trim() !== "") ||
+											sanitizeMarginPercent(materialsMarginApplied) > 0) && (
+											<>
+												<div className="flex justify-between border-primary/20 border-t pt-1 text-muted-foreground">
+													<span>Labour</span>
+													<span>${calculateDetailedTotal().toLocaleString()}</span>
+												</div>
+												<div className="flex justify-between text-muted-foreground">
+													<span>Materials + margin</span>
+													<span>
+														$
+														{calculateMaterialsTotal(
+															materialItems,
+															sanitizeMarginPercent(materialsMarginApplied),
+														).toLocaleString()}
+													</span>
+												</div>
+											</>
+										)}
 										<div className="flex justify-between border-primary/20 border-t pt-1 font-medium text-foreground">
 											<span>Total</span>
-											<span>${calculateDetailedTotal().toLocaleString()}</span>
+											<span>
+												$
+												{calculateTimeLogTotal({
+													labourTotal: calculateDetailedTotal(),
+													materialItems,
+													materialsMarginApplied: sanitizeMarginPercent(materialsMarginApplied),
+												}).toLocaleString()}
+											</span>
 										</div>
 									</div>
 								</div>
@@ -390,11 +421,39 @@ export default function TimeLogForm({
 
 							{Number.parseFloat(totalAmount) > 0 && (
 								<div className="rounded-lg border border-primary/20 bg-primary/10 p-3">
-									<div className="flex justify-between font-medium">
-										<span>Total</span>
-										<span>
-											${Number.parseFloat(totalAmount).toLocaleString()}
-										</span>
+									<div className="space-y-1 text-sm">
+										<div className="flex justify-between text-muted-foreground">
+											<span>Labour (entered)</span>
+											<span>
+												${Number.parseFloat(totalAmount).toLocaleString()}
+											</span>
+										</div>
+										{(materialItems.some((m) => m.amount > 0 || m.description.trim() !== "") ||
+											sanitizeMarginPercent(materialsMarginApplied) > 0) && (
+											<div className="flex justify-between text-muted-foreground">
+												<span>Materials + margin</span>
+												<span>
+													$
+													{calculateMaterialsTotal(
+														materialItems,
+														sanitizeMarginPercent(materialsMarginApplied),
+													).toLocaleString()}
+												</span>
+											</div>
+										)}
+										<div className="flex justify-between border-primary/20 border-t pt-1 font-medium text-foreground">
+											<span>Total</span>
+											<span>
+												$
+												{(
+													Number.parseFloat(totalAmount) +
+													calculateMaterialsTotal(
+														materialItems,
+														sanitizeMarginPercent(materialsMarginApplied),
+													)
+												).toLocaleString()}
+											</span>
+										</div>
 									</div>
 								</div>
 							)}
