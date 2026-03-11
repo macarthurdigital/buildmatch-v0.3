@@ -35,6 +35,7 @@ import ShareableLinkGenerator from "@/components/invites/ShareableLinkGenerator"
 import InviteContactsDialog from "@/components/jobs/InviteContactsDialog";
 import JobDepository from "@/components/jobs/JobDepository";
 import JobDocumentsSection from "@/components/jobs/JobDocumentsSection";
+import { JobPlansAndSchedulesSection } from "@/components/jobs/JobPlansAndSchedulesSection";
 import JobInvoicesTab from "@/components/jobs/JobInvoicesTab";
 import StartDateRequestBanner from "@/components/jobs/StartDateRequestBanner";
 import MilestoneDisputeDialog from "@/components/milestones/MilestoneDisputeDialog";
@@ -152,6 +153,8 @@ export default function BuilderJobDetailClient({
 									/>
 								)}
 								<JobOverviewCard job={data.job} />
+
+								<JobPlansAndSchedulesSection jobId={data.job.id} isBuilder onRefresh={data.fetchJobDetails} />
 
 								{(data.job.status === "in_progress" ||
 									data.job.status === "completed") && (

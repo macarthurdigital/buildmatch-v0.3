@@ -35,4 +35,10 @@ export interface BuildTimesheetExportPdfParams {
 	subtitle?: string | null;
 	timeLogs: TimesheetExportLog[];
 	attachmentUrls: TimesheetExportAttachment[];
+	/** Optional letterhead (matches ExternalInvoicePDF) */
+	issuerCompanyName?: string | null;
+	issuerAbn?: string | null;
+	issuerAddress?: string | null;
+	/** If true, line amounts are GST-inclusive (default true). */
+	gstIncluded?: boolean;
 }

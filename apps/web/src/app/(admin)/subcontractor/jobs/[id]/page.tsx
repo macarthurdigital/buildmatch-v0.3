@@ -27,6 +27,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import OpenIssuesSection from "@/components/disputes/OpenIssuesSection";
 import JobActivityLog from "@/components/jobs/JobActivityLog";
+import { JobPlansAndSchedulesSection } from "@/components/jobs/JobPlansAndSchedulesSection";
 import SubcontractorDefectsSection from "@/components/defects/SubcontractorDefectsSection";
 import { useJobHistory } from "@/hooks/useJobHistory";
 import { useStartConversation } from "@/hooks/useChat";
@@ -303,6 +304,8 @@ export default function SubcontractorJobDetail() {
 							job={job}
 							signedImageUrls={signedImageUrls}
 						/>
+
+						<JobPlansAndSchedulesSection jobId={job.id} />
 
 						{profile && (
 							<OpenIssuesSection
