@@ -16,7 +16,7 @@ export interface ContractPdfJob {
   insurance_required?: boolean | null;
   start_date?: string | null;
   urgency?: string | null;
-  /** Non-standard payment terms in days (null = standard 7 days) */
+  /** Payment terms in days (null = standard 7 days; allowed: 14, 30, 45, 60) */
   payment_terms_days?: number | null;
 }
 

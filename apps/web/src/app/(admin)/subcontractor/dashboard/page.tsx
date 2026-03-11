@@ -330,7 +330,7 @@ export default function SubcontractorDashboard() {
 									return (
 										<div
 											key={bid.id}
-											className="rounded-lg border border-border bg-background p-4 transition-colors hover:border-primary/50"
+											className="rounded-lg border border-border  p-4 transition-colors hover:border-primary/50"
 										>
 											<Link
 												href={`/subcontractor/jobs/${bid.job_id}`}

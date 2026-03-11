@@ -336,7 +336,7 @@ function PostJobContent() {
 					start_date: data.start_date || null,
 					site_access_details: data.site_access_details || null,
 					insurance_required: data.insurance_required,
-					payment_terms_days: hasNonStandardTerms && paymentTermsDays !== "14" ? parseInt(paymentTermsDays, 10) : null,
+					payment_terms_days: hasNonStandardTerms ? parseInt(paymentTermsDays, 10) : null,
 					images: imageUrls,
 					is_private: isPrivateJob,
 				} as JobInsert)
@@ -418,10 +418,7 @@ function PostJobContent() {
 
 			// Show recommendations for the posted job (only for public jobs)
 			if (!isPrivateJob) {
-				const termsDays =
-					hasNonStandardTerms && paymentTermsDays !== "14"
-						? parseInt(paymentTermsDays, 10)
-						: 7;
+				const termsDays = hasNonStandardTerms ? parseInt(paymentTermsDays, 10) : 7;
 				setPostedJob({
 					id: insertedJob.id,
 					tradeType: data.trade_type as TradeType,

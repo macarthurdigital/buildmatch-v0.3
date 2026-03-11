@@ -18,7 +18,7 @@ export function Letterhead({
 	address,
 }: LetterheadProps) {
 	const hasLetterhead = Boolean(companyName || abn || address);
-	if (!hasLetterhead) return null;
+	if (!hasLetterhead) return <View />;
 
 	return (
 		<View style={invoicePdfStylesheet.letterhead}>
