@@ -35,7 +35,6 @@ import ShareableLinkGenerator from "@/components/invites/ShareableLinkGenerator"
 import InviteContactsDialog from "@/components/jobs/InviteContactsDialog";
 import JobDepository from "@/components/jobs/JobDepository";
 import JobDocumentsSection from "@/components/jobs/JobDocumentsSection";
-import { JobPlansAndSchedulesSection } from "@/components/jobs/JobPlansAndSchedulesSection";
 import JobInvoicesTab from "@/components/jobs/JobInvoicesTab";
 import StartDateRequestBanner from "@/components/jobs/StartDateRequestBanner";
 import MilestoneDisputeDialog from "@/components/milestones/MilestoneDisputeDialog";
@@ -110,9 +109,6 @@ export default function BuilderJobDetailClient({
 							<TabsTrigger value="overview" className="shrink-0">
 								Overview
 							</TabsTrigger>
-							<TabsTrigger value="documents" className="shrink-0">
-								Documents
-							</TabsTrigger>
 							{/* <TabsTrigger value="invoices" className="shrink-0">
 								<Receipt className="mr-1.5 h-4 w-4" />
 								Invoices
@@ -154,7 +150,12 @@ export default function BuilderJobDetailClient({
 								)}
 								<JobOverviewCard job={data.job} />
 
-								<JobPlansAndSchedulesSection jobId={data.job.id} isBuilder onRefresh={data.fetchJobDetails} />
+								<JobDocumentsSection
+									jobId={data.job.id}
+									isBuilder
+									onRefresh={data.fetchJobDetails}
+								/>
+								<JobDepository jobId={data.job.id} ownerType="builder" />
 
 								{(data.job.status === "in_progress" ||
 									data.job.status === "completed") && (
@@ -282,16 +283,6 @@ export default function BuilderJobDetailClient({
 									</Card>
 								)}
 							</div>
-						</div>
-					</TabsContent>
-					<TabsContent value="documents" className="mt-4">
-						<div className="min-w-0 space-y-6">
-							<JobDocumentsSection
-								jobId={data.job.id}
-								isBuilder
-								onRefresh={data.fetchJobDetails}
-							/>
-							<JobDepository jobId={data.job.id} ownerType="builder" />
 						</div>
 					</TabsContent>
 					<TabsContent value="invoices" className="mt-4">
