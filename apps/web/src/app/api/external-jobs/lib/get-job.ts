@@ -3,8 +3,8 @@
  * Returns the job or throws NextResponse (404/403).
  */
 
-import NextResponse from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import NextResponse from "next/server";
 import type { AuthenticatedUser } from "@/lib/stripe/auth";
 
 export interface ExternalJobRow {
@@ -41,10 +41,7 @@ export async function getExternalJobAndAssertOwnership(
 
 	if (error) {
 		console.error("Error fetching external job:", error);
-		throw NextResponse.json(
-			{ error: "Failed to load job" },
-			{ status: 500 },
-		);
+		throw NextResponse.json({ error: "Failed to load job" }, { status: 500 });
 	}
 	if (!job) {
 		throw NextResponse.json({ error: "Job not found" }, { status: 404 });
@@ -70,5 +67,8 @@ export async function getExternalJobAndAssertOwnership(
 			.maybeSingle();
 		if (link) return row;
 	}
-	throw NextResponse.json({ error: "You do not have access to this job" }, { status: 403 });
+	throw NextResponse.json(
+		{ error: "You do not have access to this job" },
+		{ status: 403 },
+	);
 }

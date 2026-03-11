@@ -4,8 +4,8 @@
  * and sends in-app + email notifications.
  */
 
-import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type Stripe from "stripe";
 import {
 	getBuilderPlanFromPriceId,
 	getSubcontractorPlanFromPriceId,
@@ -14,7 +14,10 @@ import { sendTransactionalEmail } from "@/lib/transactional-email";
 
 /** Safely convert Stripe Unix timestamp (seconds) to ISO string; fallback if missing/invalid */
 function toPeriodISO(seconds: unknown): string {
-	const n = typeof seconds === "number" && Number.isFinite(seconds) ? seconds : NaN;
+	const n =
+		typeof seconds === "number" && Number.isFinite(seconds)
+			? seconds
+			: Number.NaN;
 	if (Number.isNaN(n)) return new Date().toISOString();
 	const ms = n * 1000;
 	const d = new Date(ms);
@@ -74,7 +77,11 @@ async function getSubcontractorProfileByCustomerId(
 	return { profile_id: data.id, user_id: data.user_id };
 }
 
-type ResolvedProfile = { profile_id: string; user_id: string; role: "builder" | "subcontractor" };
+type ResolvedProfile = {
+	profile_id: string;
+	user_id: string;
+	role: "builder" | "subcontractor";
+};
 
 export async function handleSubscriptionUpdated(
 	admin: SupabaseClient,
@@ -86,7 +93,10 @@ export async function handleSubscriptionUpdated(
 			? subscription.customer
 			: subscription.customer?.id;
 	if (!customerId) {
-		console.warn("[subscription webhook] No customer on subscription:", subscription.id);
+		console.warn(
+			"[subscription webhook] No customer on subscription:",
+			subscription.id,
+		);
 		return;
 	}
 
@@ -94,7 +104,10 @@ export async function handleSubscriptionUpdated(
 	const builderProfile = await getBuilderProfileByCustomerId(admin, customerId);
 	if (builderProfile) resolved = { ...builderProfile, role: "builder" };
 	else {
-		const subProfile = await getSubcontractorProfileByCustomerId(admin, customerId);
+		const subProfile = await getSubcontractorProfileByCustomerId(
+			admin,
+			customerId,
+		);
 		if (subProfile) resolved = { ...subProfile, role: "subcontractor" };
 	}
 	if (!resolved) {
@@ -108,7 +121,10 @@ export async function handleSubscriptionUpdated(
 	const item = subscription.items?.data?.[0];
 	const priceId = item?.price?.id;
 	if (!priceId) {
-		console.warn("[subscription webhook] No price on subscription:", subscription.id);
+		console.warn(
+			"[subscription webhook] No price on subscription:",
+			subscription.id,
+		);
 		return;
 	}
 
@@ -136,7 +152,9 @@ export async function handleSubscriptionUpdated(
 		: null;
 
 	const planTypesForProfile =
-		resolved.role === "builder" ? ["pro", "premium"] : ["subcontractor_premium"];
+		resolved.role === "builder"
+			? ["pro", "premium"]
+			: ["subcontractor_premium"];
 
 	const { data: existingBySubId } = await admin
 		.from("subscriptions")
@@ -185,8 +203,13 @@ export async function handleSubscriptionUpdated(
 			event.type === "customer.subscription.updated" &&
 			existing?.stripe_subscription_id === subscription.id &&
 			existing?.status === "active";
-		const notifType = isRenewal ? "subscription_renewed" : "subscription_activated";
-		const link = resolved.role === "builder" ? "/builder/premium" : "/subcontractor/premium";
+		const notifType = isRenewal
+			? "subscription_renewed"
+			: "subscription_activated";
+		const link =
+			resolved.role === "builder"
+				? "/builder/premium"
+				: "/subcontractor/premium";
 		let title: string;
 		let message: string;
 		if (resolved.role === "builder") {

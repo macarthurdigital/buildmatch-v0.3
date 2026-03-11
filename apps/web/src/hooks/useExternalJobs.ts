@@ -4,24 +4,28 @@
  */
 
 import {
+	type UseMutationOptions,
+	type UseQueryOptions,
 	useMutation,
 	useQuery,
 	useQueryClient,
-	type UseMutationOptions,
-	type UseQueryOptions,
 } from "@tanstack/react-query";
+import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 import type {
-	ExternalJob,
-	ExternalJobDocument,
-	ExternalJobDiaryEntry,
 	ExternalInvoice,
+	ExternalJob,
+	ExternalJobDiaryEntry,
+	ExternalJobDocument,
 	ExternalTimeLog,
 } from "@/lib/types";
-import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 
 async function fetchApi<T>(
 	url: string,
-	options: { getHeaders: () => Promise<HeadersInit>; method?: string; body?: unknown },
+	options: {
+		getHeaders: () => Promise<HeadersInit>;
+		method?: string;
+		body?: unknown;
+	},
 ): Promise<T> {
 	const headers = await options.getHeaders();
 	const res = await fetch(url, {
@@ -154,7 +158,7 @@ export function useExternalJob(
 			);
 			return data;
 		},
-		enabled: !!id && (options?.enabled !== false),
+		enabled: !!id && options?.enabled !== false,
 		staleTime: 60 * 1000,
 		...options,
 	});
@@ -213,9 +217,7 @@ export function useUpdateExternalJob(
 	const queryClient = useQueryClient();
 	const { getHeaders } = useAuthHeaders();
 	return useMutation({
-		mutationFn: async (
-			body: Partial<CreateJobBody> & { title?: string },
-		) => {
+		mutationFn: async (body: Partial<CreateJobBody> & { title?: string }) => {
 			const data = await fetchApi<ExternalJobResponse>(
 				`/api/external-jobs/${jobId}`,
 				{ getHeaders, method: "PATCH", body },
@@ -432,7 +434,11 @@ type UpdateDiaryEntryBody = Partial<CreateDiaryEntryBody>;
 
 export function useCreateExternalDiaryEntry(
 	jobId: string,
-	options?: UseMutationOptions<ExternalJobDiaryEntry, Error, CreateDiaryEntryBody>,
+	options?: UseMutationOptions<
+		ExternalJobDiaryEntry,
+		Error,
+		CreateDiaryEntryBody
+	>,
 ) {
 	const queryClient = useQueryClient();
 	const { getHeaders } = useAuthHeaders();

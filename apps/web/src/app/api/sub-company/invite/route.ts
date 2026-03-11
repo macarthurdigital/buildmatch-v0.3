@@ -3,8 +3,8 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { getSiteUrl, sendTransactionalEmail } from "@/lib/email-server";
+import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { assertSubCompanyAdmin } from "../lib/helpers";
 
 function randomInviteCode(): string {
@@ -20,8 +20,11 @@ export async function POST(req: NextRequest) {
 
 		const body = await req.json().catch(() => ({}));
 		const companyId = body?.companyId ?? body?.company_id;
-		const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-		const role = ["admin", "foreman", "other"].includes(body?.role) ? body.role : "foreman";
+		const email =
+			typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+		const role = ["admin", "foreman", "other"].includes(body?.role)
+			? body.role
+			: "foreman";
 
 		if (!companyId || !email) {
 			return NextResponse.json(
@@ -56,11 +59,15 @@ export async function POST(req: NextRequest) {
 
 		const inviteWithCode = { ...invite, invite_code: inviteCode };
 		if (!invite.claim_token) {
-			console.error("Created sub_company_invite missing claim_token:", invite.id);
+			console.error(
+				"Created sub_company_invite missing claim_token:",
+				invite.id,
+			);
 			return NextResponse.json({
 				invite: inviteWithCode,
 				emailSent: false,
-				emailError: "Invite signup link was unavailable. Share the signup link manually.",
+				emailError:
+					"Invite signup link was unavailable. Share the signup link manually.",
 			});
 		}
 
@@ -73,7 +80,8 @@ export async function POST(req: NextRequest) {
 			.eq("id", companyId)
 			.maybeSingle();
 
-		const companyName = (company as { name?: string } | null)?.name ?? "your company";
+		const companyName =
+			(company as { name?: string } | null)?.name ?? "your company";
 		const toEmail = invite.invited_email;
 		const name = toEmail.split("@")[0] || "there";
 
@@ -92,7 +100,7 @@ export async function POST(req: NextRequest) {
 			emailSent: emailResult.success,
 			emailError: emailResult.success
 				? null
-				: emailResult.error ?? "Failed to send invite email",
+				: (emailResult.error ?? "Failed to send invite email"),
 		});
 	} catch (e) {
 		if (e instanceof NextResponse) return e;

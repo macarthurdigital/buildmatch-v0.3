@@ -1,7 +1,4 @@
-"use client";
-
 import { differenceInDays, format } from "date-fns";
-import { useMemo, useState } from "react";
 import {
 	AlertTriangle,
 	CheckCircle2,
@@ -11,12 +8,23 @@ import {
 	Info,
 	XCircle,
 } from "lucide-react";
+import { useState } from "react";
+import PaymentPolicyBlurb from "@/components/payments/PaymentPolicyBlurb";
+import { TimesheetLink } from "@/components/time-tracking/TimesheetLink";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { TimesheetLink } from "@/components/time-tracking/TimesheetLink";
-import PaymentPolicyBlurb from "@/components/payments/PaymentPolicyBlurb";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 export interface RateProgressLog {
 	id: string;
@@ -60,44 +68,37 @@ export default function RateProgressList({
 }: RateProgressListProps) {
 	const [expandedId, setExpandedId] = useState<string | null>(null);
 
-	const itemById = useMemo(() => {
-		const map = new Map<string, RateItemInfo>();
-		for (const item of rateItems) map.set(item.id, item);
-		return map;
-	}, [rateItems]);
+	const getItem = (itemId: string) => rateItems.find((r) => r.id === itemId);
 
-	const approvedTotal = useMemo(() => {
-		return logs
-			.filter((l) => l.status === "approved")
-			.reduce((sum, l) => {
-				const item = itemById.get(l.bid_rate_item_id);
-				return sum + (item ? l.quantity_completed * item.unit_rate : 0);
-			}, 0);
-	}, [logs, itemById]);
+	// Summary
+	const approvedTotal = logs
+		.filter((l) => l.status === "approved")
+		.reduce((sum, l) => {
+			const item = getItem(l.bid_rate_item_id);
+			return sum + (item ? l.quantity_completed * item.unit_rate : 0);
+		}, 0);
 
-	const pendingTotal = useMemo(() => {
-		return logs
-			.filter((l) => l.status === "pending")
-			.reduce((sum, l) => {
-				const item = itemById.get(l.bid_rate_item_id);
-				return sum + (item ? l.quantity_completed * item.unit_rate : 0);
-			}, 0);
-	}, [logs, itemById]);
+	const pendingTotal = logs
+		.filter((l) => l.status === "pending")
+		.reduce((sum, l) => {
+			const item = getItem(l.bid_rate_item_id);
+			return sum + (item ? l.quantity_completed * item.unit_rate : 0);
+		}, 0);
 
-	const pendingCount = useMemo(() => logs.filter((l) => l.status === "pending").length, [logs]);
+	const pendingCount = logs.filter((l) => l.status === "pending").length;
 
-	const itemProgress = useMemo(() => {
-		return rateItems.map((item) => {
-			const completedQty = logs
-				.filter((l) => l.bid_rate_item_id === item.id && l.status === "approved")
-				.reduce((s, l) => s + l.quantity_completed, 0);
-			const pct =
-				item.estimated_quantity > 0
-					? Math.min(100, (completedQty / item.estimated_quantity) * 100)
-					: 0;
-			return { ...item, completedQty, pct };
-		});
-	}, [logs, rateItems]);
+	// Group by rate item for summary
+	const itemProgress = rateItems.map((item) => {
+		const itemLogs = logs.filter(
+			(l) => l.bid_rate_item_id === item.id && l.status === "approved",
+		);
+		const completedQty = itemLogs.reduce((s, l) => s + l.quantity_completed, 0);
+		const pct =
+			item.estimated_quantity > 0
+				? Math.min(100, (completedQty / item.estimated_quantity) * 100)
+				: 0;
+		return { ...item, completedQty, pct };
+	});
 
 	if (logs.length === 0) {
 		return (
@@ -117,6 +118,7 @@ export default function RateProgressList({
 
 	return (
 		<div className="space-y-4">
+			{/* Summary Card */}
 			<Card>
 				<CardHeader className="pb-3">
 					<CardTitle className="text-lg">Rate Progress Summary</CardTitle>
@@ -137,6 +139,7 @@ export default function RateProgressList({
 						</div>
 					</div>
 
+					{/* Per-item progress bars */}
 					<div className="space-y-2">
 						{itemProgress.map((item) => (
 							<div key={item.id} className="space-y-1">
@@ -160,6 +163,7 @@ export default function RateProgressList({
 				</CardContent>
 			</Card>
 
+			{/* Individual logs */}
 			<Card>
 				<CardHeader className="pb-3">
 					<CardTitle className="text-lg">Progress Logs</CardTitle>
@@ -171,8 +175,10 @@ export default function RateProgressList({
 				</CardHeader>
 				<CardContent className="space-y-3">
 					{logs.map((log) => {
-						const item = itemById.get(log.bid_rate_item_id);
-						const lineTotal = item ? log.quantity_completed * item.unit_rate : 0;
+						const item = getItem(log.bid_rate_item_id);
+						const lineTotal = item
+							? log.quantity_completed * item.unit_rate
+							: 0;
 						const isExpanded = expandedId === log.id;
 						const overdue =
 							log.status === "pending" &&
@@ -182,9 +188,7 @@ export default function RateProgressList({
 							<Collapsible
 								key={log.id}
 								open={isExpanded}
-								onOpenChange={() =>
-									setExpandedId(isExpanded ? null : log.id)
-								}
+								onOpenChange={() => setExpandedId(isExpanded ? null : log.id)}
 							>
 								<div
 									className={`rounded-lg border p-3 ${overdue ? "border-amber-400 bg-amber-50/50 dark:bg-amber-500/5" : ""}`}
@@ -212,7 +216,7 @@ export default function RateProgressList({
 												</div>
 											</div>
 											<div className="flex shrink-0 items-center gap-2">
-												<span className="tabular-nums font-bold text-sm">
+												<span className="font-bold text-sm tabular-nums">
 													${lineTotal.toLocaleString()}
 												</span>
 												<Badge
@@ -245,7 +249,9 @@ export default function RateProgressList({
 												</p>
 											</div>
 											<div>
-												<p className="text-muted-foreground text-xs">Quantity</p>
+												<p className="text-muted-foreground text-xs">
+													Quantity
+												</p>
 												<p className="font-medium">
 													{log.quantity_completed} {item?.unit || "units"}
 												</p>
@@ -269,7 +275,7 @@ export default function RateProgressList({
 												<div className="flex flex-wrap gap-2">
 													{log.receipt_urls.map((url, i) => (
 														<TimesheetLink
-															key={`${log.id}-receipt-${i}`}
+															key={i}
 															timesheetUrl={url}
 															label={`Receipt ${i + 1}`}
 														/>
@@ -284,6 +290,7 @@ export default function RateProgressList({
 											</div>
 										)}
 
+										{/* Builder actions */}
 										{userType === "builder" &&
 											log.status === "pending" &&
 											onApprove &&
@@ -314,7 +321,7 @@ export default function RateProgressList({
 												<Info className="mt-0.5 h-3 w-3 shrink-0" />
 												<span>
 													This entry has been pending for more than 7 days.
-													Approve promptly to maintain your \"Pays on Time\"
+													Approve promptly to maintain your "Pays on Time"
 													rating.
 												</span>
 											</div>
@@ -333,4 +340,3 @@ export default function RateProgressList({
 		</div>
 	);
 }
-

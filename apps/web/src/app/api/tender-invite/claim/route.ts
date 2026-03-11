@@ -2,10 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { sendTransactionalEmail } from "@/lib/email-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
-	TenderShareInviteError,
 	createTenderShareClaim,
 	getTenderShareInviteContext,
 	normalizeInviteEmail,
+	TenderShareInviteError,
 } from "@/lib/tender-share-invite";
 
 interface ClaimTenderInviteBody {
@@ -24,8 +24,11 @@ export async function POST(req: NextRequest) {
 	try {
 		const body = (await req.json().catch(() => ({}))) as ClaimTenderInviteBody;
 		const token = typeof body.token === "string" ? body.token : "";
-		const email = normalizeInviteEmail(typeof body.email === "string" ? body.email : "");
-		const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
+		const email = normalizeInviteEmail(
+			typeof body.email === "string" ? body.email : "",
+		);
+		const fullName =
+			typeof body.fullName === "string" ? body.fullName.trim() : "";
 		const password = typeof body.password === "string" ? body.password : "";
 		const phone =
 			typeof body.phone === "string" && body.phone.trim().length > 0
@@ -56,22 +59,24 @@ export async function POST(req: NextRequest) {
 		const admin = getSupabaseAdmin();
 		const invite = await getTenderShareInviteContext(token, admin);
 
-		const { data: authData, error: authError } = await admin.auth.admin.createUser({
-			email,
-			password,
-			email_confirm: true,
-			user_metadata: {
-				full_name: fullName,
-				role: "subcontractor",
-			},
-		});
+		const { data: authData, error: authError } =
+			await admin.auth.admin.createUser({
+				email,
+				password,
+				email_confirm: true,
+				user_metadata: {
+					full_name: fullName,
+					role: "subcontractor",
+				},
+			});
 
 		if (authError) {
 			return NextResponse.json(
 				{
 					success: false,
 					error:
-						authError.message || "This email may already be registered. Please log in instead.",
+						authError.message ||
+						"This email may already be registered. Please log in instead.",
 				},
 				{ status: 400 },
 			);
@@ -91,7 +96,10 @@ export async function POST(req: NextRequest) {
 			.single();
 
 		if (profileError || !profile) {
-			console.error("Error creating profile for tender share invite:", profileError);
+			console.error(
+				"Error creating profile for tender share invite:",
+				profileError,
+			);
 			await admin.auth.admin.deleteUser(authData.user.id);
 			return NextResponse.json(
 				{ success: false, error: "Failed to create profile" },

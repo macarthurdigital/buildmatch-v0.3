@@ -3,19 +3,23 @@
  * Client-safe: runs in browser. Returns Uint8Array for download.
  */
 
-import React, { createElement } from "react";
 import { pdf } from "@react-pdf/renderer";
+import type React from "react";
+import { createElement } from "react";
+import type {
+	ExternalInvoiceLineItem,
+	ExternalInvoicePDFProps,
+} from "./ExternalInvoicePDF";
 import { ExternalInvoicePDF } from "./ExternalInvoicePDF";
-import type { ExternalInvoiceLineItem, ExternalInvoicePDFProps } from "./ExternalInvoicePDF";
 
 export type { ExternalInvoiceLineItem };
 export type GenerateExternalInvoicePdfParams = ExternalInvoicePDFProps;
 
 export async function generateExternalInvoicePdf(
-	params: GenerateExternalInvoicePdfParams
+	params: GenerateExternalInvoicePdfParams,
 ): Promise<Uint8Array> {
 	const blob = await pdf(
-		createElement(ExternalInvoicePDF, params) as React.ReactElement
+		createElement(ExternalInvoicePDF, params) as React.ReactElement,
 	).toBlob();
 	const buf = await blob.arrayBuffer();
 	return new Uint8Array(buf);

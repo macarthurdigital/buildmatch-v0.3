@@ -1,21 +1,15 @@
 "use client";
-
 import {
-	AlertTriangle,
-	ArrowRight,
-	BadgeCheck,
+	ArrowLeft,
 	Check,
-	Clock,
+	CreditCard,
 	Crown,
-	Gift,
 	Loader2,
-	Shield,
-	Star,
+	Lock,
 	Zap,
 } from "lucide-react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -24,530 +18,307 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 import { useBuilderSubscription } from "@/hooks/useBuilderSubscription";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 const planDetails = {
-	starter: {
-		name: "Starter",
-		description: "Try risk-free, no commitment",
-		price: "FREE",
-		period: "",
-		highlight: "Unlimited posting with a 90-day full-feature trial",
-		icon: Gift,
-		features: [
-			"Unlimited job postings",
-			"Smart matching to vetted subcontractors",
-			"Review bids and choose the best fit",
-			"Rate and review subcontractors",
-			"Build your preferred contacts list",
-			"In-app messaging",
-		],
-	},
 	pro: {
 		name: "Pro",
+		price: 150,
 		description: "For growing builders",
-		price: "$150",
-		period: "/month",
-		highlight: "$50k-$150k monthly volume",
 		icon: Zap,
-		features: [
-			"Unlimited job postings",
-			"Everything in Starter",
-			"Time tracking for hourly jobs",
-			"Priority support response",
-			"Verified builder badge",
-		],
 	},
 	premium: {
 		name: "Premium",
+		price: 250,
 		description: "For high-volume builders",
-		price: "$250",
-		period: "/month",
-		highlight: "$150k+ monthly volume",
 		icon: Crown,
-		features: [
-			"Unlimited job postings",
-			"Everything in Pro",
-			"Dedicated account support",
-			"Early access to new features",
-		],
 	},
 };
 
-const premiumBenefits = [
-	{
-		icon: Shield,
-		title: "Clear Payment Terms",
-		description:
-			"We secure the funds when quotes are accepted, protecting both you and the subbie.",
-	},
-	{
-		icon: BadgeCheck,
-		title: "Verified Builder Badge",
-		description:
-			"Stand out with a verified badge that builds trust and attracts top-tier subcontractors.",
-	},
-	{
-		icon: Clock,
-		title: "Priority Support",
-		description:
-			"Get help when you need it with priority response from our support team.",
-	},
-	{
-		icon: Star,
-		title: "Time Tracking",
-		description:
-			"Track hours for hourly jobs with built-in time logging and approval workflows.",
-	},
-];
-
-const PAYMENT_PLANS = ["pro", "premium"] as const;
-
 export default function BuilderSubscriptionCheckoutPage() {
+	const router = useRouter();
 	const searchParams = useSearchParams();
-	const { status, loading, refresh } = useBuilderSubscription();
-	const [redirecting, setRedirecting] = useState(false);
-	const [checkoutError, setCheckoutError] = useState<string | null>(null);
-	const checkoutStarted = useRef(false);
-
-	const planParam = searchParams.get("plan");
-	const canceled = searchParams.get("canceled") === "true";
-
-	const startCheckout = useCallback(
-		async (plan: string) => {
-			if (!PAYMENT_PLANS.includes(plan as (typeof PAYMENT_PLANS)[number])) return;
-			const {
-				data: { session },
-			} = await supabase.auth.getSession();
-			if (!session?.access_token) {
-				setCheckoutError("Please sign in to continue.");
-				return;
-			}
-			setRedirecting(true);
-			setCheckoutError(null);
-			try {
-				const res = await fetch("/api/stripe/subscriptions/checkout-session", {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						Authorization: `Bearer ${session.access_token}`,
-					},
-					body: JSON.stringify({ plan }),
-				});
-				const data = await res.json().catch(() => ({}));
-				if (!res.ok) {
-					setCheckoutError(data.error ?? "Could not start checkout.");
-					setRedirecting(false);
-					return;
-				}
-				if (data.url) window.location.href = data.url;
-				else setRedirecting(false);
-			} catch {
-				setCheckoutError("Something went wrong. Please try again.");
-				setRedirecting(false);
-			}
-		},
-		[],
-	);
+	const { toast } = useToast();
+	const { status, refresh } = useBuilderSubscription();
+	const [isProcessing, setIsProcessing] = useState(false);
+	const [isSuccess, setIsSuccess] = useState(false);
+	const [selectedPlan, setSelectedPlan] = useState<"pro" | "premium">("pro");
+	const [formData, setFormData] = useState({
+		cardNumber: "",
+		expiry: "",
+		cvv: "",
+		name: "",
+	});
 
 	useEffect(() => {
-		if (loading || !planParam || !status || checkoutStarted.current) return;
-		const plan = planParam.toLowerCase();
-		if (!PAYMENT_PLANS.includes(plan as (typeof PAYMENT_PLANS)[number])) return;
-		const isAlreadyOnPlan = status.current_tier === plan;
-		if (!isAlreadyOnPlan) {
-			checkoutStarted.current = true;
-			startCheckout(plan);
+		const planParam = searchParams.get("plan");
+		if (planParam === "premium") setSelectedPlan("premium");
+		else if (planParam === "pro") setSelectedPlan("pro");
+		else if (status?.required_tier === "premium") setSelectedPlan("premium");
+	}, [searchParams, status]);
+
+	const plan = planDetails[selectedPlan];
+
+	const formatCardNumber = (value: string) => {
+		const v = value.replace(/\s+/g, "").replace(/[^0-9]/gi, "");
+		const matches = v.match(/\d{4,16}/g);
+		const match = (matches && matches[0]) || "";
+		const parts = [];
+		for (let i = 0, len = match.length; i < len; i += 4) {
+			parts.push(match.substring(i, i + 4));
 		}
-	}, [loading, planParam, status?.current_tier, startCheckout]);
-
-	const formatCurrency = (amount: number) => {
-		return new Intl.NumberFormat("en-AU", {
-			style: "currency",
-			currency: "AUD",
-			maximumFractionDigits: 0,
-		}).format(amount);
+		return parts.length ? parts.join(" ") : v;
 	};
 
-	const getCurrentPlanInfo = () => {
-		if (!status) return planDetails.starter;
-		return planDetails[status.current_tier] || planDetails.starter;
+	const formatExpiry = (value: string) => {
+		const v = value.replace(/\s+/g, "").replace(/[^0-9]/gi, "");
+		if (v.length >= 2) return v.substring(0, 2) + "/" + v.substring(2, 4);
+		return v;
 	};
 
-	const currentPlan = getCurrentPlanInfo();
+	const handleSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setIsProcessing(true);
+		await new Promise((resolve) => setTimeout(resolve, 2000));
+		setIsProcessing(false);
+		setIsSuccess(true);
+		await refresh();
+		toast({
+			title: "Subscription activated!",
+			description: `Your ${plan.name} plan is now active at $${plan.price}/month.`,
+		});
+	};
+
+	if (isSuccess) {
+		return (
+			<div className="mx-auto max-w-lg py-12 text-center">
+				<div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-accent/10">
+					<Check className="h-10 w-10 text-accent" />
+				</div>
+				<h1 className="mb-2 font-bold text-3xl text-foreground">
+					You are all set!
+				</h1>
+				<p className="mb-8 text-muted-foreground">
+					Your {plan.name} plan is now active. Start posting jobs with no
+					limits!
+				</p>
+				<div className="space-y-4">
+					<Button
+						onClick={() => router.push("/builder/dashboard")}
+						variant="default"
+						size="lg"
+						className="w-full"
+					>
+						Go to Dashboard
+					</Button>
+					<Button
+						onClick={() => router.push("/builder/post-job")}
+						variant="outline"
+						size="lg"
+						className="w-full"
+					>
+						Post a Job
+					</Button>
+				</div>
+			</div>
+		);
+	}
 
 	return (
-		<div className="space-y-8">
-				<div>
-					<h1 className="mb-2 font-bold text-3xl text-foreground">
-						Builder Plans
-					</h1>
-					<p className="text-muted-foreground">
-						Start free, pay only when you are ready to scale
-					</p>
-				</div>
+		<div className="mx-auto max-w-2xl space-y-6">
+			<Button
+				variant="ghost"
+				onClick={() => router.push("/builder/premium")}
+				className="mb-4"
+			>
+				<ArrowLeft className="mr-2 h-4 w-4" />
+				Back to Plans
+			</Button>
 
-				{redirecting && (
-					<Card className="border-accent/50 bg-accent/5">
-						<CardContent className="flex flex-col items-center justify-center gap-3 py-12">
-							<Loader2 className="h-10 w-10 animate-spin text-accent" />
-							<p className="font-medium text-foreground">
-								Redirecting to checkout…
-							</p>
-							<p className="text-muted-foreground text-sm">
-								Complete payment on Stripe to activate your plan.
-							</p>
-						</CardContent>
-					</Card>
-				)}
-
-				{canceled && !redirecting && (
-					<Card className="border-amber-500/50 bg-amber-500/5">
-						<CardContent className="py-4">
-							<p className="text-foreground">
-								Checkout was canceled. You can try again when you’re ready.
-							</p>
-						</CardContent>
-					</Card>
-				)}
-
-				{checkoutError && !redirecting && (
-					<Card className="border-destructive/50 bg-destructive/5">
-						<CardContent className="py-4">
-							<p className="text-destructive">{checkoutError}</p>
-							<Button
-								variant="outline"
-								size="sm"
-								className="mt-2"
-								onClick={() => setCheckoutError(null)}
-							>
-								Dismiss
-							</Button>
-						</CardContent>
-					</Card>
-				)}
-
-				{loading ? (
-					<Card>
-						<CardContent className="flex items-center justify-center py-12">
-							<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-						</CardContent>
-					</Card>
-				) : (
-					<>
-						{/* Current Status Banner */}
-						{status && (
-							<Card
-								className={cn(
-									"border-2",
-									!status.can_post_jobs
-										? "border-destructive bg-destructive/5"
-										: "border-accent/50 bg-linear-to-r from-accent/10 to-primary/10",
-								)}
-							>
-								<CardContent className="py-4">
-									<div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-										<div className="flex items-center gap-3">
-											{!status.can_post_jobs ? (
-												<AlertTriangle className="h-6 w-6 text-destructive" />
-											) : (
-												<currentPlan.icon className="h-6 w-6 text-accent" />
-											)}
-											<div>
-												<p className="font-semibold text-foreground">
-													{status.can_post_jobs
-														? `You're on ${currentPlan.name}`
-														: "Upgrade Required"}
-												</p>
-												<p className="text-muted-foreground text-sm">
-													{status.upgrade_reason ||
-														(status.current_tier === "starter"
-															? `${status.trial_days_remaining} days left in your full-feature trial`
-															: status.subscription_ends
-																? `Renews ${new Date(status.subscription_ends).toLocaleDateString()}`
-																: "")}
-												</p>
-											</div>
-										</div>
-										{!status.can_post_jobs && (
-											<Button asChild>
-												<Link href="/builder/subscription-checkout">
-													Upgrade Now <ArrowRight className="ml-1 h-4 w-4" />
-												</Link>
-											</Button>
-										)}
-									</div>
-								</CardContent>
-							</Card>
-						)}
-
-						{/* Usage Stats */}
-						{status && (
-							<div className="grid gap-4 md:grid-cols-3">
-								<Card>
-									<CardContent className="pt-6">
-										<div className="space-y-2">
-											<div className="flex justify-between text-sm">
-												<span className="text-muted-foreground">
-													Jobs Posted
-												</span>
-												<span className="font-semibold text-foreground">
-													{status.job_count}
-												</span>
-											</div>
-										</div>
-									</CardContent>
-								</Card>
-
-								<Card>
-									<CardContent className="pt-6">
-										<div className="space-y-2">
-											<div className="flex justify-between text-sm">
-												<span className="text-muted-foreground">
-													Monthly Volume
-												</span>
-												<span className="font-semibold text-foreground">
-													{formatCurrency(status.monthly_volume)}
-													{status.current_tier === "pro" ? " / $150k" : ""}
-												</span>
-											</div>
-											{status.current_tier === "pro" && (
-												<Progress
-													value={Math.min(
-														(status.monthly_volume / 150000) * 100,
-														100,
-													)}
-													className="h-2"
-												/>
-											)}
-										</div>
-									</CardContent>
-								</Card>
-
-								<Card>
-									<CardContent className="pt-6">
-										<div className="space-y-2">
-											<div className="flex justify-between text-sm">
-												<span className="text-muted-foreground">
-													{status.current_tier === "starter"
-														? "Trial Days Left"
-														: "Current Plan"}
-												</span>
-												<span className="font-semibold text-foreground">
-													{status.current_tier === "starter"
-														? `${status.trial_days_remaining} days`
-														: currentPlan.name}
-												</span>
-											</div>
-											{status.current_tier === "starter" && (
-												<Progress
-													value={(status.trial_days_remaining / 90) * 100}
-													className="h-2"
-												/>
-											)}
-										</div>
-									</CardContent>
-								</Card>
-							</div>
-						)}
-
-						{/* Pricing Cards */}
-						<div className="grid gap-6 md:grid-cols-3">
-							{(["starter", "pro", "premium"] as const).map((tier) => {
-								const plan = planDetails[tier];
-								const isCurrent = status?.current_tier === tier;
-								const isPopular =
-									tier === "starter" && status?.current_tier === "starter";
-
-								return (
-									<Card
-										key={tier}
+			<div className="grid grid-cols-2 gap-4">
+				{(["pro", "premium"] as const).map((planKey) => {
+					const p = planDetails[planKey];
+					const isSelected = selectedPlan === planKey;
+					return (
+						<button
+							key={planKey}
+							type="button"
+							onClick={() => setSelectedPlan(planKey)}
+							className={cn(
+								"rounded-xl border-2 p-4 text-left transition-all",
+								isSelected
+									? "border-accent bg-accent/10"
+									: "border-border hover:border-accent/50",
+							)}
+						>
+							<div className="flex items-center gap-3">
+								<div
+									className={cn(
+										"flex h-10 w-10 items-center justify-center rounded-lg",
+										isSelected ? "bg-gradient-accent" : "bg-muted",
+									)}
+								>
+									<p.icon
 										className={cn(
-											"relative transition-all",
-											isCurrent
-												? "border-accent/50 shadow-accent"
-												: "border-border",
+											"h-5 w-5",
+											isSelected
+												? "text-accent-foreground"
+												: "text-muted-foreground",
 										)}
-									>
-										{isCurrent && (
-											<span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-accent px-3 py-1 font-semibold text-accent-foreground text-xs">
-												Current Plan
-											</span>
-										)}
-										<CardHeader>
-											<div className="mb-2 flex items-center gap-3">
-												<div
-													className={cn(
-														"flex h-10 w-10 items-center justify-center rounded-xl",
-														isCurrent ? "bg-gradient-accent" : "bg-accent/10",
-													)}
-												>
-													<plan.icon
-														className={cn(
-															"h-5 w-5",
-															isCurrent
-																? "text-accent-foreground"
-																: "text-accent",
-														)}
-													/>
-												</div>
-												<div>
-													<CardTitle className="text-lg">{plan.name}</CardTitle>
-													<CardDescription className="text-xs">
-														{plan.description}
-													</CardDescription>
-												</div>
-											</div>
-										</CardHeader>
-										<CardContent className="flex flex-col space-y-4">
-											<div>
-												<div className="flex items-baseline gap-1">
-													<span className="font-extrabold text-3xl text-foreground">
-														{plan.price}
-													</span>
-													{plan.period && (
-														<span className="text-muted-foreground text-sm">
-															{plan.period}
-														</span>
-													)}
-												</div>
-												{plan.highlight && (
-													<p className="mt-1 font-medium text-accent text-xs">
-														{plan.highlight}
-													</p>
-												)}
-											</div>
-
-											<ul className="min-h-[180px] space-y-2">
-												{plan.features.map((feature) => (
-													<li key={feature} className="flex items-start gap-2">
-														<Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-														<span className="text-muted-foreground text-sm">
-															{feature}
-														</span>
-													</li>
-												))}
-											</ul>
-
-											{isCurrent ? (
-												<Button
-													variant="outline"
-													className="w-full"
-													size="sm"
-													disabled
-												>
-													Current Plan
-												</Button>
-											) : (
-												<Button
-													variant={tier === "starter" ? "outline" : "default"}
-													className={cn(
-														"w-full",
-														tier === "starter"
-															? "border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950"
-															: "bg-emerald-600 text-white hover:bg-emerald-700",
-													)}
-													size="sm"
-													asChild
-												>
-													<Link
-														href={`/builder/subscription-checkout?plan=${tier}`}
-													>
-														{tier === "starter"
-															? "Downgrade to Starter"
-															: `Upgrade to ${plan.name}`}
-														<ArrowRight className="ml-1 h-4 w-4" />
-													</Link>
-												</Button>
-											)}
-										</CardContent>
-									</Card>
-								);
-							})}
-						</div>
-					</>
-				)}
-
-				{/* Premium Benefits */}
-				<div>
-					<h2 className="mb-4 font-bold text-foreground text-xl">
-						Pro & Premium Benefits
-					</h2>
-					<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-						{premiumBenefits.map((benefit) => (
-							<Card key={benefit.title}>
-								<CardContent className="pt-4 pb-4">
-									<div className="flex items-start gap-3">
-										<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10">
-											<benefit.icon className="h-5 w-5 text-accent" />
-										</div>
-										<div>
-											<h3 className="mb-1 font-semibold text-foreground text-sm">
-												{benefit.title}
-											</h3>
-											<p className="text-muted-foreground text-xs">
-												{benefit.description}
-											</p>
-										</div>
-									</div>
-								</CardContent>
-							</Card>
-						))}
-					</div>
-				</div>
-
-				{/* FAQ */}
-				<Card>
-					<CardHeader>
-						<CardTitle>Frequently Asked Questions</CardTitle>
-					</CardHeader>
-					<CardContent className="space-y-6">
-						<div>
-							<h4 className="mb-2 font-semibold text-foreground">
-								What happens after my 90-day trial?
-							</h4>
-							<p className="text-muted-foreground text-sm">
-								You can keep posting jobs on Starter. After 90 days, the
-								full-feature trial ends and you can upgrade to Pro or Premium to
-								continue using advanced paid features.
-							</p>
-						</div>
-						<div>
-							<h4 className="mb-2 font-semibold text-foreground">
-								What triggers an automatic upgrade?
-							</h4>
-							<p className="text-muted-foreground text-sm">
-								If your monthly job volume exceeds $150,000, you will be
-								prompted to upgrade to Premium. Pro plan supports up to $150k in
-								monthly volume.
-							</p>
-						</div>
-						<div>
-							<h4 className="mb-2 font-semibold text-foreground">
-								Can I cancel anytime?
-							</h4>
-							<p className="text-muted-foreground text-sm">
-								Yes, you can cancel your subscription at any time. Your premium
-								benefits will remain active until the end of your current
-								billing period.
-							</p>
-						</div>
-						<div>
-							<h4 className="mb-2 font-semibold text-foreground">
-								How do I know which plan is right for me?
-							</h4>
-							<p className="text-muted-foreground text-sm">
-								Start free and see how the platform works. If you are running
-								$50k-$150k through the platform each month, Pro is a good fit.
-								For $150k+ monthly volume, Premium adds dedicated support and
-								advanced tools.
-							</p>
-						</div>
-					</CardContent>
-				</Card>
+									/>
+								</div>
+								<div>
+									<p className="font-semibold text-foreground">{p.name}</p>
+									<p className="text-muted-foreground text-sm">
+										${p.price}/month
+									</p>
+								</div>
+							</div>
+						</button>
+					);
+				})}
 			</div>
+
+			<Card className="border-accent/30 bg-gradient-to-br from-accent/5 to-primary/5">
+				<CardHeader>
+					<div className="flex items-center gap-3">
+						<div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-accent">
+							<plan.icon className="h-6 w-6 text-accent-foreground" />
+						</div>
+						<div>
+							<CardTitle>{plan.name} Plan</CardTitle>
+							<CardDescription>{plan.description}</CardDescription>
+						</div>
+					</div>
+				</CardHeader>
+				<CardContent>
+					<div className="flex items-center justify-between border-border border-t py-3">
+						<span className="text-muted-foreground">Monthly subscription</span>
+						<span className="font-medium text-foreground">
+							${plan.price}/month
+						</span>
+					</div>
+					<div className="flex items-center justify-between border-border border-t py-3">
+						<span className="font-bold text-foreground">Due today</span>
+						<span className="font-bold text-2xl text-foreground">
+							${plan.price}
+						</span>
+					</div>
+					<p className="mt-2 text-muted-foreground text-sm">
+						Billed monthly. Cancel anytime.
+					</p>
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2">
+						<CreditCard className="h-5 w-5" />
+						Payment Details
+					</CardTitle>
+					<CardDescription>
+						Enter your card details to subscribe
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<form onSubmit={handleSubmit} className="space-y-4">
+						<div className="space-y-2">
+							<Label htmlFor="name">Cardholder Name</Label>
+							<Input
+								id="name"
+								placeholder="John Smith"
+								value={formData.name}
+								onChange={(e) =>
+									setFormData({ ...formData, name: e.target.value })
+								}
+								required
+							/>
+						</div>
+						<div className="space-y-2">
+							<Label htmlFor="cardNumber">Card Number</Label>
+							<Input
+								id="cardNumber"
+								placeholder="4242 4242 4242 4242"
+								value={formData.cardNumber}
+								onChange={(e) =>
+									setFormData({
+										...formData,
+										cardNumber: formatCardNumber(e.target.value),
+									})
+								}
+								maxLength={19}
+								required
+							/>
+						</div>
+						<div className="grid grid-cols-2 gap-4">
+							<div className="space-y-2">
+								<Label htmlFor="expiry">Expiry Date</Label>
+								<Input
+									id="expiry"
+									placeholder="MM/YY"
+									value={formData.expiry}
+									onChange={(e) =>
+										setFormData({
+											...formData,
+											expiry: formatExpiry(e.target.value),
+										})
+									}
+									maxLength={5}
+									required
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="cvv">CVV</Label>
+								<Input
+									id="cvv"
+									placeholder="123"
+									value={formData.cvv}
+									onChange={(e) =>
+										setFormData({
+											...formData,
+											cvv: e.target.value.replace(/\D/g, "").slice(0, 4),
+										})
+									}
+									maxLength={4}
+									required
+								/>
+							</div>
+						</div>
+						<div className="flex items-center gap-2 pt-2 text-muted-foreground text-sm">
+							<Lock className="h-4 w-4" />
+							<span>Your payment is secure and encrypted</span>
+						</div>
+						<Button
+							type="submit"
+							variant="default"
+							size="lg"
+							className="w-full"
+							disabled={isProcessing}
+						>
+							{isProcessing ? (
+								<>
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									Processing...
+								</>
+							) : (
+								`Subscribe to ${plan.name} - $${plan.price}/month`
+							)}
+						</Button>
+						<p className="text-center text-muted-foreground text-xs">
+							By subscribing, you agree to our Terms of Service and authorize us
+							to charge your card.
+						</p>
+					</form>
+				</CardContent>
+			</Card>
+
+			<p className="text-center text-muted-foreground text-sm">
+				🔒 This is a demo payment form. No real charges will be made.
+			</p>
+		</div>
 	);
 }

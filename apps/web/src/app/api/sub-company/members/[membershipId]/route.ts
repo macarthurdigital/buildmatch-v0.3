@@ -24,7 +24,10 @@ export async function PATCH(
 			.maybeSingle();
 
 		if (fetchError || !membership) {
-			return NextResponse.json({ error: "Membership not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Membership not found" },
+				{ status: 404 },
+			);
 		}
 
 		await assertSubCompanyAdmin(admin, membership.company_id, profile.id);
@@ -104,7 +107,10 @@ export async function DELETE(
 			.maybeSingle();
 
 		if (fetchError || !membership) {
-			return NextResponse.json({ error: "Membership not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Membership not found" },
+				{ status: 404 },
+			);
 		}
 
 		await assertSubCompanyAdmin(admin, membership.company_id, profile.id);

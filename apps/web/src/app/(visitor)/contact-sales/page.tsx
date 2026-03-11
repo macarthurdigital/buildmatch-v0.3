@@ -1,14 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Building2, CheckCircle, Mail, Phone, Users } from "lucide-react";
 import Link from "next/link";
-import {
-	Building2,
-	CheckCircle,
-	Mail,
-	Phone,
-	Users,
-} from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,7 +43,13 @@ export default function ContactSalesPage() {
 			teamSize: teamSize || undefined,
 			message: (formData.get("message") as string) || undefined,
 		};
-		if (!payload.firstName?.trim() || !payload.lastName?.trim() || !payload.email?.trim() || !payload.company?.trim() || !teamSize) {
+		if (
+			!payload.firstName?.trim() ||
+			!payload.lastName?.trim() ||
+			!payload.email?.trim() ||
+			!payload.company?.trim() ||
+			!teamSize
+		) {
 			toast.error("Please fill all required fields including team size.");
 			setLoading(false);
 			return;
@@ -80,7 +80,7 @@ export default function ContactSalesPage() {
 	if (submitted) {
 		return (
 			<main className="min-h-screen bg-background">
-				<section className="pb-20 pt-32">
+				<section className="pt-32 pb-20">
 					<div className="container mx-auto px-4">
 						<div className="mx-auto max-w-lg text-center">
 							<div className="mx-auto mb-6 flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -107,10 +107,10 @@ export default function ContactSalesPage() {
 	return (
 		<main className="min-h-screen bg-background">
 			{/* Hero */}
-			<section className="relative bg-gradient-hero pb-20 pt-32">
+			<section className="relative bg-gradient-hero pt-32 pb-20">
 				<div className="container relative z-10 mx-auto px-4">
 					<div className="mx-auto max-w-3xl text-center">
-						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground dark:text-primary md:text-5xl lg:text-6xl">
+						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground md:text-5xl lg:text-6xl dark:text-primary">
 							Contact Our <span className="text-gradient">Sales Team</span>
 						</h1>
 						<p className="mx-auto max-w-2xl text-lg text-primary-foreground/80 dark:text-primary/80">
@@ -158,7 +158,7 @@ export default function ContactSalesPage() {
 									].map((item) => (
 										<div
 											key={item.title}
-											className="flex items-start gap-4 shrink-0"
+											className="flex shrink-0 items-start gap-4"
 										>
 											<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
 												<item.icon className="h-5 w-5 text-primary" />
@@ -167,7 +167,7 @@ export default function ContactSalesPage() {
 												<h4 className="font-medium text-foreground">
 													{item.title}
 												</h4>
-												<p className="text-sm text-muted-foreground">
+												<p className="text-muted-foreground text-sm">
 													{item.desc}
 												</p>
 											</div>

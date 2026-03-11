@@ -1,3 +1,5 @@
+"use client";
+
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -79,10 +81,19 @@ export default function ProposedMilestonesForm({
 	}, [totalAmount]);
 
 	const addMilestone = () => {
-		onChange([
-			...milestones,
-			{ title: "", description: "", amount: 0, order_index: milestones.length },
-		]);
+		// Insert new milestone before the last one (which should always be "completion")
+		const newMilestone = {
+			title: "",
+			description: "",
+			amount: 0,
+			order_index: milestones.length - 1,
+		};
+		const updated = [
+			...milestones.slice(0, milestones.length - 1),
+			newMilestone,
+			{ ...milestones[milestones.length - 1], order_index: milestones.length },
+		];
+		onChange(updated);
 	};
 
 	const removeMilestone = (index: number) => {

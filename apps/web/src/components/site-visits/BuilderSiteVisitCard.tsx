@@ -1,3 +1,5 @@
+"use client";
+
 import { format } from "date-fns";
 import { Calendar, Check, Clock, User, X } from "lucide-react";
 import { useState } from "react";
@@ -15,13 +17,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SiteVisitRequest } from "./SiteVisitStatus";
-import SiteVisitRequestDialog from "./SiteVisitRequestDialog";
-import {
-	isAwaitingResponseFrom,
-	parseLocalDateString,
-	toDateKey,
-} from "./utils";
-import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 // Helper to format time slot string (e.g., "09:00-12:00" -> "9am - 12pm")
 const formatTimeSlot = (slot: string): string => {
@@ -50,40 +45,35 @@ interface BuilderSiteVisitCardProps {
 		acceptedDate: string,
 		notes: string,
 	) => Promise<void>;
-	onCounter: (
-		requestId: string,
-		dates: Date[],
-		notes: string,
-		timeSlots?: Record<string, string>,
-	) => Promise<void>;
 	onReject: (requestId: string, notes: string) => Promise<void>;
 	loading?: boolean;
 }
 
+// Safely parse time_slots whether it's a string or object
+const parseTimeSlots = (
+	timeSlots: Record<string, string> | null | string | undefined,
+): Record<string, string> => {
+	if (!timeSlots) return {};
+	if (typeof timeSlots === "string") {
+		try {
+			return JSON.parse(timeSlots);
+		} catch {
+			return {};
+		}
+	}
+	return timeSlots as Record<string, string>;
+};
+
 export default function BuilderSiteVisitCard({
 	request,
 	onAccept,
-	onCounter,
 	onReject,
 	loading = false,
 }: BuilderSiteVisitCardProps) {
 	const [showAcceptDialog, setShowAcceptDialog] = useState(false);
-	const [showCounterDialog, setShowCounterDialog] = useState(false);
 	const [showRejectDialog, setShowRejectDialog] = useState(false);
 	const [selectedDate, setSelectedDate] = useState<string | null>(null);
 	const [notes, setNotes] = useState("");
-	const awaitingBuilder = isAwaitingResponseFrom(
-		request.response_required_from,
-		"builder",
-	);
-	const latestNotes =
-		request.last_proposed_by === "builder"
-			? request.builder_notes
-			: request.subcontractor_notes;
-	const latestNotesLabel =
-		request.last_proposed_by === "builder"
-			? "Your notes"
-			: "Subcontractor notes";
 
 	const handleAccept = async () => {
 		if (!selectedDate) return;
@@ -99,16 +89,12 @@ export default function BuilderSiteVisitCard({
 		setNotes("");
 	};
 
-	const handleCounter = async (
-		dates: Date[],
-		counterNotes: string,
-		timeSlots?: Record<string, string>,
-	) => {
-		await onCounter(request.id, dates, counterNotes, timeSlots);
-		setShowCounterDialog(false);
-	};
-
 	if (request.status !== "pending") {
+		const parsedSlots = parseTimeSlots(request.time_slots as any);
+		const acceptedTimeSlot =
+			request.status === "accepted" && request.accepted_date
+				? parsedSlots[request.accepted_date]
+				: null;
 		return (
 			<Card className="opacity-60">
 				<CardContent className="pt-4">
@@ -118,24 +104,12 @@ export default function BuilderSiteVisitCard({
 								<User className="h-5 w-5" />
 							</div>
 							<div>
-								{request.subcontractor?.id ? (
-									<>
-										<p className="font-medium">
-											<SubcontractorProfileLink
-												profileId={request.subcontractor.id}
-												displayName={request.subcontractor.full_name}
-												companyName={request.subcontractor.company_name}
-											/>
-										</p>
-									</>
-								) : (
-									<p className="font-medium">
-										{request.subcontractor?.full_name}
-									</p>
-								)}
+								<p className="font-medium">
+									{request.subcontractor?.full_name}
+								</p>
 								<p className="text-muted-foreground text-sm">
 									{request.status === "accepted"
-										? `Visit: ${format(parseLocalDateString(request.accepted_date!), "MMM d, yyyy")}`
+										? `Visit: ${format(new Date(request.accepted_date!), "MMM d, yyyy")}${acceptedTimeSlot ? ` (${formatTimeSlot(acceptedTimeSlot)})` : ""}`
 										: "Request rejected"}
 								</p>
 							</div>
@@ -161,36 +135,13 @@ export default function BuilderSiteVisitCard({
 								<User className="h-5 w-5 text-primary" />
 							</div>
 							<div>
-								{request.subcontractor?.id ? (
-									<>
-										<p className="font-medium">
-											<SubcontractorProfileLink
-												profileId={request.subcontractor.id}
-												displayName={request.subcontractor.full_name}
-												companyName={request.subcontractor.company_name}
-											/>
-										</p>
-										{request.subcontractor?.company_name && (
-											<p className="text-muted-foreground text-sm">
-												<SubcontractorProfileLink
-													profileId={request.subcontractor.id}
-													displayName={request.subcontractor.company_name}
-													className="text-muted-foreground hover:text-primary text-sm"
-												/>
-											</p>
-										)}
-									</>
-								) : (
-									<>
-										<p className="font-medium">
-											{request.subcontractor?.full_name}
-										</p>
-										{request.subcontractor?.company_name && (
-											<p className="text-muted-foreground text-sm">
-												{request.subcontractor.company_name}
-											</p>
-										)}
-									</>
+								<p className="font-medium">
+									{request.subcontractor?.full_name}
+								</p>
+								{request.subcontractor?.company_name && (
+									<p className="text-muted-foreground text-sm">
+										{request.subcontractor.company_name}
+									</p>
 								)}
 							</div>
 						</div>
@@ -199,9 +150,7 @@ export default function BuilderSiteVisitCard({
 							className="flex w-fit items-center gap-1"
 						>
 							<Clock className="h-3 w-3" />
-							{awaitingBuilder
-								? "Awaiting your response"
-								: "Waiting for subcontractor"}
+							Pending
 						</Badge>
 					</div>
 
@@ -211,12 +160,9 @@ export default function BuilderSiteVisitCard({
 						</p>
 						<div className="flex flex-wrap gap-2">
 							{request.proposed_dates.map((date) => {
-								const timeSlot = request.time_slots?.[toDateKey(date)];
+								const parsedSlots = parseTimeSlots(request.time_slots as any);
+								const timeSlot = parsedSlots[date];
 								const timeDisplay = timeSlot ? formatTimeSlot(timeSlot) : null;
-								// #region agent log
-								const _d = new Date(date);
-								fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'BuilderSiteVisitCard.tsx:proposed_dates',message:'Display proposed date (builder)',data:{raw:date,formatted:format(_d,'EEE, MMM d'),localD:_d.getDate(),tzOffsetMin:_d.getTimezoneOffset()},timestamp:Date.now(),hypothesisId:'H5'})}).catch(()=>{});
-								// #endregion
 								return (
 									<Badge
 										key={date}
@@ -224,7 +170,7 @@ export default function BuilderSiteVisitCard({
 										className="flex items-center gap-1 py-1.5"
 									>
 										<Calendar className="h-3 w-3" />
-										<span>{format(parseLocalDateString(date), "EEE, MMM d")}</span>
+										<span>{format(new Date(date), "EEE, MMM d")}</span>
 										{timeDisplay && (
 											<span className="ml-1 text-muted-foreground">
 												({timeDisplay})
@@ -236,131 +182,103 @@ export default function BuilderSiteVisitCard({
 						</div>
 					</div>
 
-					{latestNotes && (
+					{request.subcontractor_notes && (
 						<p className="mt-3 text-muted-foreground text-sm italic">
-							{latestNotesLabel}: "{latestNotes}"
+							"{request.subcontractor_notes}"
 						</p>
 					)}
 
-					{!awaitingBuilder && (
-						<p className="mt-3 text-muted-foreground text-sm">
-							You proposed alternative dates. Waiting for the subcontractor to
-							confirm one or counter back.
-						</p>
-					)}
-
-					{awaitingBuilder && (
-						<div className="mt-4 flex gap-2">
-							<Button
-								size="sm"
-								onClick={() => setShowAcceptDialog(true)}
-								disabled={loading}
-							>
-								<Check className="mr-1 h-4 w-4" />
-								Accept
-							</Button>
-							<Button
-								size="sm"
-								variant="outline"
-								onClick={() => setShowCounterDialog(true)}
-								disabled={loading}
-							>
-								Counter Propose
-							</Button>
-							<Button
-								size="sm"
-								variant="outline"
-								onClick={() => setShowRejectDialog(true)}
-								disabled={loading}
-							>
-								<X className="mr-1 h-4 w-4" />
-								Decline
-							</Button>
-						</div>
-					)}
+					<div className="mt-4 flex gap-2">
+						<Button
+							size="sm"
+							onClick={() => setShowAcceptDialog(true)}
+							disabled={loading}
+						>
+							<Check className="mr-1 h-4 w-4" />
+							Accept
+						</Button>
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => setShowRejectDialog(true)}
+							disabled={loading}
+						>
+							<X className="mr-1 h-4 w-4" />
+							Decline
+						</Button>
+					</div>
 				</CardContent>
 			</Card>
 
-		{/* Accept Dialog */}
-		<Dialog open={showAcceptDialog} onOpenChange={setShowAcceptDialog}>
-			<DialogContent className="sm:max-w-sm">
-				<DialogHeader>
-					<DialogTitle>Confirm Site Visit</DialogTitle>
-					<DialogDescription>
-						Select a date for {request.subcontractor?.full_name}'s visit.
-					</DialogDescription>
-				</DialogHeader>
-				<div className="space-y-3 py-2">
-					<div className="space-y-1.5">
-						<Label>Visit Date & Time</Label>
-						<div className="grid gap-1.5">
-							{request.proposed_dates.map((date) => {
-								const timeSlot = request.time_slots?.[toDateKey(date)];
-								const timeDisplay = timeSlot
-									? formatTimeSlot(timeSlot)
-									: null;
-								return (
-									<Button
-										key={date}
-										variant={selectedDate === date ? "default" : "outline"}
-										className="justify-start text-left"
-										onClick={() => setSelectedDate(date)}
-									>
-										<Calendar className="mr-2 h-4 w-4 shrink-0" />
-										<span>
-											{format(parseLocalDateString(date), "EEE, MMM d, yyyy")}
-										</span>
-										{timeDisplay && (
-											<span className="ml-2 text-sm opacity-80">
-												({timeDisplay})
+			{/* Accept Dialog */}
+			<Dialog open={showAcceptDialog} onOpenChange={setShowAcceptDialog}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Confirm Site Visit</DialogTitle>
+						<DialogDescription>
+							Select a date to confirm for {request.subcontractor?.full_name}'s
+							site visit.
+						</DialogDescription>
+					</DialogHeader>
+					<div className="space-y-4 py-4">
+						<div className="space-y-2">
+							<Label>Select Visit Date & Time</Label>
+							<div className="grid gap-2">
+								{request.proposed_dates.map((date) => {
+									const parsedSlots = parseTimeSlots(request.time_slots as any);
+									const timeSlot = parsedSlots[date];
+									const timeDisplay = timeSlot
+										? formatTimeSlot(timeSlot)
+										: null;
+									return (
+										<Button
+											key={date}
+											variant={selectedDate === date ? "default" : "outline"}
+											className="justify-start text-left"
+											onClick={() => setSelectedDate(date)}
+										>
+											<Calendar className="mr-2 h-4 w-4 shrink-0" />
+											<span>
+												{format(new Date(date), "EEEE, MMMM d, yyyy")}
 											</span>
-										)}
-									</Button>
-								);
-							})}
+											{timeDisplay && (
+												<span className="ml-2 text-sm opacity-80">
+													({timeDisplay})
+												</span>
+											)}
+										</Button>
+									);
+								})}
+							</div>
 						</div>
+						<div className="space-y-2">
+							<Label htmlFor="accept-notes">Notes (optional)</Label>
+							<Textarea
+								id="accept-notes"
+								placeholder="Add any details about site access, meeting point, etc."
+								value={notes}
+								onChange={(e) => setNotes(e.target.value)}
+								rows={3}
+							/>
+						</div>
+						<p className="border-t pt-3 text-muted-foreground text-xs">
+							This site visit was scheduled via BuildMatch. Any work arising
+							must be quoted and paid through the platform.
+						</p>
 					</div>
-					<div className="space-y-1.5">
-						<Label htmlFor="accept-notes">Notes (optional)</Label>
-						<Textarea
-							id="accept-notes"
-							placeholder="Access details, meeting point, etc."
-							value={notes}
-							onChange={(e) => setNotes(e.target.value)}
-							rows={2}
-						/>
-					</div>
-				</div>
-				<DialogFooter>
-					<Button
-						variant="outline"
-						onClick={() => setShowAcceptDialog(false)}
-					>
-						Cancel
-					</Button>
-					<Button onClick={handleAccept} disabled={!selectedDate || loading}>
-						{loading ? "Confirming..." : "Confirm Visit"}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
-
-			<SiteVisitRequestDialog
-				open={showCounterDialog}
-				onOpenChange={setShowCounterDialog}
-				onSubmit={handleCounter}
-				jobTitle="Counter-Propose Site Visit"
-				jobLocation={`For ${request.subcontractor?.full_name ?? "subcontractor"}`}
-				existingDates={[]}
-				existingTimeSlots={undefined}
-				initialNotes={request.builder_notes}
-				title="Counter-Propose Site Visit"
-				description="Suggest dates and times that work better for you. This will replace the current proposal."
-				notesLabel="Notes for Subcontractor (optional)"
-				notesPlaceholder="Share any access instructions or preferred timing..."
-				submitLabel="Send Counter Proposal"
-				loading={loading}
-			/>
+					<DialogFooter>
+						<Button
+							variant="outline"
+							onClick={() => setShowAcceptDialog(false)}
+						>
+							Cancel
+						</Button>
+						<Button onClick={handleAccept} disabled={!selectedDate || loading}>
+							{loading ? "Confirming..." : "Confirm Visit"}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 
 			{/* Reject Dialog */}
 			<Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>

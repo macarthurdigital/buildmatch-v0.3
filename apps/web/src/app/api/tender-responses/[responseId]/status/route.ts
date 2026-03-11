@@ -22,8 +22,9 @@ export async function PATCH(
 			);
 		}
 
-		const body =
-			(await req.json().catch(() => ({}))) as UpdateTenderResponseStatusBody;
+		const body = (await req
+			.json()
+			.catch(() => ({}))) as UpdateTenderResponseStatusBody;
 		const status = body.status;
 		if (status !== "accepted" && status !== "declined") {
 			return NextResponse.json(
@@ -70,7 +71,10 @@ export async function PATCH(
 
 		if (!tender) {
 			return NextResponse.json(
-				{ success: false, error: "You do not have permission to update this response" },
+				{
+					success: false,
+					error: "You do not have permission to update this response",
+				},
 				{ status: 403 },
 			);
 		}
@@ -110,7 +114,10 @@ export async function PATCH(
 		});
 	} catch (error) {
 		if (error instanceof NextResponse) return error;
-		console.error("PATCH /api/tender-responses/[responseId]/status error:", error);
+		console.error(
+			"PATCH /api/tender-responses/[responseId]/status error:",
+			error,
+		);
 		return NextResponse.json(
 			{ success: false, error: "Failed to update response status" },
 			{ status: 500 },

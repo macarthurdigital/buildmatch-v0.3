@@ -1,3 +1,4 @@
+"use client";
 import { format } from "date-fns";
 import { Briefcase, Calendar, Star, User } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,6 +13,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import {
+	BUILDER_AUTO_CATEGORIES,
+	BUILDER_REVIEW_CATEGORIES,
+	SUBCONTRACTOR_REVIEW_CATEGORIES,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface Review {
@@ -47,16 +53,33 @@ interface ProfileReviewsDialogProps {
 	trigger: React.ReactNode;
 }
 
+// Combine all category labels for display
 const CATEGORY_LABELS: Record<string, string> = {
-	quality: "Quality of Work",
+	// Subcontractor categories (rated by builders)
+	job_quality: SUBCONTRACTOR_REVIEW_CATEGORIES.job_quality.label,
+	cleanliness: SUBCONTRACTOR_REVIEW_CATEGORIES.cleanliness.label,
+	reliability_timeliness:
+		SUBCONTRACTOR_REVIEW_CATEGORIES.reliability_timeliness.label,
 	communication: "Communication",
-	reliability: "Reliability",
-	professionalism: "Professionalism",
-	value: "Value for Money",
-	timeliness: "Timeliness",
-	payment: "Payment Speed",
-	clarity: "Scope Clarity",
+	// Builder categories (rated by subcontractors) - only 3 valid categories
+	site_readiness: BUILDER_REVIEW_CATEGORIES.site_readiness.label,
+	payment_on_time: BUILDER_AUTO_CATEGORIES.payment_on_time.label,
+	// Legacy category
+	site_readiness_communication: "Site Readiness / Communication",
 };
+
+// Valid builder categories (for filtering display)
+const VALID_BUILDER_CATEGORIES = [
+	"site_readiness",
+	"communication",
+	"payment_on_time",
+];
+const VALID_SUBCONTRACTOR_CATEGORIES = [
+	"job_quality",
+	"cleanliness",
+	"reliability_timeliness",
+	"communication",
+];
 
 export default function ProfileReviewsDialog({
 	profileId,

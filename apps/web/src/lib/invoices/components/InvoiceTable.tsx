@@ -3,7 +3,7 @@
  */
 
 import { Text, View } from "@react-pdf/renderer";
-import { invoicePdfStylesheet, colStyles } from "./invoice-pdf-stylesheet";
+import { colStyles, invoicePdfStylesheet } from "./invoice-pdf-stylesheet";
 
 export interface InvoiceTableCol {
 	/** Header label */

@@ -1,3 +1,5 @@
+"use client";
+
 import { AlertCircle, GripVertical, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -57,9 +59,17 @@ export default function MilestoneSetupDialog({
 	const isValid = Math.abs(difference) < 0.01;
 
 	const addMilestone = () => {
+		// Insert new milestone before the last one (which should always be "completion")
+		const newMilestone: Milestone = {
+			title: "",
+			description: "",
+			amount: 0,
+			order_index: milestones.length - 1,
+		};
 		setMilestones([
-			...milestones,
-			{ title: "", description: "", amount: 0, order_index: milestones.length },
+			...milestones.slice(0, milestones.length - 1),
+			newMilestone,
+			{ ...milestones[milestones.length - 1], order_index: milestones.length },
 		]);
 	};
 

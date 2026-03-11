@@ -7,7 +7,9 @@ import type { Session } from "@supabase/supabase-js";
  * Call after sign-in, on token refresh, and on initial load when a session exists.
  * Call with null after sign-out to clear server cookies.
  */
-export async function syncSessionToCookies(session: Session | null): Promise<void> {
+export async function syncSessionToCookies(
+	session: Session | null,
+): Promise<void> {
 	try {
 		await fetch("/api/auth/session", {
 			method: "POST",

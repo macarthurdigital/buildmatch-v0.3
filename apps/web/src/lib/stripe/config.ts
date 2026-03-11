@@ -29,7 +29,9 @@ export function getBuilderPriceId(plan: BuilderPlanSlug): string | null {
 }
 
 /** Map Stripe Price ID to builder plan_type for subscriptions table */
-export function getBuilderPlanFromPriceId(priceId: string): BuilderPlanSlug | null {
+export function getBuilderPlanFromPriceId(
+	priceId: string,
+): BuilderPlanSlug | null {
 	if (priceId === STRIPE_PRICE_BUILDER_PRO) return "pro";
 	if (priceId === STRIPE_PRICE_BUILDER_PREMIUM) return "premium";
 	return null;
@@ -55,6 +57,7 @@ export function getSubcontractorPriceId(
 export function getSubcontractorPlanFromPriceId(
 	priceId: string,
 ): SubcontractorPlanType | null {
-	if (priceId === STRIPE_PRICE_SUBCONTRACTOR_PREMIUM) return "subcontractor_premium";
+	if (priceId === STRIPE_PRICE_SUBCONTRACTOR_PREMIUM)
+		return "subcontractor_premium";
 	return null;
 }

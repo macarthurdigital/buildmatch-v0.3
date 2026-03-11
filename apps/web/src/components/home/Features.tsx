@@ -3,9 +3,9 @@ import { Banknote, CreditCard, MapPin, Shield, Star } from "lucide-react";
 const approaches = [
 	{
 		icon: CreditCard,
-		title: "Milestone-Based Payments",
+		title: "Payments Secured Upfront",
 		description:
-			"Complete a phase, get it approved, get paid. The builder pays when they approve each milestone — you're paid straight away.",
+			"When a quote is accepted, we secure the payment straight away. The builder isn't charged until the work is done and approved.",
 		highlight: true,
 	},
 	{

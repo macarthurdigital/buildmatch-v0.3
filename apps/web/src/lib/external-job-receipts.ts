@@ -29,7 +29,9 @@ export function getExternalJobReceiptItems(
 				document.external_time_log_id.length > 0,
 		)
 		.flatMap((document) => {
-			const linkedTimeLog = timeLogById.get(document.external_time_log_id ?? "");
+			const linkedTimeLog = timeLogById.get(
+				document.external_time_log_id ?? "",
+			);
 			if (!linkedTimeLog) return [];
 			if (linkedReceiptUrls.has(document.url)) return [];
 			linkedReceiptUrls.add(document.url);
@@ -51,7 +53,9 @@ export function getExternalJobReceiptItems(
 		});
 
 	const legacyReceipts = timeLogs.flatMap((timeLog) => {
-		const attachmentUrls = Array.isArray(timeLog.attachment_urls) ? timeLog.attachment_urls : [];
+		const attachmentUrls = Array.isArray(timeLog.attachment_urls)
+			? timeLog.attachment_urls
+			: [];
 		return attachmentUrls
 			.filter((url) => !linkedReceiptUrls.has(url))
 			.map((url, index) => ({

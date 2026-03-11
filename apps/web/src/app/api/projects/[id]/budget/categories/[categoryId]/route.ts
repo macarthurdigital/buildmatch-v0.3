@@ -5,8 +5,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getProjectAndAssertBudgetAccess } from "../../lib/assert-budget-access";
 import type { ProjectBudgetCategory } from "@/lib/types";
+import { getProjectAndAssertBudgetAccess } from "../../lib/assert-budget-access";
 
 export async function PATCH(
 	req: NextRequest,
@@ -22,7 +22,10 @@ export async function PATCH(
 		const body = await req.json().catch(() => ({}));
 		const updates: Record<string, unknown> = {};
 		if (typeof body.name === "string") updates.name = body.name.trim();
-		if (typeof body.sort_order === "number" && Number.isFinite(body.sort_order)) {
+		if (
+			typeof body.sort_order === "number" &&
+			Number.isFinite(body.sort_order)
+		) {
 			updates.sort_order = body.sort_order;
 		}
 		if (Object.keys(updates).length === 0) {
@@ -48,7 +51,10 @@ export async function PATCH(
 			);
 		}
 		if (!data) {
-			return NextResponse.json({ error: "Category not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Category not found" },
+				{ status: 404 },
+			);
 		}
 		return NextResponse.json({ category: data as ProjectBudgetCategory });
 	} catch (e) {

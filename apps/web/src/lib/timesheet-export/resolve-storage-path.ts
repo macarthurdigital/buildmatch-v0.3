@@ -4,11 +4,13 @@
  */
 export function getStoragePathFromValue(
 	pathOrUrl: string,
-	defaultBucket: string
+	defaultBucket: string,
 ): { bucket: string; path: string } {
 	const trimmed = (pathOrUrl || "").trim();
 	if (!trimmed) return { bucket: defaultBucket, path: "" };
-	const urlMatch = trimmed.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/);
+	const urlMatch = trimmed.match(
+		/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/,
+	);
 	if (urlMatch) {
 		return {
 			bucket: urlMatch[1],

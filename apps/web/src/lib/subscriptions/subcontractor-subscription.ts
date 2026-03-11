@@ -44,6 +44,6 @@ export async function fetchSubcontractorSubscription(
 
 	return {
 		hasPremium: !!premiumRow,
-		subscription: premiumRow ?? (activeRows[0] ?? null),
+		subscription: premiumRow ?? activeRows[0] ?? null,
 	};
 }

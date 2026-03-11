@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { getRequestIp } from "@/lib/server/request-ip";
+import { getAuthenticatedUser } from "@/lib/stripe/auth";
 
 const VALID_VARIATION_TYPES = new Set([
 	"scope_increase",
@@ -34,7 +34,10 @@ export async function POST(req: NextRequest) {
 		} = body as Record<string, unknown>;
 
 		if (typeof jobId !== "string" || !jobId) {
-			return NextResponse.json({ error: "Job ID is required" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "Job ID is required" },
+				{ status: 400 },
+			);
 		}
 		if (
 			typeof variationType !== "string" ||
@@ -63,10 +66,15 @@ export async function POST(req: NextRequest) {
 		}
 
 		const parsedAmountChange =
-			typeof amountChange === "number" ? amountChange : Number(amountChange ?? 0);
+			typeof amountChange === "number"
+				? amountChange
+				: Number(amountChange ?? 0);
 		const parsedDaysChange =
 			typeof daysChange === "number" ? daysChange : Number(daysChange ?? 0);
-		if (!Number.isFinite(parsedAmountChange) || !Number.isFinite(parsedDaysChange)) {
+		if (
+			!Number.isFinite(parsedAmountChange) ||
+			!Number.isFinite(parsedDaysChange)
+		) {
 			return NextResponse.json(
 				{ error: "Variation amounts and days must be valid numbers" },
 				{ status: 400 },
@@ -86,20 +94,18 @@ export async function POST(req: NextRequest) {
 			selectFields: ["id", "role"],
 		});
 
-		const [{ data: job, error: jobError }, { data: acceptedBid, error: bidError }] =
-			await Promise.all([
-				admin
-					.from("jobs")
-					.select("id, builder_id")
-					.eq("id", jobId)
-					.maybeSingle(),
-				admin
-					.from("bids")
-					.select("subcontractor_id")
-					.eq("job_id", jobId)
-					.eq("status", "accepted")
-					.maybeSingle(),
-			]);
+		const [
+			{ data: job, error: jobError },
+			{ data: acceptedBid, error: bidError },
+		] = await Promise.all([
+			admin.from("jobs").select("id, builder_id").eq("id", jobId).maybeSingle(),
+			admin
+				.from("bids")
+				.select("subcontractor_id")
+				.eq("job_id", jobId)
+				.eq("status", "accepted")
+				.maybeSingle(),
+		]);
 
 		if (jobError) {
 			throw jobError;

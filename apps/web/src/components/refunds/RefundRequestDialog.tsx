@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -9,7 +10,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,12 +22,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-
-export interface RefundablePayment {
-	payment_intent_id: string;
-	label: string;
-	max_refund_dollars: number;
-}
+import type { RefundablePayment } from "./types";
 
 interface RefundRequestDialogProps {
 	jobId: string;
@@ -44,7 +39,8 @@ export function RefundRequestDialog({
 }: RefundRequestDialogProps) {
 	const [payments, setPayments] = useState<RefundablePayment[]>([]);
 	const [loadingPayments, setLoadingPayments] = useState(false);
-	const [selectedPayment, setSelectedPayment] = useState<RefundablePayment | null>(null);
+	const [selectedPayment, setSelectedPayment] =
+		useState<RefundablePayment | null>(null);
 	const [amount, setAmount] = useState<string>("");
 	const [reason, setReason] = useState("");
 	const [submitting, setSubmitting] = useState(false);
@@ -85,7 +81,8 @@ export function RefundRequestDialog({
 			} catch (e) {
 				toast({
 					title: "Error",
-					description: e instanceof Error ? e.message : "Failed to load payments",
+					description:
+						e instanceof Error ? e.message : "Failed to load payments",
 					variant: "destructive",
 				});
 			} finally {
@@ -95,14 +92,11 @@ export function RefundRequestDialog({
 	}, [open, jobId]);
 
 	const maxDollars = selectedPayment?.max_refund_dollars ?? 0;
-	const amountNum = parseFloat(amount);
+	const amountNum = Number.parseFloat(amount);
 	const validAmount =
 		!Number.isNaN(amountNum) && amountNum > 0 && amountNum <= maxDollars;
 	const canSubmit =
-		validAmount &&
-		reason.trim().length > 0 &&
-		selectedPayment &&
-		!submitting;
+		validAmount && reason.trim().length > 0 && selectedPayment && !submitting;
 
 	const handleSubmit = async () => {
 		if (!selectedPayment || !canSubmit) return;
@@ -156,8 +150,8 @@ export function RefundRequestDialog({
 				<DialogHeader>
 					<DialogTitle>Request a refund</DialogTitle>
 					<DialogDescription>
-						Select the payment, amount, and provide a reason. The builder will be
-						notified and can approve, decline, or suggest a different amount.
+						Select the payment, amount, and provide a reason. The builder will
+						be notified and can approve, decline, or suggest a different amount.
 					</DialogDescription>
 				</DialogHeader>
 				{loadingPayments ? (
@@ -176,7 +170,8 @@ export function RefundRequestDialog({
 							<Select
 								value={selectedPayment?.payment_intent_id ?? ""}
 								onValueChange={(id) => {
-									const p = payments.find((x) => x.payment_intent_id === id) ?? null;
+									const p =
+										payments.find((x) => x.payment_intent_id === id) ?? null;
 									setSelectedPayment(p);
 									if (p) setAmount(String(p.max_refund_dollars));
 								}}
@@ -186,7 +181,10 @@ export function RefundRequestDialog({
 								</SelectTrigger>
 								<SelectContent>
 									{payments.map((p) => (
-										<SelectItem key={p.payment_intent_id} value={p.payment_intent_id}>
+										<SelectItem
+											key={p.payment_intent_id}
+											value={p.payment_intent_id}
+										>
 											{p.label} (max ${p.max_refund_dollars.toLocaleString()})
 										</SelectItem>
 									))}
@@ -206,7 +204,7 @@ export function RefundRequestDialog({
 								placeholder="0.00"
 							/>
 							{selectedPayment && (
-								<p className="text-xs text-muted-foreground">
+								<p className="text-muted-foreground text-xs">
 									Maximum: ${maxDollars.toLocaleString()}
 								</p>
 							)}
@@ -232,10 +230,7 @@ export function RefundRequestDialog({
 					>
 						Cancel
 					</Button>
-					<Button
-						onClick={handleSubmit}
-						disabled={!canSubmit}
-					>
+					<Button onClick={handleSubmit} disabled={!canSubmit}>
 						{submitting ? "Sending…" : "Send request"}
 					</Button>
 				</DialogFooter>

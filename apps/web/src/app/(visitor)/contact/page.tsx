@@ -52,10 +52,10 @@ export default function Contact() {
 			<section className="relative bg-gradient-hero pt-32 pb-20">
 				<div className="container relative z-10 mx-auto px-4">
 					<div className="mx-auto max-w-3xl text-center">
-						<span className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 font-medium text-primary-foreground dark:text-primary text-sm">
+						<span className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 font-medium text-primary-foreground text-sm dark:text-primary">
 							Get In Touch
 						</span>
-						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground dark:text-primary md:text-5xl lg:text-6xl">
+						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground md:text-5xl lg:text-6xl dark:text-primary">
 							Let's <span className="text-gradient">Talk</span>
 						</h1>
 						<p className="mx-auto max-w-2xl text-lg text-primary-foreground/80 dark:text-primary/80">

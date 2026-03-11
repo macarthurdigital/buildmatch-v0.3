@@ -4,8 +4,8 @@
  * Returns the project row or throws NextResponse (404/403).
  */
 
-import NextResponse from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import NextResponse from "next/server";
 
 export interface BuilderProjectRow {
 	id: string;
@@ -52,7 +52,8 @@ export async function getProjectAndAssertBudgetAccess(
 		);
 	}
 	const withBudgeting = memberships.filter(
-		(m) => (m.permissions as Record<string, unknown>)?.manage_budgeting === true,
+		(m) =>
+			(m.permissions as Record<string, unknown>)?.manage_budgeting === true,
 	);
 	if (!withBudgeting.length) {
 		throw NextResponse.json(

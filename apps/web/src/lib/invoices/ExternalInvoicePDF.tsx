@@ -3,21 +3,21 @@
  * Declarative, maintainable layout matching the reference design.
  */
 
-import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
-import { formatCurrency, formatDate } from "./pdf-utils";
-import {
-	INVOICE_TITLE,
-	GST_LABEL,
-	SUBTOTAL_LABEL,
-	TOTAL_INC_GST_LABEL,
-	DATE_LABEL,
-	DUE_DATE_LABEL,
-} from "./invoice-template";
+import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
 	invoicePdfColors,
 	invoicePdfFontSizes,
 	invoicePdfSpacing,
 } from "./invoice-pdf-styles";
+import {
+	DATE_LABEL,
+	DUE_DATE_LABEL,
+	GST_LABEL,
+	INVOICE_TITLE,
+	SUBTOTAL_LABEL,
+	TOTAL_INC_GST_LABEL,
+} from "./invoice-template";
+import { formatCurrency, formatDate } from "./pdf-utils";
 
 const MARGIN = 50;
 
@@ -205,9 +205,14 @@ export function ExternalInvoicePDF({
 	issuerAbn,
 	issuerAddress,
 }: ExternalInvoicePDFProps) {
-	const formattedDate = sanitizeText(formatDate(invoiceDate)) || invoiceDate.slice(0, 10);
-	const formattedDue = dueDate ? sanitizeText(formatDate(dueDate)) || dueDate.slice(0, 10) : null;
-	const hasLetterhead = Boolean(issuerCompanyName || issuerAbn || issuerAddress);
+	const formattedDate =
+		sanitizeText(formatDate(invoiceDate)) || invoiceDate.slice(0, 10);
+	const formattedDue = dueDate
+		? sanitizeText(formatDate(dueDate)) || dueDate.slice(0, 10)
+		: null;
+	const hasLetterhead = Boolean(
+		issuerCompanyName || issuerAbn || issuerAddress,
+	);
 
 	return (
 		<Document>
@@ -215,10 +220,14 @@ export function ExternalInvoicePDF({
 				{hasLetterhead && (
 					<View style={styles.letterhead}>
 						{issuerCompanyName && (
-							<Text style={styles.letterheadCompany}>{sanitizeText(issuerCompanyName)}</Text>
+							<Text style={styles.letterheadCompany}>
+								{sanitizeText(issuerCompanyName)}
+							</Text>
 						)}
 						{issuerAbn && (
-							<Text style={styles.letterheadLine}>ABN: {sanitizeText(issuerAbn)}</Text>
+							<Text style={styles.letterheadLine}>
+								ABN: {sanitizeText(issuerAbn)}
+							</Text>
 						)}
 						{issuerAddress &&
 							sanitizeText(issuerAddress)
@@ -235,9 +244,13 @@ export function ExternalInvoicePDF({
 				<View style={styles.headerRow}>
 					<View style={styles.headerLeft}>
 						<Text style={styles.title}>{INVOICE_TITLE.toUpperCase()}</Text>
-						<Text style={styles.invoiceNumber}>{sanitizeText(invoiceNumber)}</Text>
+						<Text style={styles.invoiceNumber}>
+							{sanitizeText(invoiceNumber)}
+						</Text>
 						{subtitle && sanitizeText(subtitle).slice(0, 60) && (
-							<Text style={styles.subtitle}>{sanitizeText(subtitle).slice(0, 60)}</Text>
+							<Text style={styles.subtitle}>
+								{sanitizeText(subtitle).slice(0, 60)}
+							</Text>
 						)}
 					</View>
 					<View style={styles.headerRight}>
@@ -256,8 +269,12 @@ export function ExternalInvoicePDF({
 
 				<View style={styles.table}>
 					<View style={styles.tableHeader}>
-						<Text style={[styles.tableHeaderCell, styles.colDesc]}>Description</Text>
-						<Text style={[styles.tableHeaderCell, styles.colQty]}>Quantity</Text>
+						<Text style={[styles.tableHeaderCell, styles.colDesc]}>
+							Description
+						</Text>
+						<Text style={[styles.tableHeaderCell, styles.colQty]}>
+							Quantity
+						</Text>
 						<Text style={[styles.tableHeaderCell, styles.colAmt]}>Amount</Text>
 						<Text style={[styles.tableHeaderCell, styles.colTotal]}>Total</Text>
 					</View>
@@ -265,13 +282,20 @@ export function ExternalInvoicePDF({
 						const qty = item.quantity ?? 1;
 						const amt = item.amount ?? 0;
 						const total = item.total ?? amt * qty;
-						const desc = sanitizeText(item.description ?? "-").slice(0, 45) || "-";
+						const desc =
+							sanitizeText(item.description ?? "-").slice(0, 45) || "-";
 						return (
 							<View key={i} style={styles.tableRow}>
 								<Text style={[styles.tableCell, styles.colDesc]}>{desc}</Text>
-								<Text style={[styles.tableCell, styles.colQty]}>{String(qty)}</Text>
-								<Text style={[styles.tableCell, styles.colAmt]}>{formatCurrency(amt)}</Text>
-								<Text style={[styles.tableCellBold, styles.colTotal]}>{formatCurrency(total)}</Text>
+								<Text style={[styles.tableCell, styles.colQty]}>
+									{String(qty)}
+								</Text>
+								<Text style={[styles.tableCell, styles.colAmt]}>
+									{formatCurrency(amt)}
+								</Text>
+								<Text style={[styles.tableCellBold, styles.colTotal]}>
+									{formatCurrency(total)}
+								</Text>
 							</View>
 						);
 					})}

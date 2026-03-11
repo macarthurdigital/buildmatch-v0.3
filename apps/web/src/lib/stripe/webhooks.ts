@@ -2,7 +2,7 @@
  * Stripe webhook utilities
  */
 
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { stripe } from "./server";
 
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;

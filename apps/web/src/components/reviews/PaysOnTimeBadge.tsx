@@ -1,5 +1,5 @@
 "use client";
-
+import { CheckCircle, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
 	Tooltip,
@@ -7,8 +7,6 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { CheckCircle, Clock } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 interface PaysOnTimeBadgeProps {
 	avgRating?: number | null;
@@ -21,6 +19,7 @@ export default function PaysOnTimeBadge({
 	avgDaysToPay,
 	size = "md",
 }: PaysOnTimeBadgeProps) {
+	// Only show if rating is 4.0 or higher (Avg 4★+ earns badge)
 	if (avgRating === null || avgRating === undefined || avgRating < 4) {
 		return null;
 	}
@@ -34,11 +33,7 @@ export default function PaysOnTimeBadge({
 				<TooltipTrigger asChild>
 					<Badge
 						variant="outline"
-						className={cn(
-							"border-primary/30 bg-primary/10 text-primary hover:bg-primary/20",
-							textSize,
-							"gap-1",
-						)}
+						className={`border-green-200 bg-green-50 text-green-700 hover:bg-green-100 ${textSize} gap-1`}
 					>
 						<CheckCircle className={iconSize} />
 						Pays on Time
@@ -50,7 +45,7 @@ export default function PaysOnTimeBadge({
 							<Clock className="h-3 w-3" />
 							Payment Speed: {avgRating?.toFixed(1)} ★
 						</div>
-						{avgDaysToPay != null && (
+						{avgDaysToPay !== null && avgDaysToPay !== undefined && (
 							<div className="text-muted-foreground">
 								Average {avgDaysToPay} days to approve payments
 							</div>

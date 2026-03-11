@@ -131,7 +131,7 @@ function ForgotPasswordContent() {
 					<div className="rounded-xl border border-border bg-card p-8 shadow-soft">
 						{isExpired && (
 							<div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-								<p className="text-sm font-medium">
+								<p className="font-medium text-sm">
 									That link has expired. Request a new one below.
 								</p>
 							</div>

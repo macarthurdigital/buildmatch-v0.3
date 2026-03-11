@@ -15,7 +15,7 @@ export interface BidAmountShape {
  * For cost_plus: cost + margin. For other pricing types: amount as stored.
  */
 export function getBidTotalAmount(
-	bid: BidAmountShape | null | undefined
+	bid: BidAmountShape | null | undefined,
 ): number {
 	if (bid == null) return 0;
 	const amount = Number(bid.amount) || 0;

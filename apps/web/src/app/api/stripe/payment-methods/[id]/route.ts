@@ -100,10 +100,7 @@ export async function DELETE(
 			.maybeSingle();
 
 		if (profileError || !profile) {
-			return NextResponse.json(
-				{ error: "Profile not found" },
-				{ status: 404 },
-			);
+			return NextResponse.json({ error: "Profile not found" }, { status: 404 });
 		}
 
 		if (profile.role !== "builder") {
@@ -146,11 +143,16 @@ export async function DELETE(
 
 		// Detach from Stripe
 		try {
-			await stripe.paymentMethods.detach(paymentMethod.stripe_payment_method_id);
+			await stripe.paymentMethods.detach(
+				paymentMethod.stripe_payment_method_id,
+			);
 		} catch (stripeError: any) {
 			// If already detached, continue
 			if (stripeError.code !== "resource_missing") {
-				console.error("Error detaching payment method from Stripe:", stripeError);
+				console.error(
+					"Error detaching payment method from Stripe:",
+					stripeError,
+				);
 			}
 		}
 
@@ -176,7 +178,8 @@ export async function DELETE(
 					await admin
 						.from("profiles")
 						.update({
-							default_payment_method_id: newDefaultMethod.stripe_payment_method_id,
+							default_payment_method_id:
+								newDefaultMethod.stripe_payment_method_id,
 							updated_at: new Date().toISOString(),
 						})
 						.eq("id", profile.id);

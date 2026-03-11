@@ -18,18 +18,16 @@ export interface HeaderRowProps {
 	datePairs?: DatePair[];
 }
 
-export function HeaderRow({
-	title,
-	subtitle,
-	datePairs = [],
-}: HeaderRowProps) {
+export function HeaderRow({ title, subtitle, datePairs = [] }: HeaderRowProps) {
 	const safeTitle = sanitizeText(title);
 	const safeSubtitle = subtitle ? sanitizeText(subtitle).slice(0, 60) : null;
 
 	return (
 		<View style={invoicePdfStylesheet.headerRow}>
 			<View style={invoicePdfStylesheet.headerLeft}>
-				<Text style={invoicePdfStylesheet.title}>{safeTitle.toUpperCase()}</Text>
+				<Text style={invoicePdfStylesheet.title}>
+					{safeTitle.toUpperCase()}
+				</Text>
 				{safeSubtitle && (
 					<Text style={invoicePdfStylesheet.subtitle}>{safeSubtitle}</Text>
 				)}

@@ -18,14 +18,18 @@ interface LogoProps {
  * BuildMatch logo. The "B" and "Build" text are black in light mode and white in dark mode.
  * "Match" remains accent green. Use invert for use on inverted backgrounds (e.g. dark footer in light mode).
  */
-export function Logo({ className, width = 160, invert = false, whiteText = false }: LogoProps) {
+export function Logo({
+	className,
+	width = 160,
+	invert = false,
+	whiteText = false,
+}: LogoProps) {
 	const height = width * (167 / 321.29);
-	const fillClass =
-		whiteText
-			? "fill-white"
-			: invert
-				? "fill-white dark:fill-black"
-				: "fill-black dark:fill-white";
+	const fillClass = whiteText
+		? "fill-white"
+		: invert
+			? "fill-white dark:fill-black"
+			: "fill-black dark:fill-white";
 
 	return (
 		<svg
@@ -86,7 +90,11 @@ interface LogoIconProps {
  * BuildMatch icon (B + M mark from BMBMLogo.svg). The "B" is black in light mode and white in dark mode.
  * "M" remains accent green. Use invert for use on inverted backgrounds.
  */
-export function LogoIcon({ className, size = 40, invert = false }: LogoIconProps) {
+export function LogoIcon({
+	className,
+	size = 40,
+	invert = false,
+}: LogoIconProps) {
 	const fillClass = invert
 		? "fill-white dark:fill-black"
 		: "fill-black dark:fill-white";

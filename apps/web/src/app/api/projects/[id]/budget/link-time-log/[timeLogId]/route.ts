@@ -47,14 +47,20 @@ export async function PATCH(
 			.eq("id", timeLogId)
 			.maybeSingle();
 		if (!log) {
-			return NextResponse.json({ error: "Time log not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Time log not found" },
+				{ status: 404 },
+			);
 		}
 		const { data: job } = await admin
 			.from("jobs")
 			.select("project_id")
 			.eq("id", (log as { job_id: string }).job_id)
 			.maybeSingle();
-		if (!job || (job as { project_id: string | null }).project_id !== projectId) {
+		if (
+			!job ||
+			(job as { project_id: string | null }).project_id !== projectId
+		) {
 			return NextResponse.json(
 				{ error: "Time log does not belong to this project" },
 				{ status: 403 },

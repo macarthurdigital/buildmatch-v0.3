@@ -16,12 +16,9 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
-import {
-	getAuthenticatedUser,
-	getEmailFromRequest,
-} from "@/lib/stripe/auth";
+import { getAuthenticatedUser, getEmailFromRequest } from "@/lib/stripe/auth";
 import { ensureBuilderStripeCustomer } from "@/lib/stripe/ensure-builder-customer";
+import { stripe } from "@/lib/stripe/server";
 
 export async function POST(req: NextRequest) {
 	try {

@@ -7,11 +7,11 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
+import { ensureStripeRefundInDepot } from "@/lib/invoices/ensure-stripe-refund-in-depot";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { executeRefund } from "@/lib/stripe/execute-refund";
 import { stripe } from "@/lib/stripe/server";
 import { sendTransactionalEmail } from "@/lib/transactional-email";
-import { ensureStripeRefundInDepot } from "@/lib/invoices/ensure-stripe-refund-in-depot";
 
 const BUILDER_ACTIONS = ["approve", "reject", "adjust"] as const;
 const SUB_ACTIONS = ["accept_adjustment", "decline_adjustment"] as const;
@@ -23,11 +23,7 @@ export async function PATCH(
 	try {
 		const { id: requestId } = await params;
 		const body = await req.json();
-		const {
-			action,
-			adjusted_amount_dollars,
-			response_reason,
-		} = body as {
+		const { action, adjusted_amount_dollars, response_reason } = body as {
 			action?: string;
 			adjusted_amount_dollars?: number;
 			response_reason?: string;
@@ -40,8 +36,12 @@ export async function PATCH(
 			);
 		}
 
-		const isSubAction = SUB_ACTIONS.includes(action as (typeof SUB_ACTIONS)[number]);
-		const isBuilderAction = BUILDER_ACTIONS.includes(action as (typeof BUILDER_ACTIONS)[number]);
+		const isSubAction = SUB_ACTIONS.includes(
+			action as (typeof SUB_ACTIONS)[number],
+		);
+		const isBuilderAction = BUILDER_ACTIONS.includes(
+			action as (typeof BUILDER_ACTIONS)[number],
+		);
 
 		if (!isSubAction && !isBuilderAction) {
 			return NextResponse.json(
@@ -129,7 +129,10 @@ export async function PATCH(
 				try {
 					await ensureStripeRefundInDepot(admin, result.refund_id);
 				} catch (e) {
-					console.error("[refund-requests] ensureStripeRefundInDepot failed:", e);
+					console.error(
+						"[refund-requests] ensureStripeRefundInDepot failed:",
+						e,
+					);
 				}
 
 				await admin
@@ -246,7 +249,10 @@ export async function PATCH(
 						link: builderLink,
 					});
 				} catch (e) {
-					console.error("[refund-requests] Decline email to builder failed:", e);
+					console.error(
+						"[refund-requests] Decline email to builder failed:",
+						e,
+					);
 				}
 			}
 
@@ -298,11 +304,11 @@ export async function PATCH(
 				})
 				.eq("id", requestId);
 
-		const title = "Refund request declined";
-		const jobTitleText = job?.title ? ` for "${job.title}"` : "";
-		const message = response_reason?.trim()
-			? `Your refund request of $${refundRequest.amount_dollars.toLocaleString()}${jobTitleText} was declined. Reason: ${response_reason.trim()}`
-			: `Your refund request of $${refundRequest.amount_dollars.toLocaleString()}${jobTitleText} was declined.`;
+			const title = "Refund request declined";
+			const jobTitleText = job?.title ? ` for "${job.title}"` : "";
+			const message = response_reason?.trim()
+				? `Your refund request of $${refundRequest.amount_dollars.toLocaleString()}${jobTitleText} was declined. Reason: ${response_reason.trim()}`
+				: `Your refund request of $${refundRequest.amount_dollars.toLocaleString()}${jobTitleText} was declined.`;
 			const link = `/subcontractor/jobs/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
@@ -347,12 +353,12 @@ export async function PATCH(
 				})
 				.eq("id", requestId);
 
-		const title = "Refund proposal from builder";
-		const reasonText = response_reason?.trim()
-			? ` Reason: ${response_reason.trim()}`
-			: "";
-		const jobTitleAdjust = job?.title ? ` for "${job.title}"` : "";
-		const message = `The builder proposed a refund of $${adjusted_amount_dollars!.toLocaleString()}${jobTitleAdjust}.${reasonText} You can accept or decline on the job page.`;
+			const title = "Refund proposal from builder";
+			const reasonText = response_reason?.trim()
+				? ` Reason: ${response_reason.trim()}`
+				: "";
+			const jobTitleAdjust = job?.title ? ` for "${job.title}"` : "";
+			const message = `The builder proposed a refund of $${adjusted_amount_dollars!.toLocaleString()}${jobTitleAdjust}.${reasonText} You can accept or decline on the job page.`;
 			const link = `/subcontractor/jobs/${refundRequest.job_id}`;
 
 			if (subProfile?.user_id) {
@@ -373,7 +379,10 @@ export async function PATCH(
 						link,
 					});
 				} catch (e) {
-					console.error("[refund-requests] Adjustment proposed email failed:", e);
+					console.error(
+						"[refund-requests] Adjustment proposed email failed:",
+						e,
+					);
 				}
 			}
 
@@ -407,9 +416,9 @@ export async function PATCH(
 			})
 			.eq("id", requestId);
 
-	const title = "Refund request approved";
-	const jobTitleApprove = job?.title ? ` for "${job.title}"` : "";
-	const message = `Your refund request of $${result.amount.toLocaleString()}${jobTitleApprove} has been approved. The refund has been processed; you should see it within 5–10 business days.`;
+		const title = "Refund request approved";
+		const jobTitleApprove = job?.title ? ` for "${job.title}"` : "";
+		const message = `Your refund request of $${result.amount.toLocaleString()}${jobTitleApprove} has been approved. The refund has been processed; you should see it within 5–10 business days.`;
 		const link = `/subcontractor/jobs/${refundRequest.job_id}`;
 
 		if (subProfile?.user_id) {

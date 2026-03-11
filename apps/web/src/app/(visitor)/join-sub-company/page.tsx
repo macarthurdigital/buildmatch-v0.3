@@ -1,7 +1,10 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Building2, CheckCircle2, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -9,11 +12,8 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
-import { Building2, CheckCircle2, Loader2 } from "lucide-react";
 
 function JoinSubCompanyContent() {
 	const searchParams = useSearchParams();
@@ -47,7 +47,9 @@ function JoinSubCompanyContent() {
 		let cancelled = false;
 		(async () => {
 			try {
-				const res = await fetch(`/api/sub-company/claim-invite/${encodeURIComponent(token)}`);
+				const res = await fetch(
+					`/api/sub-company/claim-invite/${encodeURIComponent(token)}`,
+				);
 				const data = await res.json().catch(() => ({}));
 				if (cancelled) return;
 				if (!res.ok) {
@@ -65,7 +67,8 @@ function JoinSubCompanyContent() {
 					error: data.valid === false ? data.error : undefined,
 				});
 			} catch {
-				if (!cancelled) setInviteDetails({ valid: false, error: "Failed to load invite" });
+				if (!cancelled)
+					setInviteDetails({ valid: false, error: "Failed to load invite" });
 			} finally {
 				if (!cancelled) setLoading(false);
 			}
@@ -132,7 +135,8 @@ function JoinSubCompanyContent() {
 			});
 		} catch (e) {
 			toast.error("Error", {
-				description: e instanceof Error ? e.message : "Failed to create account",
+				description:
+					e instanceof Error ? e.message : "Failed to create account",
 			});
 		} finally {
 			setSubmitting(false);
@@ -152,9 +156,9 @@ function JoinSubCompanyContent() {
 
 	if (!inviteDetails?.valid && inviteDetails?.error) {
 		return (
-			<div className="min-h-screen flex flex-col bg-background">
-				<main className="flex-1 flex items-center justify-center px-4 py-16">
-					<Card className="max-w-md w-full">
+			<div className="flex min-h-screen flex-col bg-background">
+				<main className="flex flex-1 items-center justify-center px-4 py-16">
+					<Card className="w-full max-w-md">
 						<CardHeader className="text-center">
 							<CardTitle>Invalid or expired link</CardTitle>
 							<CardDescription>{inviteDetails.error}</CardDescription>
@@ -176,12 +180,12 @@ function JoinSubCompanyContent() {
 
 	if (success) {
 		return (
-			<div className="min-h-screen flex flex-col bg-background">
-				<main className="flex-1 flex items-center justify-center px-4 py-16">
-					<Card className="max-w-md w-full">
+			<div className="flex min-h-screen flex-col bg-background">
+				<main className="flex flex-1 items-center justify-center px-4 py-16">
+					<Card className="w-full max-w-md">
 						<CardHeader className="text-center">
-							<div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-								<CheckCircle2 className="w-8 h-8 text-primary" />
+							<div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+								<CheckCircle2 className="h-8 w-8 text-primary" />
 							</div>
 							<CardTitle>Account Created!</CardTitle>
 							<CardDescription>
@@ -190,16 +194,13 @@ function JoinSubCompanyContent() {
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-4">
-							<div className="text-center text-sm text-muted-foreground">
+							<div className="text-center text-muted-foreground text-sm">
 								You can now log in with{" "}
 								<span className="font-medium text-foreground">
 									{createdEmail}
 								</span>
 							</div>
-							<Button
-								className="w-full"
-								onClick={() => router.push("/login")}
-							>
+							<Button className="w-full" onClick={() => router.push("/login")}>
 								Go to Login
 							</Button>
 						</CardContent>
@@ -210,12 +211,12 @@ function JoinSubCompanyContent() {
 	}
 
 	return (
-		<div className="min-h-screen flex flex-col bg-background">
-			<main className="flex-1 flex items-center justify-center px-4 py-16">
-				<Card className="max-w-md w-full">
+		<div className="flex min-h-screen flex-col bg-background">
+			<main className="flex flex-1 items-center justify-center px-4 py-16">
+				<Card className="w-full max-w-md">
 					<CardHeader className="text-center">
-						<div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-							<Building2 className="w-6 h-6 text-primary" />
+						<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+							<Building2 className="h-6 w-6 text-primary" />
 						</div>
 						<CardTitle>Join Your Team</CardTitle>
 						<CardDescription>
@@ -230,7 +231,7 @@ function JoinSubCompanyContent() {
 							. Create your account to get started.
 						</CardDescription>
 						{inviteDetails?.invitedEmail && (
-							<p className="text-sm text-muted-foreground">
+							<p className="text-muted-foreground text-sm">
 								Your email:{" "}
 								<span className="font-medium text-foreground">
 									{inviteDetails.invitedEmail}
@@ -294,7 +295,7 @@ function JoinSubCompanyContent() {
 							>
 								{submitting ? (
 									<>
-										<Loader2 className="w-4 h-4 mr-2 animate-spin" />
+										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
 										Creating account…
 									</>
 								) : (
@@ -302,11 +303,11 @@ function JoinSubCompanyContent() {
 								)}
 							</Button>
 
-							<p className="text-xs text-center text-muted-foreground">
+							<p className="text-center text-muted-foreground text-xs">
 								Already have an account?{" "}
 								<Button
 									variant="link"
-									className="p-0 h-auto text-xs"
+									className="h-auto p-0 text-xs"
 									type="button"
 									onClick={() => router.push("/login")}
 								>
@@ -327,9 +328,7 @@ export default function JoinSubCompanyPage() {
 		<Suspense
 			fallback={
 				<div className="flex min-h-screen items-center justify-center bg-background">
-					<div className="animate-pulse text-muted-foreground">
-						Loading…
-					</div>
+					<div className="animate-pulse text-muted-foreground">Loading…</div>
 				</div>
 			}
 		>

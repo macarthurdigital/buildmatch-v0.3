@@ -43,7 +43,12 @@ export async function GET(
 	}
 }
 
-const POST_BODY_KEYS = ["entry_date", "notes", "weather_conditions", "photos"] as const;
+const POST_BODY_KEYS = [
+	"entry_date",
+	"notes",
+	"weather_conditions",
+	"photos",
+] as const;
 
 export async function POST(
 	req: NextRequest,

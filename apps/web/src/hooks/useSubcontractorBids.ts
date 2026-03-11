@@ -53,16 +53,19 @@ async function fetchSubcontractorBids(
 	) as BidWithJob[];
 
 	const isGstRegistered =
-		(gstRes.data as { is_gst_registered?: boolean } | null)?.is_gst_registered ?? false;
+		(gstRes.data as { is_gst_registered?: boolean } | null)
+			?.is_gst_registered ?? false;
 
 	const completedJobCountsByBuilder: Record<string, number> = {};
-	(acceptedBidsRes.data ?? []).forEach((bid: { job?: { builder_id: string; status: string } }) => {
-		if (bid.job?.status === "completed") {
-			const builderId = bid.job.builder_id;
-			completedJobCountsByBuilder[builderId] =
-				(completedJobCountsByBuilder[builderId] ?? 0) + 1;
-		}
-	});
+	(acceptedBidsRes.data ?? []).forEach(
+		(bid: { job?: { builder_id: string; status: string } }) => {
+			if (bid.job?.status === "completed") {
+				const builderId = bid.job.builder_id;
+				completedJobCountsByBuilder[builderId] =
+					(completedJobCountsByBuilder[builderId] ?? 0) + 1;
+			}
+		},
+	);
 
 	const siteVisits = new Map<string, SiteVisitInfo>();
 	(siteVisitsRes.data ?? []).forEach(

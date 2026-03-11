@@ -2,13 +2,13 @@ import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import type { NotificationType } from "@/lib/notifications";
 import {
-	isTransactionalEmailType,
-	sendTransactionalEmail,
-} from "@/lib/transactional-email";
-import {
 	createFetchWithTimeout,
 	isSupabaseConnectionTimeout,
 } from "@/lib/supabase-api";
+import {
+	isTransactionalEmailType,
+	sendTransactionalEmail,
+} from "@/lib/transactional-email";
 
 interface SingleNotificationBody {
 	recipientUserId: string;
@@ -344,7 +344,8 @@ export async function POST(req: NextRequest) {
 					]);
 
 				const bidLookupFailed =
-					bidErr?.code === "42501" || (bidErr ? isSupabaseConnectionTimeout(bidErr) : false);
+					bidErr?.code === "42501" ||
+					(bidErr ? isSupabaseConnectionTimeout(bidErr) : false);
 				const visitLookupFailed =
 					visitErr?.code === "42501" ||
 					(visitErr ? isSupabaseConnectionTimeout(visitErr) : false);
@@ -414,7 +415,11 @@ export async function POST(req: NextRequest) {
 					link: row.link ?? undefined,
 				});
 			} catch (e) {
-				console.error("[notifications] Transactional email failed for row:", row.type, e);
+				console.error(
+					"[notifications] Transactional email failed for row:",
+					row.type,
+					e,
+				);
 			}
 		}
 

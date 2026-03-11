@@ -1,13 +1,18 @@
 "use client";
 import { format } from "date-fns";
-import { Bell, Briefcase, Calendar, MapPin, Plus, Search } from "lucide-react";
+import {
+	AlertTriangle,
+	Bell,
+	Calendar,
+	MapPin,
+	Plus,
+	Search,
+} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import PageHeader from "@/components/portal/PageHeader";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -17,16 +22,18 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
+import { useBuilderPendingApprovals } from "@/hooks/useBuilderPendingApprovals";
 import { useJobNotificationCounts } from "@/hooks/useJobNotificationCounts";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { type Job, type JobStatus, TRADE_TYPE_LABELS } from "@/lib/types";
 
-export default function BuilderJobs() {
+export default function BuilderJobsPage() {
 	const { profile } = useAuth();
-	const notificationCounts = useJobNotificationCounts();
 	const [jobs, setJobs] = useState<Job[]>([]);
 	const [loading, setLoading] = useState(true);
+	const jobNotificationCounts = useJobNotificationCounts();
+	const pendingApprovals = useBuilderPendingApprovals(profile?.id);
 	const [searchTerm, setSearchTerm] = useState("");
 	const [statusFilter, setStatusFilter] = useState<string>("all");
 
@@ -47,7 +54,7 @@ export default function BuilderJobs() {
 				.order("created_at", { ascending: false });
 
 			if (error) throw error;
-			setJobs(data as unknown as Job[]);
+			setJobs((data as Job[]) ?? []);
 		} catch (error) {
 			logger.error("Error fetching jobs:", error);
 		} finally {
@@ -55,13 +62,30 @@ export default function BuilderJobs() {
 		}
 	};
 
-	const filteredJobs = jobs.filter((job) => {
-		const matchesSearch =
-			job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			job.location.toLowerCase().includes(searchTerm.toLowerCase());
-		const matchesStatus = statusFilter === "all" || job.status === statusFilter;
-		return matchesSearch && matchesStatus;
-	});
+	const pendingJobIdSet = useMemo(
+		() => new Set(pendingApprovals.pendingJobIds),
+		[pendingApprovals.pendingJobIds],
+	);
+
+	const filteredJobs = useMemo(() => {
+		const filtered = jobs.filter((job) => {
+			const matchesSearch =
+				job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+				job.location.toLowerCase().includes(searchTerm.toLowerCase());
+			const matchesStatus =
+				statusFilter === "all" || job.status === statusFilter;
+			return matchesSearch && matchesStatus;
+		});
+
+		return filtered.sort((a, b) => {
+			const aHasPending = pendingJobIdSet.has(a.id) ? 1 : 0;
+			const bHasPending = pendingJobIdSet.has(b.id) ? 1 : 0;
+			if (aHasPending !== bHasPending) return bHasPending - aHasPending;
+			return (
+				new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+			);
+		});
+	}, [jobs, searchTerm, statusFilter, pendingJobIdSet]);
 
 	const getStatusBadgeClasses = (status: JobStatus) => {
 		switch (status) {
@@ -80,76 +104,84 @@ export default function BuilderJobs() {
 
 	return (
 		<div className="space-y-6">
-				<PageHeader
-					title="My Jobs"
-					description="Manage and track all your posted jobs"
-					actions={
-						<Button asChild>
-							<Link href="/builder/post-job">
-								<Plus className="mr-2 h-4 w-4" />
-								Post a Job
-							</Link>
-						</Button>
-					}
-				/>
-
-				{/* Filters */}
-				<div className="flex flex-col gap-4 sm:flex-row">
-					<div className="relative flex-1">
-						<Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-						<Input
-							placeholder="Search jobs..."
-							value={searchTerm}
-							onChange={(e) => setSearchTerm(e.target.value)}
-							className="pl-9"
-						/>
-					</div>
-					<Select value={statusFilter} onValueChange={setStatusFilter}>
-						<SelectTrigger className="w-full sm:w-[180px]">
-							<SelectValue placeholder="Filter by status" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="all">All Status</SelectItem>
-							<SelectItem value="open">Open</SelectItem>
-							<SelectItem value="in_progress">In Progress</SelectItem>
-							<SelectItem value="completed">Completed</SelectItem>
-							<SelectItem value="cancelled">Cancelled</SelectItem>
-						</SelectContent>
-					</Select>
+			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+				<div>
+					<h1 className="font-bold text-2xl text-foreground">My Jobs</h1>
+					<p className="text-muted-foreground">
+						Manage and track all your posted jobs
+					</p>
 				</div>
+				<Link href="/builder/post-job">
+					<Button>
+						<Plus className="mr-2 h-4 w-4" />
+						Post a Job
+					</Button>
+				</Link>
+			</div>
 
-				{/* Jobs List */}
-				{loading ? (
-					<div className="space-y-4">
-						{[1, 2, 3].map((i) => (
-							<Skeleton key={i} className="h-32" />
-						))}
-					</div>
-				) : filteredJobs.length === 0 ? (
-					<Card>
-						<CardContent className="py-12 text-center">
-							<Briefcase className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-							<p className="mb-4 text-muted-foreground">
-								{jobs.length === 0
-									? "You haven't posted any jobs yet"
-									: "No jobs match your filters"}
-							</p>
-							{jobs.length === 0 && (
-								<Button asChild>
-									<Link href="/builder/post-job">Post Your First Job</Link>
-								</Button>
-							)}
-						</CardContent>
-					</Card>
-				) : (
-					<div className="flex flex-col gap-4">
-						{filteredJobs.map((job) => (
+			<div className="flex flex-col gap-4 sm:flex-row">
+				<div className="relative flex-1">
+					<Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+					<Input
+						placeholder="Search jobs..."
+						value={searchTerm}
+						onChange={(e) => setSearchTerm(e.target.value)}
+						className="pl-9"
+					/>
+				</div>
+				<Select value={statusFilter} onValueChange={setStatusFilter}>
+					<SelectTrigger className="w-full sm:w-[180px]">
+						<SelectValue placeholder="Filter by status" />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All Status</SelectItem>
+						<SelectItem value="open">Open</SelectItem>
+						<SelectItem value="in_progress">In Progress</SelectItem>
+						<SelectItem value="completed">Completed</SelectItem>
+						<SelectItem value="cancelled">Cancelled</SelectItem>
+					</SelectContent>
+				</Select>
+			</div>
+
+			{loading ? (
+				<div className="space-y-4">
+					{[1, 2, 3].map((i) => (
+						<div key={i} className="h-32 animate-pulse rounded-lg bg-muted" />
+					))}
+				</div>
+			) : filteredJobs.length === 0 ? (
+				<Card>
+					<CardContent className="py-12 text-center">
+						<p className="mb-4 text-muted-foreground">
+							{jobs.length === 0
+								? "You haven't posted any jobs yet"
+								: "No jobs match your filters"}
+						</p>
+						{jobs.length === 0 && (
+							<Link href="/builder/post-job">
+								<Button>Post Your First Job</Button>
+							</Link>
+						)}
+					</CardContent>
+				</Card>
+			) : (
+				<div className="space-y-4">
+					{filteredJobs.map((job) => {
+						const hasPendingApproval = pendingJobIdSet.has(job.id);
+
+						return (
 							<Link key={job.id} href={`/builder/jobs/${job.id}`}>
-								<Card className="cursor-pointer transition-shadow hover:shadow-md">
+								<Card
+									className={`relative cursor-pointer transition-shadow hover:shadow-md ${
+										hasPendingApproval
+											? "border-destructive/50 ring-1 ring-destructive/20"
+											: ""
+									}`}
+								>
 									<CardContent className="p-6">
 										<div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 											<div className="space-y-2">
-												<div className="flex items-center gap-3">
+												<div className="flex flex-wrap items-center gap-3">
 													<h3 className="font-semibold text-foreground text-lg">
 														{job.title}
 													</h3>
@@ -158,10 +190,22 @@ export default function BuilderJobs() {
 													>
 														{job.status.replace("_", " ")}
 													</span>
-													{notificationCounts[job.id] > 0 && (
-														<Badge variant="destructive" className="flex items-center gap-1 px-2 py-0.5 text-xs">
+													{hasPendingApproval && (
+														<Badge
+															variant="destructive"
+															className="gap-1 px-2 py-0.5 text-xs"
+														>
+															<AlertTriangle className="h-3 w-3" />
+															Action Required
+														</Badge>
+													)}
+													{jobNotificationCounts[job.id] > 0 && (
+														<Badge
+															variant="destructive"
+															className="gap-1 px-2 py-0.5 text-xs"
+														>
 															<Bell className="h-3 w-3" />
-															{notificationCounts[job.id]}
+															{jobNotificationCounts[job.id]}
 														</Badge>
 													)}
 												</div>
@@ -188,17 +232,21 @@ export default function BuilderJobs() {
 												</p>
 											</div>
 											<div className="flex items-center gap-2">
-												<Button variant="outline" size="sm">
-													View Details
+												<Button
+													variant={hasPendingApproval ? "default" : "outline"}
+													size="sm"
+												>
+													{hasPendingApproval ? "Review Now" : "View Details"}
 												</Button>
 											</div>
 										</div>
 									</CardContent>
 								</Card>
 							</Link>
-						))}
-					</div>
-				)}
-			</div>
+						);
+					})}
+				</div>
+			)}
+		</div>
 	);
 }

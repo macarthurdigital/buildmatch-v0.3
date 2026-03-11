@@ -25,6 +25,7 @@ export interface SupportMessage {
 	content: string;
 	read_at: string | null;
 	created_at: string;
+	attachments?: string[];
 }
 
 export function useSupportTickets() {

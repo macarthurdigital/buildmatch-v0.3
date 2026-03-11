@@ -1,4 +1,14 @@
-import { useEffect, useState } from "react";
+"use client";
+
+import {
+	FileText,
+	Image as ImageIcon,
+	Loader2,
+	Plus,
+	Upload,
+	X,
+} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -17,30 +27,21 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { getFileTypeDescription, validateFile } from "@/lib/fileValidation";
 import { logger } from "@/lib/logger";
 import {
 	createNotification,
 	getUserIdFromProfileId,
 } from "@/lib/notifications";
 
-export type VariationType =
-	| "scope_increase"
-	| "scope_decrease"
-	| "timeline_extension"
-	| "timeline_reduction"
-	| "material_change"
-	| "other";
+import type { MilestoneOption, VariationType } from "./types";
 
-export interface MilestoneOption {
-	id: string;
-	title: string;
-	amount: number;
-	order_index: number;
-}
+export type { MilestoneOption, VariationType } from "./types";
 
 interface VariationRequestDialogProps {
 	open: boolean;
@@ -49,6 +50,8 @@ interface VariationRequestDialogProps {
 	jobTitle: string;
 	requesterId: string;
 	otherPartyId: string;
+	/** Role of the OTHER party (recipient of the notification) */
+	otherPartyRole: "builder" | "subcontractor";
 	currentTotal?: number;
 	milestones?: MilestoneOption[];
 	onSuccess?: () => void;
@@ -70,10 +73,12 @@ export default function VariationRequestDialog({
 	jobTitle,
 	requesterId,
 	otherPartyId,
+	otherPartyRole,
 	currentTotal = 0,
 	milestones = [],
 	onSuccess,
 }: VariationRequestDialogProps) {
+	const { profile } = useAuth();
 	const [loading, setLoading] = useState(false);
 	const [variationType, setVariationType] =
 		useState<VariationType>("scope_increase");
@@ -82,11 +87,17 @@ export default function VariationRequestDialog({
 	const [amountChange, setAmountChange] = useState("");
 	const [daysChange, setDaysChange] = useState("");
 
-	// Milestone: add to existing or create new (only when amount increase)
-	type MilestoneApplyMode = "existing" | "new";
-	const [milestoneApplyMode, setMilestoneApplyMode] =
-		useState<MilestoneApplyMode>("existing");
+	// New milestone creation state
+	const [createNewMilestone, setCreateNewMilestone] = useState(false);
 	const [newMilestoneTitle, setNewMilestoneTitle] = useState("");
+	const [newMilestoneDescription, setNewMilestoneDescription] = useState("");
+
+	// File attachment state
+	const [attachments, setAttachments] = useState<File[]>([]);
+	const [previews, setPreviews] = useState<
+		{ url: string; type: "image" | "file" }[]
+	>([]);
+	const [uploading, setUploading] = useState(false);
 
 	// Auto-select first unpaid milestone if available
 	const firstUnpaidMilestone =
@@ -111,8 +122,87 @@ export default function VariationRequestDialog({
 		setAmountChange("");
 		setDaysChange("");
 		setSelectedMilestoneId("");
-		setMilestoneApplyMode("existing");
+		setCreateNewMilestone(false);
 		setNewMilestoneTitle("");
+		setNewMilestoneDescription("");
+		setAttachments([]);
+		setPreviews([]);
+	};
+
+	const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+		const files = Array.from(e.target.files || []);
+		const validFiles = files.filter((file) => {
+			const result = validateFile(file, "documents");
+			if (!result.valid) {
+				toast({
+					title: "Invalid file",
+					description: result.error,
+					variant: "destructive",
+				});
+				return false;
+			}
+			return true;
+		});
+
+		if (attachments.length + validFiles.length > 5) {
+			toast({
+				title: "Too many files",
+				description: "Maximum 5 attachments allowed",
+				variant: "destructive",
+			});
+			return;
+		}
+
+		setAttachments((prev) => [...prev, ...validFiles]);
+
+		// Create previews
+		validFiles.forEach((file) => {
+			if (file.type.startsWith("image/")) {
+				const reader = new FileReader();
+				reader.onload = (e) => {
+					setPreviews((prev) => [
+						...prev,
+						{ url: e.target?.result as string, type: "image" },
+					]);
+				};
+				reader.readAsDataURL(file);
+			} else {
+				setPreviews((prev) => [...prev, { url: file.name, type: "file" }]);
+			}
+		});
+	};
+
+	const removeAttachment = (index: number) => {
+		setAttachments((prev) => prev.filter((_, i) => i !== index));
+		setPreviews((prev) => prev.filter((_, i) => i !== index));
+	};
+
+	const uploadAttachments = async (): Promise<string[]> => {
+		if (!profile || attachments.length === 0) return [];
+
+		const uploadedUrls: string[] = [];
+
+		for (const file of attachments) {
+			const fileExt = file.name.split(".").pop();
+			const fileName = `${profile.user_id}/${jobId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+
+			const { error: uploadError } = await supabase.storage
+				.from("job-attachments")
+				.upload(fileName, file);
+
+			if (uploadError) {
+				logger.error("Upload error:", uploadError);
+				throw new Error(`Failed to upload ${file.name}`);
+			}
+
+			const { data: urlData } = supabase.storage
+				.from("job-attachments")
+				.getPublicUrl(fileName);
+
+			uploadedUrls.push(urlData.publicUrl);
+		}
+
+		return uploadedUrls;
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
@@ -137,12 +227,19 @@ export default function VariationRequestDialog({
 		}
 
 		setLoading(true);
+		setUploading(attachments.length > 0);
 		try {
-			const {
-				data: { session },
-			} = await supabase.auth.getSession();
-			if (!session?.access_token) {
-				throw new Error("You must be signed in to submit a variation.");
+			// Upload attachments first
+			const attachmentUrls = await uploadAttachments();
+
+			// Capture proposer IP address
+			let proposerIp = "";
+			try {
+				const ipRes = await fetch("https://api.ipify.org?format=json");
+				const ipData = await ipRes.json();
+				proposerIp = ipData.ip || "";
+			} catch {
+				/* IP capture is best-effort */
 			}
 
 			// Calculate amount change (negative for decreases)
@@ -157,72 +254,70 @@ export default function VariationRequestDialog({
 				finalDaysChange = -Math.abs(finalDaysChange);
 			}
 
-			const isScopeDecrease = variationType === "scope_decrease";
-			const hasAmountField = [
-				"scope_increase",
-				"scope_decrease",
-				"material_change",
-				"other",
-			].includes(variationType);
-			const applyToNewMilestone =
-				milestoneApplyMode === "new" ||
-				(milestones.length === 0 && hasAmountField && !isScopeDecrease);
+			let milestoneIdToLink = selectedMilestoneId || null;
 
-			if (applyToNewMilestone && finalAmountChange <= 0) {
-				toast({
-					title: "Error",
-					description:
-						"Creating a new milestone requires a positive amount. Use an existing milestone for decreases or enter an amount.",
-					variant: "destructive",
-				});
-				setLoading(false);
-				return;
+			// If creating a new milestone, create it first
+			if (createNewMilestone && finalAmountChange > 0) {
+				const nextOrderIndex =
+					milestones.length > 0
+						? Math.max(...milestones.map((m) => m.order_index)) + 1
+						: 0;
+
+				const { data: newMilestone, error: milestoneError } = await supabase
+					.from("job_milestones")
+					.insert({
+						job_id: jobId,
+						title: newMilestoneTitle.trim() || title.trim(),
+						description: newMilestoneDescription.trim() || description.trim(),
+						amount: finalAmountChange,
+						order_index: nextOrderIndex,
+						status: "pending",
+					})
+					.select("id")
+					.single();
+
+				if (milestoneError) throw milestoneError;
+				milestoneIdToLink = newMilestone.id;
+
+				// For new milestones, set amount_change to 0 since milestone already has the amount
+				finalAmountChange = 0;
 			}
 
-			const response = await fetch("/api/job-variations", {
-				method: "POST",
-				headers: {
-					Authorization: `Bearer ${session.access_token}`,
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({
-					jobId,
-					variationType,
-					title: title.trim(),
-					description: description.trim(),
-					amountChange: finalAmountChange,
-					daysChange: finalDaysChange,
-					milestoneId: applyToNewMilestone ? null : selectedMilestoneId || null,
-					createNewMilestone: applyToNewMilestone,
-					newMilestoneTitle: applyToNewMilestone
-						? (newMilestoneTitle.trim() || null)
-						: null,
-				}),
-			});
+			const { error } = await supabase.from("job_variations").insert({
+				job_id: jobId,
+				requested_by: requesterId,
+				variation_type: variationType,
+				title: title.trim(),
+				description: description.trim(),
+				amount_change: finalAmountChange,
+				days_change: finalDaysChange,
+				milestone_id: milestoneIdToLink,
+				attachments: attachmentUrls,
+				proposer_ip_address: proposerIp || null,
+			} as any);
 
-			const payload = await response.json().catch(() => null);
-			if (!response.ok) {
-				throw new Error(payload?.error || "Failed to submit variation");
-			}
+			if (error) throw error;
 
-			// Notify the other party
+			// Notify the other party with the correct role-based link
 			const otherPartyUserId = await getUserIdFromProfileId(otherPartyId);
 			if (otherPartyUserId) {
+				const notificationLink =
+					otherPartyRole === "builder"
+						? `/builder/jobs/${jobId}`
+						: `/subcontractor/jobs/${jobId}`;
 				await createNotification({
 					userId: otherPartyUserId,
 					type: "variation_request",
-					title: "Variation Awaiting Final Approval",
-					message: `A variation for "${jobTitle}" has been submitted and signed off by the proposer: ${title}. Your final approval is required before the addendum is created.`,
-					link: `/builder/jobs/${jobId}`, // Will need adjustment based on role
+					title: "Variation Request 📝",
+					message: `A variation has been requested for "${jobTitle}": ${title}`,
+					link: notificationLink,
 					jobId,
-					callerProfileId: requesterId,
 				});
 			}
 
 			toast({
 				title: "Variation Requested",
-				description:
-					"Your variation has been submitted and your sign-off has been recorded. The other party must give final approval before the addendum is created.",
+				description: "Your variation request has been submitted for approval.",
 			});
 
 			resetForm();
@@ -237,6 +332,7 @@ export default function VariationRequestDialog({
 			});
 		} finally {
 			setLoading(false);
+			setUploading(false);
 		}
 	};
 
@@ -251,19 +347,11 @@ export default function VariationRequestDialog({
 		"timeline_reduction",
 		"other",
 	].includes(variationType);
-	const showMilestoneSection =
-		showAmountField &&
-		(milestones.length > 0 || variationType !== "scope_decrease");
-	const isScopeDecrease = variationType === "scope_decrease";
-	const showMilestoneChoice =
-		showMilestoneSection && milestones.length > 0 && !isScopeDecrease;
-	const showExistingDropdown =
-		showMilestoneSection &&
-		milestones.length > 0 &&
-		(isScopeDecrease || milestoneApplyMode === "existing");
-	const showNewMilestoneTitleField =
-		showMilestoneSection &&
-		(milestoneApplyMode === "new" || milestones.length === 0);
+	const showMilestoneSelector = showAmountField;
+	const canCreateNewMilestone =
+		variationType === "scope_increase" ||
+		variationType === "material_change" ||
+		variationType === "other";
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -271,9 +359,8 @@ export default function VariationRequestDialog({
 				<DialogHeader>
 					<DialogTitle>Request Variation</DialogTitle>
 					<DialogDescription>
-						Submitting this variation records your approval/sign-off. The other
-						party must give final approval before changes take effect and the
-						addendum is created.
+						Submit a change request for this job. The other party will need to
+						approve before changes take effect.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -320,45 +407,69 @@ export default function VariationRequestDialog({
 						/>
 					</div>
 
-					{showMilestoneSection && (
-						<div className="space-y-3">
-							<Label>Apply to Milestone</Label>
-							{showMilestoneChoice ? (
-								<RadioGroup
-									value={milestoneApplyMode}
-									onValueChange={(v) =>
-										setMilestoneApplyMode(v as MilestoneApplyMode)
-									}
-									className="flex flex-col gap-2"
-								>
-									<div className="flex items-center space-x-2">
-										<RadioGroupItem value="existing" id="milestone-existing" />
+					{showMilestoneSelector && (
+						<div className="space-y-4">
+							{canCreateNewMilestone && (
+								<div className="flex items-center justify-between rounded-lg bg-muted/50 p-3">
+									<div className="space-y-0.5">
 										<Label
-											htmlFor="milestone-existing"
-											className="font-normal cursor-pointer"
+											htmlFor="createNewMilestone"
+											className="cursor-pointer font-medium text-sm"
 										>
-											Add to existing milestone
+											Create new milestone
 										</Label>
+										<p className="text-muted-foreground text-xs">
+											Add a new payment milestone for this variation
+										</p>
 									</div>
-									<div className="flex items-center space-x-2">
-										<RadioGroupItem value="new" id="milestone-new" />
-										<Label
-											htmlFor="milestone-new"
-											className="font-normal cursor-pointer"
-										>
-											Create new milestone for this variation
-										</Label>
-									</div>
-								</RadioGroup>
-							) : milestones.length === 0 ? (
-								<p className="text-muted-foreground text-sm">
-									A new milestone will be created for this variation when
-									approved.
-								</p>
-							) : null}
+									<Switch
+										id="createNewMilestone"
+										checked={createNewMilestone}
+										onCheckedChange={(checked) => {
+											setCreateNewMilestone(checked);
+											if (checked) setSelectedMilestoneId("");
+										}}
+									/>
+								</div>
+							)}
 
-							{showExistingDropdown && (
+							{createNewMilestone ? (
+								<div className="space-y-3 rounded-lg border bg-background p-3">
+									<div className="flex items-center gap-2 font-medium text-primary text-sm">
+										<Plus className="h-4 w-4" />
+										New Milestone Details
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="newMilestoneTitle">Milestone Title</Label>
+										<Input
+											id="newMilestoneTitle"
+											value={newMilestoneTitle}
+											onChange={(e) => setNewMilestoneTitle(e.target.value)}
+											placeholder="e.g., Additional scope work"
+										/>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="newMilestoneDescription">
+											Milestone Description (optional)
+										</Label>
+										<Textarea
+											id="newMilestoneDescription"
+											value={newMilestoneDescription}
+											onChange={(e) =>
+												setNewMilestoneDescription(e.target.value)
+											}
+											placeholder="Describe the work included in this milestone..."
+											rows={2}
+										/>
+									</div>
+									<p className="text-muted-foreground text-xs">
+										A new milestone will be created with the variation amount as
+										its value.
+									</p>
+								</div>
+							) : milestones.length > 0 ? (
 								<div className="space-y-2">
+									<Label htmlFor="milestone">Apply to Existing Milestone</Label>
 									<Select
 										value={selectedMilestoneId}
 										onValueChange={setSelectedMilestoneId}
@@ -380,25 +491,72 @@ export default function VariationRequestDialog({
 										approved.
 									</p>
 								</div>
+							) : (
+								<p className="text-muted-foreground text-sm">
+									No existing milestones. Toggle "Create new milestone" above to
+									add one.
+								</p>
 							)}
+						</div>
+					)}
 
-							{showNewMilestoneTitleField && (
-								<div className="space-y-2">
-									<Label htmlFor="newMilestoneTitle">
-										New milestone title (optional)
-									</Label>
-									<Input
-										id="newMilestoneTitle"
-										value={newMilestoneTitle}
-										onChange={(e) => setNewMilestoneTitle(e.target.value)}
-										placeholder="e.g. Extra scope – additional work"
-									/>
-									<p className="text-muted-foreground text-xs">
-										Leave blank to use the variation title when the milestone is
-										created.
-									</p>
+					{/* File Attachments */}
+					<div className="space-y-2">
+						<Label>Supporting Documents (Optional)</Label>
+						<p className="text-muted-foreground text-xs">
+							Attach photos or documents to support your variation request.
+						</p>
+
+						<div className="flex items-center gap-2">
+							<Input
+								type="file"
+								accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"
+								multiple
+								onChange={handleFileChange}
+								disabled={loading || attachments.length >= 5}
+								className="flex-1"
+								id="variation-attachment-upload"
+							/>
+							<Label
+								htmlFor="variation-attachment-upload"
+								className="cursor-pointer rounded-md border p-2 hover:bg-muted"
+							>
+								<Upload className="h-5 w-5" />
+							</Label>
+						</div>
+						<p className="text-muted-foreground text-xs">
+							Max 5 files. {getFileTypeDescription("documents")}
+						</p>
+					</div>
+
+					{previews.length > 0 && (
+						<div className="grid grid-cols-3 gap-2">
+							{previews.map((preview, index) => (
+								<div key={index} className="group relative">
+									{preview.type === "image" ? (
+										<img
+											src={preview.url}
+											alt={`Attachment ${index + 1}`}
+											className="h-20 w-full rounded-lg border object-cover"
+										/>
+									) : (
+										<div className="flex h-20 w-full flex-col items-center justify-center rounded-lg border bg-muted/50 p-2">
+											<FileText className="h-6 w-6 text-muted-foreground" />
+											<span className="mt-1 w-full truncate text-center text-muted-foreground text-xs">
+												{preview.url}
+											</span>
+										</div>
+									)}
+									<button
+										type="button"
+										onClick={() => removeAttachment(index)}
+										disabled={loading}
+										className="absolute -top-2 -right-2 rounded-full bg-destructive p-1 text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100"
+									>
+										<X className="h-3 w-3" />
+									</button>
 								</div>
-							)}
+							))}
 						</div>
 					)}
 
@@ -429,9 +587,7 @@ export default function VariationRequestDialog({
 									).toLocaleString()}
 								</p>
 							)}
-							{showExistingDropdown &&
-								selectedMilestoneId &&
-								amountChange && (
+							{selectedMilestoneId && amountChange && (
 								<p className="text-muted-foreground text-sm">
 									{(() => {
 										const selectedMilestone = milestones.find(
@@ -477,7 +633,14 @@ export default function VariationRequestDialog({
 							Cancel
 						</Button>
 						<Button type="submit" disabled={loading}>
-							{loading ? "Submitting..." : "Submit Request"}
+							{loading ? (
+								<>
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									{uploading ? "Uploading..." : "Submitting..."}
+								</>
+							) : (
+								"Submit Request"
+							)}
 						</Button>
 					</DialogFooter>
 				</form>

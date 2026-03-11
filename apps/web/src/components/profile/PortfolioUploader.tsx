@@ -1,3 +1,4 @@
+"use client";
 import { Image, Loader2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,10 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FILE_VALIDATION_CONFIG, validateFile } from "@/lib/fileValidation";
 
 interface PortfolioUploaderProps {
-	/** Profile id (for display/backward compat). */
 	profileId: string;
-	/** Auth user id – must be passed for storage RLS; upload path uses this. */
-	userId?: string;
 	images: string[];
 	onImagesChange: (images: string[]) => void;
 	maxImages?: number;
@@ -24,13 +22,10 @@ interface PortfolioUploaderProps {
 
 export default function PortfolioUploader({
 	profileId,
-	userId,
 	images,
 	onImagesChange,
 	maxImages = 9,
 }: PortfolioUploaderProps) {
-	/** Storage policy requires first path segment = auth.uid(); use userId when provided. */
-	const uploadPathSegment = userId ?? profileId;
 	const [uploading, setUploading] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -66,9 +61,9 @@ export default function PortfolioUploader({
 					continue;
 				}
 
-				// Upload to storage (path must start with auth.uid() for RLS)
+				// Upload to storage
 				const fileExt = file.name.split(".").pop();
-				const fileName = `${uploadPathSegment}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+				const fileName = `${profileId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
 
 				const { error: uploadError } = await supabase.storage
 					.from("portfolio-images")

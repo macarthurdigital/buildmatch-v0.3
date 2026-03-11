@@ -4,8 +4,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 import type { ProjectBudgetModification } from "@/lib/types";
+import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 
 export async function GET(
 	req: NextRequest,
@@ -32,7 +32,9 @@ export async function GET(
 				{ status: 500 },
 			);
 		}
-		return NextResponse.json({ modifications: (data ?? []) as ProjectBudgetModification[] });
+		return NextResponse.json({
+			modifications: (data ?? []) as ProjectBudgetModification[],
+		});
 	} catch (e) {
 		if (e instanceof NextResponse) return e;
 		console.error("GET /api/projects/[id]/budget/modifications error:", e);

@@ -5,9 +5,10 @@
  * Runs server-side only (Node.js).
  */
 
-import React, { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { PDFDocument } from "pdf-lib";
+import type React from "react";
+import { createElement } from "react";
 import { appendFileToPdfDocument } from "@/lib/invoices/pdf-utils";
 import { TimesheetExportPDF } from "./TimesheetExportPDF";
 import type { BuildTimesheetExportPdfParams } from "./types";
@@ -16,13 +17,13 @@ import type { BuildTimesheetExportPdfParams } from "./types";
  * Builds the timesheet export PDF and returns the document bytes.
  */
 export async function buildTimesheetExportPdf(
-	params: BuildTimesheetExportPdfParams
+	params: BuildTimesheetExportPdfParams,
 ): Promise<Uint8Array> {
 	const { attachmentUrls } = params;
 
 	// 1. Render timesheet summary with React PDF (Node.js renderToBuffer)
 	const summaryPdfBuffer = await renderToBuffer(
-		createElement(TimesheetExportPDF, params) as React.ReactElement
+		createElement(TimesheetExportPDF, params) as React.ReactElement,
 	);
 
 	// 2. Load into pdf-lib and append attachments

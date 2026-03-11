@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
 import { format } from "date-fns";
 import { Download, FileText, Loader2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { InvoiceTotals } from "@/components/invoices/InvoiceTotals";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -15,15 +16,14 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import {
-	INVOICE_TITLE,
+	downloadBytesAsPdf,
+	generateExternalInvoicePdf,
+} from "@/lib/invoices/generate-external-invoice-pdf";
+import {
 	DATE_LABEL,
 	DUE_DATE_LABEL,
+	INVOICE_TITLE,
 } from "@/lib/invoices/invoice-template";
-import { InvoiceTotals } from "@/components/invoices/InvoiceTotals";
-import {
-	generateExternalInvoicePdf,
-	downloadBytesAsPdf,
-} from "@/lib/invoices/generate-external-invoice-pdf";
 
 interface LineItem {
 	description?: string | null;
@@ -63,7 +63,7 @@ interface InvoiceIssuer {
 export default function SharedExternalInvoicePage() {
 	const params = useParams();
 	const token =
-		typeof params.token === "string" ? params.token : params.token?.[0] ?? "";
+		typeof params.token === "string" ? params.token : (params.token?.[0] ?? "");
 	const [invoice, setInvoice] = useState<ExternalInvoiceData | null>(null);
 	const [job, setJob] = useState<ExternalJobData | null>(null);
 	const [issuer, setIssuer] = useState<InvoiceIssuer | null>(null);
@@ -102,7 +102,7 @@ export default function SharedExternalInvoicePage() {
 	if (loading) {
 		return (
 			<div className="flex min-h-screen items-center justify-center bg-background">
-				<Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
+				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}
@@ -112,7 +112,7 @@ export default function SharedExternalInvoicePage() {
 			<div className="flex min-h-screen items-center justify-center bg-background">
 				<Card className="mx-auto max-w-md">
 					<CardContent className="py-12 text-center">
-						<FileText className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+						<FileText className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
 						<h2 className="mb-2 font-semibold text-xl">Invoice not found</h2>
 						<p className="text-muted-foreground">
 							{error ?? "This invoice link is invalid or has expired."}
@@ -136,16 +136,19 @@ export default function SharedExternalInvoicePage() {
 							if (!invoice) return;
 							setPdfGenerating(true);
 							try {
-								const subtitle = invoice.description
-									?? (job
-										? `${job.title}${(job.client_company || job.client_name) ? ` – ${[job.client_company, job.client_name].filter(Boolean).join(", ")}` : ""}`
+								const subtitle =
+									invoice.description ??
+									(job
+										? `${job.title}${job.client_company || job.client_name ? ` – ${[job.client_company, job.client_name].filter(Boolean).join(", ")}` : ""}`
 										: undefined);
 								const bytes = await generateExternalInvoicePdf({
 									invoiceNumber: invoice.invoice_number,
 									invoiceDate: invoice.invoice_date,
 									dueDate: invoice.due_date ?? undefined,
 									subtitle: subtitle ?? undefined,
-									lineItems: Array.isArray(invoice.line_items) ? invoice.line_items : [],
+									lineItems: Array.isArray(invoice.line_items)
+										? invoice.line_items
+										: [],
 									subtotal: Number(invoice.amount),
 									gstAmount: Number(invoice.gst_amount),
 									totalIncGst: Number(invoice.total_inc_gst),
@@ -171,64 +174,89 @@ export default function SharedExternalInvoicePage() {
 					</Button>
 				</div>
 
-				<Card className="print:border-none print:shadow-none bg-transparent">
+				<Card className="bg-transparent print:border-none print:shadow-none">
 					{/* Letterhead - match client shared invoice */}
 					{(issuer?.company_name || issuer?.abn || issuer?.address) && (
 						<div className="border-b px-6 py-4 print:py-3">
 							<div>
 								{issuer.company_name && (
-									<h1 className="text-xl font-bold tracking-tight">{issuer.company_name}</h1>
+									<h1 className="font-bold text-xl tracking-tight">
+										{issuer.company_name}
+									</h1>
 								)}
 								{issuer.abn && (
-									<p className="text-xs text-muted-foreground mt-1">ABN: {issuer.abn}</p>
+									<p className="mt-1 text-muted-foreground text-xs">
+										ABN: {issuer.abn}
+									</p>
 								)}
 								{issuer.address && (
-									<p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">
+									<p className="mt-1 whitespace-pre-wrap text-muted-foreground text-xs">
 										{issuer.address}
 									</p>
 								)}
 							</div>
-							<div className="mt-2 h-0.5 w-full bg-primary/20 rounded" aria-hidden />
+							<div
+								className="mt-2 h-0.5 w-full rounded bg-primary/20"
+								aria-hidden
+							/>
 						</div>
 					)}
 
 					<CardHeader className="border-b py-4">
-						<div className="flex justify-between items-start">
+						<div className="flex items-start justify-between">
 							<div>
-								<CardTitle className="text-xl font-bold">{INVOICE_TITLE.toUpperCase()}</CardTitle>
-								<p className="text-sm text-muted-foreground mt-1">{invoice.invoice_number}</p>
+								<CardTitle className="font-bold text-xl">
+									{INVOICE_TITLE.toUpperCase()}
+								</CardTitle>
+								<p className="mt-1 text-muted-foreground text-sm">
+									{invoice.invoice_number}
+								</p>
 								{(job || invoice.description) && (
-									<p className="mt-1 text-sm text-muted-foreground">
+									<p className="mt-1 text-muted-foreground text-sm">
 										{invoice.description ||
 											(job
-												? `${job.title}${(job.client_company || job.client_name) ? ` – ${[job.client_company, job.client_name].filter(Boolean).join(", ")}` : ""}`
+												? `${job.title}${job.client_company || job.client_name ? ` – ${[job.client_company, job.client_name].filter(Boolean).join(", ")}` : ""}`
 												: "")}
 									</p>
 								)}
 							</div>
 							<div className="text-right">
-								<p className="text-xs text-muted-foreground">{DATE_LABEL}</p>
-								<p className="text-sm font-medium">{format(new Date(invoice.invoice_date), "dd MMMM yyyy")}</p>
+								<p className="text-muted-foreground text-xs">{DATE_LABEL}</p>
+								<p className="font-medium text-sm">
+									{format(new Date(invoice.invoice_date), "dd MMMM yyyy")}
+								</p>
 								{invoice.due_date && (
 									<>
-										<p className="text-xs text-muted-foreground mt-2">{DUE_DATE_LABEL}</p>
-										<p className="text-sm font-medium">{format(new Date(invoice.due_date), "dd MMMM yyyy")}</p>
+										<p className="mt-2 text-muted-foreground text-xs">
+											{DUE_DATE_LABEL}
+										</p>
+										<p className="font-medium text-sm">
+											{format(new Date(invoice.due_date), "dd MMMM yyyy")}
+										</p>
 									</>
 								)}
 							</div>
 						</div>
 					</CardHeader>
 
-					<CardContent className="py-4 space-y-4">
+					<CardContent className="space-y-4 py-4">
 						{lineItems.length > 0 && (
-							<div className="border rounded-lg overflow-hidden">
+							<div className="overflow-hidden rounded-lg border">
 								<Table>
 									<TableHeader>
 										<TableRow>
-											<TableHead className="w-[50%] text-sm">Description</TableHead>
-											<TableHead className="text-right text-sm">Quantity</TableHead>
-											<TableHead className="text-right text-sm">Amount</TableHead>
-											<TableHead className="text-right text-sm">Total</TableHead>
+											<TableHead className="w-[50%] text-sm">
+												Description
+											</TableHead>
+											<TableHead className="text-right text-sm">
+												Quantity
+											</TableHead>
+											<TableHead className="text-right text-sm">
+												Amount
+											</TableHead>
+											<TableHead className="text-right text-sm">
+												Total
+											</TableHead>
 										</TableRow>
 									</TableHeader>
 									<TableBody>
@@ -236,16 +264,29 @@ export default function SharedExternalInvoicePage() {
 											const qty = item.quantity ?? 1;
 											const amt = item.amount ?? 0;
 											const total =
-												item.total ?? (typeof item.amount === "number" ? item.amount * qty : 0);
+												item.total ??
+												(typeof item.amount === "number"
+													? item.amount * qty
+													: 0);
 											return (
 												<TableRow key={idx}>
-													<TableCell className="font-medium text-sm">{item.description ?? "—"}</TableCell>
-													<TableCell className="text-right text-sm">{qty}</TableCell>
+													<TableCell className="font-medium text-sm">
+														{item.description ?? "—"}
+													</TableCell>
 													<TableCell className="text-right text-sm">
-														${Number(amt).toLocaleString("en-AU", { minimumFractionDigits: 2 })}
+														{qty}
+													</TableCell>
+													<TableCell className="text-right text-sm">
+														$
+														{Number(amt).toLocaleString("en-AU", {
+															minimumFractionDigits: 2,
+														})}
 													</TableCell>
 													<TableCell className="text-right font-medium text-sm">
-														${Number(total).toLocaleString("en-AU", { minimumFractionDigits: 2 })}
+														$
+														{Number(total).toLocaleString("en-AU", {
+															minimumFractionDigits: 2,
+														})}
 													</TableCell>
 												</TableRow>
 											);

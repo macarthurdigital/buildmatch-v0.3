@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { getSiteUrl, sendTransactionalEmail } from "@/lib/email-server";
+import { getAuthenticatedUser } from "@/lib/stripe/auth";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -9,7 +9,8 @@ export async function POST(req: NextRequest) {
 		});
 
 		const body = await req.json().catch(() => ({}));
-		const inviteId = typeof body?.inviteId === "string" ? body.inviteId.trim() : null;
+		const inviteId =
+			typeof body?.inviteId === "string" ? body.inviteId.trim() : null;
 		if (!inviteId) {
 			return NextResponse.json(
 				{ error: "inviteId is required" },
@@ -35,7 +36,10 @@ export async function POST(req: NextRequest) {
 		}
 
 		if (!invite.claim_token) {
-			console.error("[send-invite-email] Invite missing claim_token:", inviteId);
+			console.error(
+				"[send-invite-email] Invite missing claim_token:",
+				inviteId,
+			);
 			return NextResponse.json(
 				{ error: "Invite link not available; please create a new invite." },
 				{ status: 400 },
@@ -67,7 +71,8 @@ export async function POST(req: NextRequest) {
 			.eq("id", invite.company_id)
 			.maybeSingle();
 
-		const companyName = (company as { name?: string } | null)?.name ?? "your company";
+		const companyName =
+			(company as { name?: string } | null)?.name ?? "your company";
 		const toEmail = invite.invited_email;
 		const name = toEmail.split("@")[0] || "there";
 
@@ -80,7 +85,10 @@ export async function POST(req: NextRequest) {
 		});
 
 		if (!result.success) {
-			console.error("[send-invite-email] sendTransactionalEmail failed:", result.error);
+			console.error(
+				"[send-invite-email] sendTransactionalEmail failed:",
+				result.error,
+			);
 			return NextResponse.json(
 				{ error: result.error ?? "Failed to send email" },
 				{ status: 500 },

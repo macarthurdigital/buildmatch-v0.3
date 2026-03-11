@@ -11,7 +11,7 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getBuilderPriceId, type BuilderPlanSlug } from "@/lib/stripe/config";
+import { type BuilderPlanSlug, getBuilderPriceId } from "@/lib/stripe/config";
 import { createSubscriptionCheckoutSession } from "@/lib/stripe/create-subscription-checkout-session";
 import { getSiteUrl } from "@/lib/transactional-email";
 

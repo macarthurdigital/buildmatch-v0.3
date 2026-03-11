@@ -49,16 +49,16 @@ export async function GET(
 
 		const piIds = refundable.map((p: { id: string }) => p.id);
 		const [refundsRes, pendingRes, milestonesRes] = await Promise.all([
-			admin.from("refunds").select("payment_intent_id, amount").in("payment_intent_id", piIds),
+			admin
+				.from("refunds")
+				.select("payment_intent_id, amount")
+				.in("payment_intent_id", piIds),
 			admin
 				.from("refund_requests")
 				.select("payment_intent_id")
 				.in("payment_intent_id", piIds)
 				.in("status", ["pending", "adjustment_proposed"]),
-			admin
-				.from("job_milestones")
-				.select("id, title")
-				.eq("job_id", jobId),
+			admin.from("job_milestones").select("id, title").eq("job_id", jobId),
 		]);
 
 		const totalRefundedByPi = new Map<string, number>();
@@ -68,10 +68,15 @@ export async function GET(
 			totalRefundedByPi.set(id, (totalRefundedByPi.get(id) ?? 0) + amt);
 		}
 		const pendingPiIds = new Set(
-			(pendingRes.data ?? []).map((r: { payment_intent_id: string }) => r.payment_intent_id),
+			(pendingRes.data ?? []).map(
+				(r: { payment_intent_id: string }) => r.payment_intent_id,
+			),
 		);
 		const milestoneById = new Map(
-			(milestonesRes.data ?? []).map((m: { id: string; title: string }) => [m.id, m.title]),
+			(milestonesRes.data ?? []).map((m: { id: string; title: string }) => [
+				m.id,
+				m.title,
+			]),
 		);
 
 		const refundable_payments: {
@@ -88,7 +93,7 @@ export async function GET(
 			if (remaining <= 0) continue;
 			const label =
 				pi.milestone_id != null
-					? milestoneById.get(pi.milestone_id) ?? "Milestone payment"
+					? (milestoneById.get(pi.milestone_id) ?? "Milestone payment")
 					: "Timesheet payment";
 			refundable_payments.push({
 				payment_intent_id: pi.id,

@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import {
-	TenderShareInviteError,
 	createTenderShareClaim,
 	getTenderShareInviteContext,
+	TenderShareInviteError,
 } from "@/lib/tender-share-invite";
 
 interface AcceptTenderInviteBody {

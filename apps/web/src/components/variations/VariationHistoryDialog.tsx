@@ -1,3 +1,5 @@
+"use client";
+
 import { format } from "date-fns";
 import { Check, Clock, Edit, FileText, Undo, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -42,8 +44,8 @@ const ACTION_ICONS: Record<string, React.ReactNode> = {
 };
 
 const ACTION_LABELS: Record<string, string> = {
-	created: "Variation Proposed & Signed",
-	approved: "Final Approval Recorded",
+	created: "Variation Requested",
+	approved: "Addendum Executed",
 	rejected: "Variation Rejected",
 	withdrawn: "Variation Withdrawn",
 	updated: "Variation Updated",
@@ -90,8 +92,7 @@ export default function VariationHistoryDialog({
 				<DialogHeader>
 					<DialogTitle>Variation Audit Trail</DialogTitle>
 					<DialogDescription>
-						Complete history of proposer sign-off, final approval, and changes
-						to this variation.
+						Complete history of changes to this variation request.
 					</DialogDescription>
 				</DialogHeader>
 

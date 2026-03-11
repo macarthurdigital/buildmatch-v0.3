@@ -5,7 +5,7 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getMySubCompany, assertSubCompanyAdmin } from "../lib/helpers";
+import { assertSubCompanyAdmin, getMySubCompany } from "../lib/helpers";
 
 export async function GET(req: NextRequest) {
 	try {
@@ -14,7 +14,8 @@ export async function GET(req: NextRequest) {
 		});
 
 		const url = new URL(req.url);
-		const companyId = url.searchParams.get("companyId") ?? url.searchParams.get("company_id");
+		const companyId =
+			url.searchParams.get("companyId") ?? url.searchParams.get("company_id");
 
 		let targetCompanyId: string;
 		if (companyId) {
@@ -23,7 +24,10 @@ export async function GET(req: NextRequest) {
 		} else {
 			const my = await getMySubCompany(admin, profile.id);
 			if (!my) {
-				return NextResponse.json({ error: "No company found" }, { status: 404 });
+				return NextResponse.json(
+					{ error: "No company found" },
+					{ status: 404 },
+				);
 			}
 			targetCompanyId = my.companyId;
 		}
@@ -88,7 +92,10 @@ export async function POST(req: NextRequest) {
 			.maybeSingle();
 
 		if (memError || !membership) {
-			return NextResponse.json({ error: "Membership not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Membership not found" },
+				{ status: 404 },
+			);
 		}
 
 		await assertSubCompanyAdmin(admin, membership.company_id, profile.id);
@@ -106,7 +113,10 @@ export async function POST(req: NextRequest) {
 			.maybeSingle();
 
 		if (!externalJob) {
-			return NextResponse.json({ error: "External job not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "External job not found" },
+				{ status: 404 },
+			);
 		}
 		if (company && externalJob.subcontractor_id !== company.owner_profile_id) {
 			return NextResponse.json(

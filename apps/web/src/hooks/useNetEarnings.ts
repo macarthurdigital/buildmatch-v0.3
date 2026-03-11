@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getBidTotalAmount } from "@/lib/bid-utils";
 import { getCommissionRate } from "@/lib/commission";
 import { calculateCommissionWithGST, calculateGST } from "@/lib/gst";
-import { getBidTotalAmount } from "@/lib/bid-utils";
-import { platformFeeCentsToDollars } from "@/lib/platform-fees";
 import { logger } from "@/lib/logger";
+import { platformFeeCentsToDollars } from "@/lib/platform-fees";
 
 interface NetEarningsResult {
 	grossEarnings: number;
@@ -95,7 +95,9 @@ export function useNetEarnings(
 
 			// All payment intents for these jobs (milestone + hourly); amount in cents
 			const { data: allPis } = await (
-				supabase as { from: (table: string) => ReturnType<typeof supabase.from> }
+				supabase as {
+					from: (table: string) => ReturnType<typeof supabase.from>;
+				}
 			)
 				.from("payment_intents")
 				.select("id, job_id, amount, milestone_id, application_fee_amount")
@@ -122,7 +124,9 @@ export function useNetEarnings(
 
 			const piIds = piList.map((p) => p.id);
 			const { data: refundsData } = await (
-				supabase as { from: (table: string) => ReturnType<typeof supabase.from> }
+				supabase as {
+					from: (table: string) => ReturnType<typeof supabase.from>;
+				}
 			)
 				.from("refunds")
 				.select("payment_intent_id, amount")

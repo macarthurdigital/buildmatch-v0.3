@@ -1,6 +1,7 @@
 import { Building2, Clock } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,6 +21,7 @@ export default function ProtectedRoute({
 	requireAdmin,
 }: ProtectedRouteProps) {
 	const { user, profile, loading, hasDualAccess, signOut } = useAuth();
+	const router = useRouter();
 	const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 	const [checkingAdmin, setCheckingAdmin] = useState(requireAdmin ?? false);
 	const [builderApprovalStatus, setBuilderApprovalStatus] = useState<
@@ -103,12 +105,14 @@ export default function ProtectedRoute({
 	}
 
 	if (!user) {
-		return <Navigate to="/login" replace />;
+		router.replace("/login");
+		return null;
 	}
 
 	// Check admin requirement
 	if (requireAdmin && isAdmin === false) {
-		return <Navigate to="/" replace />;
+		router.replace("/");
+		return null;
 	}
 
 	if (!profile && !requireAdmin) {
@@ -148,7 +152,7 @@ export default function ProtectedRoute({
 							Typical review time: 1-2 business days
 						</div>
 						<div className="flex flex-col gap-2">
-							<Link to="/">
+							<Link href="/">
 								<Button className="w-full">Return to Home</Button>
 							</Link>
 							<Button variant="ghost" onClick={signOut}>
@@ -182,7 +186,7 @@ export default function ProtectedRoute({
 							time. Please contact our support team if you have any questions.
 						</p>
 						<div className="flex flex-col gap-2">
-							<Link to="/contact">
+							<Link href="/contact">
 								<Button className="w-full">Contact Support</Button>
 							</Link>
 							<Button variant="ghost" onClick={signOut}>
@@ -206,7 +210,8 @@ export default function ProtectedRoute({
 			profile.role === "builder"
 				? "/builder/dashboard"
 				: "/subcontractor/dashboard";
-		return <Navigate to={redirectPath} replace />;
+		router.replace(redirectPath);
+		return null;
 	}
 
 	return <>{children}</>;

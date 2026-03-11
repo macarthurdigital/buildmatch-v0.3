@@ -1,7 +1,9 @@
+"use client";
+
 import { ArrowDown, ArrowUp, DollarSign, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { JobVariation } from "./VariationList";
+import type { JobVariation } from "./types";
 
 interface VariationSummaryProps {
 	variations: JobVariation[];

@@ -116,10 +116,13 @@ function BuilderSignupContent() {
 							</h1>
 							<p className="mb-6 text-muted-foreground">
 								We've sent a confirmation link to your email address. Click it
-								to verify your account, then our team will review your application.
+								to verify your account, then our team will review your
+								application.
 							</p>
 							<div className="mb-6 rounded-lg bg-muted/50 p-4 text-muted-foreground text-sm">
-								<p className="mb-1 font-medium text-foreground">What happens next?</p>
+								<p className="mb-1 font-medium text-foreground">
+									What happens next?
+								</p>
 								<ul className="space-y-1 text-left">
 									<li>• Click the link in your confirmation email</li>
 									<li>• Our team will review your application</li>

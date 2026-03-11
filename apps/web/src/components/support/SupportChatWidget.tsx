@@ -1,22 +1,51 @@
-import { format } from "date-fns";
-import { MessageCircleQuestion, Minimize2, Send, X } from "lucide-react";
+"use client";
+
+import { format, isSameDay, isToday, isYesterday } from "date-fns";
+import {
+	File,
+	Image as ImageIcon,
+	Loader2,
+	MessageCircleQuestion,
+	Minimize2,
+	Paperclip,
+	Send,
+	X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { useSupportMessages, useSupportTickets } from "@/hooks/useSupportChat";
+import { useSupportMessages, useSupportTickets, type SupportMessage } from "@/hooks/useSupportChat";
+import { supabase } from "@/integrations/supabase/client";
+import { FILE_VALIDATION_CONFIG, validateFile } from "@/lib/fileValidation";
+
+const ALLOWED_MIME_TYPES = FILE_VALIDATION_CONFIG.attachments.allowedTypes;
 
 export function SupportChatWidget() {
 	const [isOpen, setIsOpen] = useState(false);
 	const [isMinimized, setIsMinimized] = useState(false);
+
+	useEffect(() => {
+		const handler = () => {
+			setIsOpen(true);
+			setIsMinimized(false);
+		};
+		window.addEventListener("open-support-chat", handler);
+		return () => window.removeEventListener("open-support-chat", handler);
+	}, []);
 	const [newMessage, setNewMessage] = useState("");
 	const [newTicketSubject, setNewTicketSubject] = useState("");
 	const [showNewTicketForm, setShowNewTicketForm] = useState(false);
+	const [pendingAttachments, setPendingAttachments] = useState<string[]>([]);
+	const [isUploading, setIsUploading] = useState(false);
 	const messagesEndRef = useRef<HTMLDivElement>(null);
-	const { profile } = useAuth();
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	const { user, profile } = useAuth();
+	const { toast } = useToast();
 
 	const {
 		tickets,
@@ -41,20 +70,79 @@ export function SupportChatWidget() {
 		}
 	}, [messages, isOpen, isMinimized]);
 
-	// Open widget when "Contact Support" is triggered from elsewhere (e.g. EscalationBanner on job pages)
-	useEffect(() => {
-		const openChat = () => {
-			setIsOpen(true);
-			setIsMinimized(false);
-		};
-		window.addEventListener("open-support-chat", openChat);
-		return () => window.removeEventListener("open-support-chat", openChat);
-	}, []);
+	const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+		const files = e.target.files;
+		if (!files || files.length === 0 || !user?.id) return;
+
+		setIsUploading(true);
+		const uploadedUrls: string[] = [];
+
+		try {
+			for (const file of Array.from(files)) {
+				const validation = validateFile(file, "attachments");
+				if (!validation.valid) {
+					toast({
+						title: "Invalid file",
+						description: validation.error,
+						variant: "destructive",
+					});
+					continue;
+				}
+
+				const fileExt = file.name.split(".").pop();
+				const fileName = `${user.id}/${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+
+				const { error: uploadError } = await supabase.storage
+					.from("message-attachments")
+					.upload(fileName, file);
+
+				if (uploadError) {
+					console.error("Upload error:", uploadError);
+					toast({
+						title: "Upload failed",
+						description: `Failed to upload ${file.name}`,
+						variant: "destructive",
+					});
+					continue;
+				}
+
+				// Get signed URL for private bucket
+				const { data: signedUrlData } = await supabase.storage
+					.from("message-attachments")
+					.createSignedUrl(fileName, 60 * 60 * 24 * 7); // 7 days
+
+				if (signedUrlData?.signedUrl) {
+					uploadedUrls.push(signedUrlData.signedUrl);
+				}
+			}
+
+			if (uploadedUrls.length > 0) {
+				setPendingAttachments((prev) => [...prev, ...uploadedUrls]);
+			}
+		} catch (error) {
+			console.error("Error uploading files:", error);
+			toast({
+				title: "Error",
+				description: "Failed to upload files",
+				variant: "destructive",
+			});
+		} finally {
+			setIsUploading(false);
+			if (fileInputRef.current) {
+				fileInputRef.current.value = "";
+			}
+		}
+	};
+
+	const removeAttachment = (index: number) => {
+		setPendingAttachments((prev) => prev.filter((_, i) => i !== index));
+	};
 
 	const handleSendMessage = async () => {
-		if (!newMessage.trim()) return;
+		if (!newMessage.trim() && pendingAttachments.length === 0) return;
 		await sendMessage(newMessage);
 		setNewMessage("");
+		setPendingAttachments([]);
 	};
 
 	const handleCreateTicket = async () => {
@@ -67,7 +155,7 @@ export function SupportChatWidget() {
 		}
 	};
 
-	const handleKeyPress = (e: React.KeyboardEvent) => {
+	const handleKeyDown = (e: React.KeyboardEvent) => {
 		if (e.key === "Enter" && !e.shiftKey) {
 			e.preventDefault();
 			if (activeTicket) {
@@ -78,6 +166,10 @@ export function SupportChatWidget() {
 		}
 	};
 
+	const isImageUrl = (url: string) => {
+		return url.match(/\.(jpg|jpeg|png|gif|webp)/i) || url.includes("image");
+	};
+
 	// Count unread admin messages
 	const unreadCount = messages.filter(
 		(m) => m.sender_type === "admin" && !m.read_at,
@@ -86,10 +178,20 @@ export function SupportChatWidget() {
 	if (!profile) return null;
 
 	return (
-		<div className="fixed right-3 bottom-3 z-50 sm:right-4 sm:bottom-4" style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px) + 0.75rem)' }}>
+		<div className="fixed right-4 bottom-4 z-50">
+			{/* Hidden file input */}
+			<input
+				ref={fileInputRef}
+				type="file"
+				className="hidden"
+				multiple
+				accept={ALLOWED_MIME_TYPES.join(",")}
+				onChange={handleFileUpload}
+			/>
+
 			{/* Chat Window */}
 			{isOpen && !isMinimized && (
-				<div className="mb-4 h-[85vh] max-h-[600px] w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border bg-background shadow-xl sm:mb-4 sm:h-auto sm:max-h-none sm:w-96">
+				<div className="mb-4 w-80 overflow-hidden rounded-lg border bg-background shadow-xl sm:w-96">
 					{/* Header */}
 					<div className="flex items-center justify-between bg-primary p-3 text-primary-foreground">
 						<div className="flex items-center gap-2">
@@ -100,7 +202,7 @@ export function SupportChatWidget() {
 							<Button
 								variant="ghost"
 								size="icon"
-								className="h-8 w-8 min-h-[44px] min-w-[44px] text-primary-foreground hover:bg-primary/80 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+								className="h-7 w-7 text-primary-foreground hover:bg-primary/80"
 								onClick={() => setIsMinimized(true)}
 							>
 								<Minimize2 className="h-4 w-4" />
@@ -108,7 +210,7 @@ export function SupportChatWidget() {
 							<Button
 								variant="ghost"
 								size="icon"
-								className="h-8 w-8 min-h-[44px] min-w-[44px] text-primary-foreground hover:bg-primary/80 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0"
+								className="h-7 w-7 text-primary-foreground hover:bg-primary/80"
 								onClick={() => setIsOpen(false)}
 							>
 								<X className="h-4 w-4" />
@@ -117,7 +219,7 @@ export function SupportChatWidget() {
 					</div>
 
 					{/* Content */}
-					<div className="h-[calc(85vh-4rem)] sm:h-80">
+					<div className="h-80">
 						{ticketsLoading ? (
 							<div className="flex h-full items-center justify-center">
 								<p className="text-muted-foreground">Loading...</p>
@@ -126,9 +228,12 @@ export function SupportChatWidget() {
 							<div className="flex h-full flex-col items-center justify-center p-4 text-center">
 								<MessageCircleQuestion className="mb-4 h-12 w-12 text-muted-foreground" />
 								<h3 className="mb-2 font-medium">Need Help?</h3>
-								<p className="mb-4 text-muted-foreground text-sm">
+								<p className="mb-2 text-muted-foreground text-sm">
 									Start a conversation with our support team. We're here to
 									help!
+								</p>
+								<p className="mb-4 text-muted-foreground text-xs">
+									Real humans based in Sydney 🇦🇺
 								</p>
 								<Button onClick={() => setShowNewTicketForm(true)}>
 									Start Conversation
@@ -184,7 +289,7 @@ export function SupportChatWidget() {
 										placeholder="Describe your issue..."
 										value={newMessage}
 										onChange={(e) => setNewMessage(e.target.value)}
-										onKeyPress={handleKeyPress}
+										onKeyDown={handleKeyDown}
 										rows={4}
 									/>
 								</div>
@@ -233,33 +338,83 @@ export function SupportChatWidget() {
 										</p>
 									) : (
 										<div className="space-y-3">
-											{messages.map((message) => (
-												<div
-													key={message.id}
-													className={`flex ${message.sender_type === "user" ? "justify-end" : "justify-start"}`}
-												>
-													<div
-														className={`max-w-[80%] rounded-lg px-3 py-2 ${
-															message.sender_type === "user"
-																? "bg-primary text-primary-foreground"
-																: "bg-muted"
-														}`}
-													>
-														<p className="whitespace-pre-wrap break-words text-sm">
-															{message.content}
-														</p>
-														<p
-															className={`mt-1 text-xs ${
-																message.sender_type === "user"
-																	? "text-primary-foreground/70"
-																	: "text-muted-foreground"
-															}`}
+											{messages.map((message, index) => {
+												const messageDate = new Date(message.created_at);
+												const prevMessage =
+													index > 0 ? messages[index - 1] : null;
+												const prevMessageDate = prevMessage
+													? new Date(prevMessage.created_at)
+													: null;
+												const showDateSeparator =
+													!prevMessageDate ||
+													!isSameDay(messageDate, prevMessageDate);
+
+												const formatDateSeparator = (date: Date) => {
+													if (isToday(date)) return "Today";
+													if (isYesterday(date)) return "Yesterday";
+													return format(date, "EEEE, d MMMM yyyy");
+												};
+
+												return (
+													<div key={message.id}>
+														{showDateSeparator && (
+															<div className="my-3 flex items-center justify-center">
+																<div className="rounded-full bg-muted px-3 py-1 text-muted-foreground text-xs">
+																	{formatDateSeparator(messageDate)}
+																</div>
+															</div>
+														)}
+														<div
+															className={`flex ${message.sender_type === "user" ? "justify-end" : "justify-start"}`}
 														>
-															{format(new Date(message.created_at), "HH:mm")}
-														</p>
+															<div
+																className={`max-w-[80%] rounded-lg px-3 py-2 ${
+																	message.sender_type === "user"
+																		? "bg-primary text-primary-foreground"
+																		: "bg-muted"
+																}`}
+															>
+																{message.content && (
+																	<p className="whitespace-pre-wrap break-words text-sm">
+																		{message.content}
+																	</p>
+																)}
+																{/* Display attachments */}
+																{message.attachments &&
+																	message.attachments.length > 0 && (
+																		<div className="mt-2 space-y-1">
+																			{message.attachments.map((url: string, idx: number) => (
+																				<a
+																					key={idx}
+																					href={url}
+																					target="_blank"
+																					rel="noopener noreferrer"
+																					className="flex items-center gap-1 text-xs underline hover:no-underline"
+																				>
+																					{isImageUrl(url) ? (
+																						<ImageIcon className="h-3 w-3" />
+																					) : (
+																						<File className="h-3 w-3" />
+																					)}
+																					Attachment {idx + 1}
+																				</a>
+																			))}
+																		</div>
+																	)}
+																<p
+																	className={`mt-1 text-xs ${
+																		message.sender_type === "user"
+																			? "text-primary-foreground/70"
+																			: "text-muted-foreground"
+																	}`}
+																>
+																	{format(messageDate, "HH:mm")}
+																</p>
+															</div>
+														</div>
 													</div>
-												</div>
-											))}
+												);
+											})}
 											<div ref={messagesEndRef} />
 										</div>
 									)}
@@ -269,19 +424,55 @@ export function SupportChatWidget() {
 								{activeTicket &&
 									activeTicket.status !== "closed" &&
 									activeTicket.status !== "resolved" && (
-										<div className="border-t p-2">
+										<div className="space-y-2 border-t p-2">
+											{/* Pending attachments preview */}
+											{pendingAttachments.length > 0 && (
+												<div className="flex flex-wrap gap-1">
+													{pendingAttachments.map((url, idx) => (
+														<div
+															key={idx}
+															className="flex items-center gap-1 rounded bg-muted px-2 py-1 text-xs"
+														>
+															<Paperclip className="h-3 w-3" />
+															<span>File {idx + 1}</span>
+															<button
+																onClick={() => removeAttachment(idx)}
+																className="text-muted-foreground hover:text-foreground"
+															>
+																<X className="h-3 w-3" />
+															</button>
+														</div>
+													))}
+												</div>
+											)}
 											<div className="flex gap-2">
+												<Button
+													variant="ghost"
+													size="icon"
+													className="shrink-0"
+													onClick={() => fileInputRef.current?.click()}
+													disabled={isUploading}
+												>
+													{isUploading ? (
+														<Loader2 className="h-4 w-4 animate-spin" />
+													) : (
+														<Paperclip className="h-4 w-4" />
+													)}
+												</Button>
 												<Input
 													placeholder="Type a message..."
 													value={newMessage}
 													onChange={(e) => setNewMessage(e.target.value)}
-													onKeyPress={handleKeyPress}
+													onKeyDown={handleKeyDown}
 													className="flex-1"
 												/>
 												<Button
 													size="icon"
 													onClick={handleSendMessage}
-													disabled={!newMessage.trim()}
+													disabled={
+														!newMessage.trim() &&
+														pendingAttachments.length === 0
+													}
 												>
 													<Send className="h-4 w-4" />
 												</Button>
@@ -348,7 +539,7 @@ export function SupportChatWidget() {
 			{/* Toggle Button */}
 			<Button
 				size="lg"
-				className="relative h-14 w-14 min-h-[56px] min-w-[56px] rounded-full shadow-lg"
+				className="relative h-14 w-14 rounded-full shadow-lg"
 				onClick={() => {
 					setIsOpen(!isOpen);
 					setIsMinimized(false);

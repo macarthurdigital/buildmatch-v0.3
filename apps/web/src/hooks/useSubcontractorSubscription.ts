@@ -13,8 +13,8 @@ export function useSubcontractorSubscription() {
 
 	const queryKey =
 		profile?.role === "subcontractor" && profile?.id
-			? [...subcontractorSubscriptionQueryKey, profile.id] as const
-			: [...subcontractorSubscriptionQueryKey, ""] as const;
+			? ([...subcontractorSubscriptionQueryKey, profile.id] as const)
+			: ([...subcontractorSubscriptionQueryKey, ""] as const);
 
 	const query = useQuery({
 		queryKey,

@@ -65,7 +65,10 @@ export async function POST(
 			.maybeSingle();
 
 		if (disputeError || !dispute) {
-			return NextResponse.json({ error: "Dispute not found." }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Dispute not found." },
+				{ status: 404 },
+			);
 		}
 
 		const now = new Date().toISOString();

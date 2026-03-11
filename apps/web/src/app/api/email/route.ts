@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
-import type { EmailType } from "@/lib/email-types";
 import { sendTransactionalEmail } from "@/lib/email-server";
+import type { EmailType } from "@/lib/email-types";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-const ADMIN_EMAIL =
-	process.env.ADMIN_EMAIL || "contact@buildmatch.au";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "contact@buildmatch.au";
+
 export type { EmailType } from "@/lib/email-types";
 
 interface EmailRequest {
@@ -126,22 +126,16 @@ export async function POST(req: NextRequest) {
 		}
 
 		const body: EmailRequest = await req.json();
-		const {
-			type,
-			email,
-			name,
-			resetLink,
-			role,
-			to,
-			subject,
-			html,
-		} = body;
+		const { type, email, name, resetLink, role, to, subject, html } = body;
 
 		// Validate required fields
 		if (type === "site_diary_report") {
 			if (!to || !subject || !html) {
 				return NextResponse.json(
-					{ success: false, error: "site_diary_report requires to, subject, html" },
+					{
+						success: false,
+						error: "site_diary_report requires to, subject, html",
+					},
 					{ status: 400 },
 				);
 			}
@@ -163,7 +157,10 @@ export async function POST(req: NextRequest) {
 
 		if (type === "admin_application_submitted" && !role) {
 			return NextResponse.json(
-				{ success: false, error: "Missing role for admin_application_submitted" },
+				{
+					success: false,
+					error: "Missing role for admin_application_submitted",
+				},
 				{ status: 400 },
 			);
 		}
@@ -195,7 +192,9 @@ export async function POST(req: NextRequest) {
 					);
 				}
 				if (!checkAdminNotifyRateLimit(callerUserId)) {
-					console.warn(`Admin notify rate limit exceeded for user: ${callerUserId}`);
+					console.warn(
+						`Admin notify rate limit exceeded for user: ${callerUserId}`,
+					);
 					return NextResponse.json(
 						{
 							success: false,
@@ -237,7 +236,9 @@ export async function POST(req: NextRequest) {
 		if (!isInternalCall) {
 			if (type === "admin_application_submitted") {
 				// Require JWT (already enforced above). Validate applicant has recent profile.
-				const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+				const fiveMinutesAgo = new Date(
+					Date.now() - 5 * 60 * 1000,
+				).toISOString();
 				const { data: targetProfile, error: profileError } = await admin
 					.from("profiles")
 					.select("id, email, created_at")
@@ -263,7 +264,9 @@ export async function POST(req: NextRequest) {
 				);
 			} else if (type === "welcome") {
 				// For welcome emails, verify the email exists in profiles AND was created recently
-				const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+				const fiveMinutesAgo = new Date(
+					Date.now() - 5 * 60 * 1000,
+				).toISOString();
 
 				const { data: targetProfile, error: profileError } = await admin
 					.from("profiles")
@@ -295,7 +298,9 @@ export async function POST(req: NextRequest) {
 			) {
 				// Require authentication for admin emails
 				if (!callerUserId) {
-					console.error("Authentication required for approval/rejection emails");
+					console.error(
+						"Authentication required for approval/rejection emails",
+					);
 					return NextResponse.json(
 						{ success: false, error: "Unauthorized" },
 						{ status: 401 },
@@ -315,7 +320,10 @@ export async function POST(req: NextRequest) {
 					console.error(
 						"User is not an admin, cannot send approval/rejection emails",
 					);
-					console.error("Email API admin check failed; caller user_id:", callerUserId);
+					console.error(
+						"Email API admin check failed; caller user_id:",
+						callerUserId,
+					);
 					return NextResponse.json(
 						{
 							success: false,

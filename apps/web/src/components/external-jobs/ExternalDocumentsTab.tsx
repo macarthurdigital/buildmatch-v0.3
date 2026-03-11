@@ -1,29 +1,17 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
 import { format } from "date-fns";
 import {
-	Download,
-	ExternalLink,
 	File,
 	FileText,
 	FolderOpen,
 	Image,
+	Loader2,
 	Receipt,
 	Trash2,
 	Upload,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { useState } from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -34,8 +22,15 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import {
 	Select,
 	SelectContent,
@@ -51,225 +46,137 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import {
+	useCreateExternalDocument,
+	useDeleteExternalDocument,
+	useExternalJob,
+} from "@/hooks/useExternalJobs";
 import { supabase } from "@/integrations/supabase/client";
-import { getExternalJobReceiptItems } from "@/lib/external-job-receipts";
-import type { ExternalJobDocument, ExternalTimeLog } from "@/lib/types";
 import { validateFile } from "@/lib/fileValidation";
-import { useCreateExternalDocument, useDeleteExternalDocument } from "@/hooks/useExternalJobs";
-import { getSignedUrlForPath } from "@/hooks/useSignedUrlCached";
-import { usePdfDownload } from "@/hooks/usePdfDownload";
-import { pdfExportStyles } from "@/lib/pdfExport";
-import { toast } from "sonner";
+import type { ExternalJobDocument } from "@/lib/types";
 
-const BUCKET = "external-job-files";
-
-const CATEGORIES = [
-	{ value: "plan", label: "Plans", icon: FolderOpen },
-	{ value: "photo", label: "Photos", icon: Image },
-	{ value: "receipt", label: "Receipts", icon: Receipt },
-	{ value: "scheduling", label: "Scheduling receipt", icon: FileText },
-	{ value: "document", label: "Documents", icon: FileText },
-] as const;
+interface ExternalDocumentsTabProps {
+	externalJobId: string;
+}
 
 function formatFileSize(bytes: number | null): string {
-	if (!bytes) return "—";
+	if (!bytes) return "-";
 	if (bytes < 1024) return `${bytes} B`;
 	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
 	return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function getCategoryIcon(category: string | null) {
-	if (!category) return File;
-	const found = CATEGORIES.find((c) => c.value === category);
-	return found ? found.icon : File;
-}
+const CATEGORIES = [
+	{ value: "plan", label: "Plans", icon: FolderOpen },
+	{ value: "photo", label: "Photos", icon: Image },
+	{ value: "receipt", label: "Receipts", icon: Receipt },
+	{ value: "document", label: "Documents", icon: FileText },
+];
 
-function DocumentListPdfSection({
-	id,
-	title,
-	documents,
-}: {
-	id: string;
-	title: string;
-	documents: ExternalJobDocument[];
-}) {
-	if (documents.length === 0) return null;
-	return (
-		<div
-			id={id}
-			className="p-8"
-			style={{ ...pdfExportStyles.hidden, ...pdfExportStyles.root }}
-			aria-hidden
-		>
-			<div className="space-y-4">
-				<h2 className="text-xl font-bold">{title}</h2>
-				<p className="text-sm" style={pdfExportStyles.mutedText}>
-					Generated: {format(new Date(), "dd MMM yyyy")} • {documents.length} item(s)
-				</p>
-				<table className="w-full border-collapse text-sm">
-					<thead>
-						<tr className="border-b" style={pdfExportStyles.headerBorder}>
-							<th className="text-left py-2 font-semibold">Name</th>
-							<th className="text-left py-2 font-semibold">Category</th>
-							<th className="text-right py-2 font-semibold">Size</th>
-							<th className="text-left py-2 font-semibold">Uploaded</th>
-						</tr>
-					</thead>
-					<tbody>
-						{documents.map((doc) => (
-							<tr key={doc.id} className="border-b" style={pdfExportStyles.rowBorder}>
-								<td className="py-2 font-medium">{doc.name}</td>
-								<td className="py-2" style={pdfExportStyles.bodyText}>
-									{doc.category ?? "—"}
-								</td>
-								<td className="py-2 text-right">
-									{formatFileSize(doc.file_size)}
-								</td>
-								<td className="py-2" style={pdfExportStyles.subtleText}>
-									{format(new Date(doc.created_at), "dd MMM yyyy")}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-		</div>
-	);
-}
-
-interface ExternalDocumentsTabProps {
-	jobId: string;
-	documents: ExternalJobDocument[];
-	timeLogs: ExternalTimeLog[];
-}
-
-export function ExternalDocumentsTab({
-	jobId,
-	documents,
-	timeLogs,
+export default function ExternalDocumentsTab({
+	externalJobId,
 }: ExternalDocumentsTabProps) {
 	const { profile } = useAuth();
-	const queryClient = useQueryClient();
-	const { downloadPdf, generating } = usePdfDownload();
-	const [dialogOpen, setDialogOpen] = useState(false);
-	const [file, setFile] = useState<File | null>(null);
-	const [name, setName] = useState("");
-	const [uploadCategory, setUploadCategory] = useState<string>("document");
-	const [filterCategory, setFilterCategory] = useState<string>("all");
-	const [deleteTarget, setDeleteTarget] = useState<ExternalJobDocument | null>(null);
-	const [uploading, setUploading] = useState(false);
+	const { toast } = useToast();
+	const { data, isLoading } = useExternalJob(externalJobId);
 
-	const createDoc = useCreateExternalDocument(jobId, {
-		onSuccess: () => {
-			toast.success("Document added");
-			setDialogOpen(false);
-			setFile(null);
-			setName("");
-		},
-		onError: (e) => {
-			toast.error(e.message);
-			setUploading(false);
-		},
+	const docs: ExternalJobDocument[] = data?.documents ?? [];
+
+	const createDocument = useCreateExternalDocument(externalJobId, {
+		onError: (err) =>
+			toast({
+				title: "Error",
+				description: err.message,
+				variant: "destructive",
+			}),
 	});
-	const deleteDoc = useDeleteExternalDocument(jobId, {
+	const deleteDocumentMutation = useDeleteExternalDocument(externalJobId, {
 		onSuccess: () => {
-			toast.success("Document deleted");
+			toast({ title: "File deleted" });
 			setDeleteTarget(null);
 		},
-		onError: (e) => toast.error(e.message),
+		onError: (err) =>
+			toast({
+				title: "Error",
+				description: err.message,
+				variant: "destructive",
+			}),
 	});
 
-	const getSignedUrl = useCallback(
-		async (path: string): Promise<string> => {
-			return getSignedUrlForPath(queryClient, BUCKET, path, 3600);
-		},
-		[queryClient],
+	const [uploading, setUploading] = useState(false);
+	const [uploadCategory, setUploadCategory] = useState("document");
+	const [filterCategory, setFilterCategory] = useState("all");
+	const [deleteTarget, setDeleteTarget] = useState<ExternalJobDocument | null>(
+		null,
 	);
 
-	const legacyReceiptDocuments = useMemo<ExternalJobDocument[]>(
-		() =>
-			getExternalJobReceiptItems(documents, timeLogs)
-				.filter((receipt) => receipt.is_legacy_attachment)
-				.map((receipt) => ({
-					id: receipt.id,
-					external_job_id: jobId,
-					external_time_log_id: receipt.external_time_log_id,
-					subcontractor_id: "",
-					name: receipt.name,
-					url: receipt.url,
-					file_size: receipt.file_size,
-					file_type: receipt.file_type,
-					category: "receipt",
-					created_at: receipt.created_at,
-				})),
-		[documents, jobId, timeLogs],
-	);
-
-	const allDocuments = useMemo(
-		() =>
-			[...documents, ...legacyReceiptDocuments].sort((a, b) =>
-				a.created_at < b.created_at ? 1 : -1,
-			),
-		[documents, legacyReceiptDocuments],
-	);
-
-	const timeLogById = useMemo(
-		() => new Map(timeLogs.map((timeLog) => [timeLog.id, timeLog])),
-		[timeLogs],
-	);
-
-	async function handleUpload(e: React.FormEvent) {
-		e.preventDefault();
-		if (!profile?.id || !file || !name.trim()) {
-			toast.error("Select a file and enter a name");
-			return;
+	const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+		if (!profile?.id || !e.target.files?.length) return;
+		const files = Array.from(e.target.files);
+		for (const file of files) {
+			const result = validateFile(file, "documents");
+			if (!result.valid) {
+				toast({
+					title: "Invalid file",
+					description: result.error,
+					variant: "destructive",
+				});
+				return;
+			}
 		}
-		const result = validateFile(file, "documents");
-		if (!result.valid) {
-			toast.error(result.error ?? "Invalid file");
-			return;
-		}
+
 		setUploading(true);
 		try {
-			const ext = file.name.split(".").pop() || "";
-			const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-			const path = `${profile.id}/${jobId}/${uploadCategory}/${safeName}`;
-			const { error: uploadError } = await supabase.storage
-				.from(BUCKET)
-				.upload(path, file, { upsert: false });
-			if (uploadError) throw uploadError;
-			createDoc.mutate({
-				name: name.trim(),
-				url: path,
-				file_size: file.size,
-				file_type: file.type || ext,
-				category: uploadCategory,
-			});
+			for (const file of files) {
+				const path = `${profile.id}/${externalJobId}/${uploadCategory}/${Date.now()}-${file.name}`;
+				const { error: uploadError } = await supabase.storage
+					.from("external-job-files")
+					.upload(path, file);
+				if (uploadError) throw uploadError;
+				const { data: urlData } = supabase.storage
+					.from("external-job-files")
+					.getPublicUrl(path);
+				await createDocument.mutateAsync({
+					name: file.name,
+					url: urlData.publicUrl,
+					file_size: file.size,
+					file_type: file.type,
+					category: uploadCategory,
+				});
+			}
+			toast({ title: `${files.length} file(s) uploaded` });
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : "Upload failed");
+			console.error("Upload error:", err);
+			toast({ title: "Failed to upload files", variant: "destructive" });
 		} finally {
 			setUploading(false);
+			e.target.value = "";
 		}
-	}
-
-	const filteredDocs =
-		filterCategory === "all"
-			? allDocuments
-			: allDocuments.filter((d) => (d.category ?? "") === filterCategory);
-
-	const docsByCategory = {
-		plan: allDocuments.filter((d) => (d.category ?? "") === "plan"),
-		receipt: allDocuments.filter((d) => (d.category ?? "") === "receipt"),
-		scheduling: allDocuments.filter((d) => (d.category ?? "") === "scheduling"),
 	};
 
-	function handleExportPdf(category: "plan" | "receipt" | "scheduling") {
-		const elementId = `ext-docs-pdf-${category}`;
-		const label = CATEGORIES.find((c) => c.value === category)?.label ?? category;
-		downloadPdf(elementId, {
-			filename: `${label}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
-		});
+	const handleDelete = () => {
+		if (!deleteTarget) return;
+		deleteDocumentMutation.mutate(deleteTarget.id);
+	};
+
+	const filtered =
+		filterCategory === "all"
+			? docs
+			: docs.filter((d) => d.category === filterCategory);
+	const getCategoryIcon = (cat: string | null) => {
+		const found = CATEGORIES.find((c) => c.value === cat);
+		return found ? found.icon : File;
+	};
+
+	if (isLoading) {
+		return (
+			<div className="space-y-4">
+				<div className="h-10 w-full animate-pulse rounded bg-muted" />
+				<div className="h-48 animate-pulse rounded bg-muted" />
+			</div>
+		);
 	}
 
 	return (
@@ -278,11 +185,11 @@ export function ExternalDocumentsTab({
 				<CardHeader>
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div>
-							<CardTitle className="text-lg flex items-center gap-2">
+							<CardTitle className="flex items-center gap-2 text-lg">
 								<FolderOpen className="h-5 w-5" />
 								Documents
 							</CardTitle>
-							<CardDescription>{allDocuments.length} files uploaded</CardDescription>
+							<CardDescription>{docs.length} files uploaded</CardDescription>
 						</div>
 						<div className="flex items-center gap-2">
 							<Select value={uploadCategory} onValueChange={setUploadCategory}>
@@ -298,76 +205,41 @@ export function ExternalDocumentsTab({
 								</SelectContent>
 							</Select>
 							<Button
+								variant="outline"
 								size="sm"
-								className="gap-2"
-								onClick={() => setDialogOpen(true)}
+								disabled={uploading}
+								onClick={() =>
+									document.getElementById("ext-doc-upload")?.click()
+								}
 							>
-								<Upload className="h-4 w-4" /> Upload
+								{uploading ? (
+									<Loader2 className="mr-1 h-4 w-4 animate-spin" />
+								) : (
+									<Upload className="mr-1 h-4 w-4" />
+								)}
+								Upload
 							</Button>
+							<input
+								id="ext-doc-upload"
+								type="file"
+								multiple
+								className="hidden"
+								onChange={handleUpload}
+							/>
 						</div>
 					</div>
 				</CardHeader>
 				<CardContent>
-					{/* Export PDF section */}
-					{(docsByCategory.plan.length > 0 ||
-						docsByCategory.receipt.length > 0 ||
-						docsByCategory.scheduling.length > 0) && (
-						<div className="mb-4 rounded-lg border bg-muted/30 p-4">
-							<p className="mb-2 font-medium text-sm">Export as PDF</p>
-							<div className="flex flex-wrap gap-2">
-								{docsByCategory.plan.length > 0 && (
-									<Button
-										variant="outline"
-										size="sm"
-										className="gap-2"
-										onClick={() => handleExportPdf("plan")}
-										disabled={generating}
-									>
-										<Download className="h-4 w-4" />
-										{generating ? "Generating…" : "Download plans PDF"}
-									</Button>
-								)}
-								{docsByCategory.receipt.length > 0 && (
-									<Button
-										variant="outline"
-										size="sm"
-										className="gap-2"
-										onClick={() => handleExportPdf("receipt")}
-										disabled={generating}
-									>
-										<Download className="h-4 w-4" />
-										{generating ? "Generating…" : "Download receipts PDF"}
-									</Button>
-								)}
-								{docsByCategory.scheduling.length > 0 && (
-									<Button
-										variant="outline"
-										size="sm"
-										className="gap-2"
-										onClick={() => handleExportPdf("scheduling")}
-										disabled={generating}
-									>
-										<Download className="h-4 w-4" />
-										{generating ? "Generating…" : "Download scheduling receipts PDF"}
-									</Button>
-								)}
-							</div>
-						</div>
-					)}
-
-					{/* Category filter */}
-					<div className="flex gap-2 mb-4 flex-wrap">
+					<div className="mb-4 flex flex-wrap gap-2">
 						<Badge
 							variant={filterCategory === "all" ? "default" : "outline"}
 							className="cursor-pointer"
 							onClick={() => setFilterCategory("all")}
 						>
-							All ({allDocuments.length})
+							All ({docs.length})
 						</Badge>
 						{CATEGORIES.map((c) => {
-							const count = allDocuments.filter(
-								(d) => (d.category ?? "") === c.value,
-							).length;
+							const count = docs.filter((d) => d.category === c.value).length;
 							return (
 								<Badge
 									key={c.value}
@@ -381,12 +253,12 @@ export function ExternalDocumentsTab({
 						})}
 					</div>
 
-					{allDocuments.length === 0 ? (
-						<p className="text-muted-foreground py-8 text-center text-sm">
-							No files yet. Upload plans, receipts, photos, scheduling receipts, or documents.
+					{filtered.length === 0 ? (
+						<p className="py-8 text-center text-muted-foreground text-sm">
+							No files yet. Upload plans, receipts, photos, or documents.
 						</p>
 					) : (
-						<div className="border rounded-lg overflow-hidden">
+						<div className="overflow-hidden rounded-lg border">
 							<Table>
 								<TableHeader>
 									<TableRow>
@@ -398,27 +270,43 @@ export function ExternalDocumentsTab({
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{filteredDocs.map((doc) => {
-										const linkedTimeLog =
-											doc.external_time_log_id != null
-												? timeLogById.get(doc.external_time_log_id)
-												: undefined;
-										const referenceLabel = linkedTimeLog
-											? `Timesheet ${format(new Date(`${linkedTimeLog.work_date}T00:00:00`), "dd MMM yyyy")}${linkedTimeLog.description ? ` · ${linkedTimeLog.description}` : ""}`
-											: undefined;
+									{filtered.map((doc) => {
+										const Icon = getCategoryIcon(doc.category);
 										return (
-											<DocumentRow
-												key={doc.id}
-												doc={doc}
-												getSignedUrl={getSignedUrl}
-												onDelete={
-													doc.id.startsWith("legacy-")
-														? undefined
-														: () => setDeleteTarget(doc)
-												}
-												referenceLabel={referenceLabel}
-												showLegacyBadge={doc.id.startsWith("legacy-")}
-											/>
+											<TableRow key={doc.id}>
+												<TableCell>
+													<a
+														href={doc.url}
+														target="_blank"
+														rel="noopener noreferrer"
+														className="flex items-center gap-2 hover:underline"
+													>
+														<Icon className="h-4 w-4 text-muted-foreground" />
+														<span className="font-medium">{doc.name}</span>
+													</a>
+												</TableCell>
+												<TableCell>
+													<Badge variant="outline" className="capitalize">
+														{doc.category ?? "document"}
+													</Badge>
+												</TableCell>
+												<TableCell className="text-muted-foreground">
+													{formatFileSize(doc.file_size)}
+												</TableCell>
+												<TableCell className="text-muted-foreground text-sm">
+													{format(new Date(doc.created_at), "dd/MM/yy")}
+												</TableCell>
+												<TableCell>
+													<Button
+														variant="ghost"
+														size="sm"
+														className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+														onClick={() => setDeleteTarget(doc)}
+													>
+														<Trash2 className="h-4 w-4" />
+													</Button>
+												</TableCell>
+											</TableRow>
 										);
 									})}
 								</TableBody>
@@ -427,67 +315,6 @@ export function ExternalDocumentsTab({
 					)}
 				</CardContent>
 			</Card>
-
-			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Upload document</DialogTitle>
-					</DialogHeader>
-					<form onSubmit={handleUpload} className="space-y-4">
-						<div className="space-y-2">
-							<Label htmlFor="doc-category">Category</Label>
-							<Select
-								value={uploadCategory}
-								onValueChange={setUploadCategory}
-							>
-								<SelectTrigger id="doc-category">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{CATEGORIES.map((c) => (
-										<SelectItem key={c.value} value={c.value}>
-											{c.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-						<div className="space-y-2">
-							<Label htmlFor="doc-name">Display name *</Label>
-							<Input
-								id="doc-name"
-								value={name}
-								onChange={(e) => setName(e.target.value)}
-								placeholder="e.g. Quote v2"
-								required
-							/>
-						</div>
-						<div className="space-y-2">
-							<Label htmlFor="doc-file">File *</Label>
-							<Input
-								id="doc-file"
-								type="file"
-								onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-							/>
-						</div>
-						<DialogFooter>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => setDialogOpen(false)}
-							>
-								Cancel
-							</Button>
-							<Button
-								type="submit"
-								disabled={!file || !name.trim() || uploading}
-							>
-								{uploading ? "Uploading…" : "Upload"}
-							</Button>
-						</DialogFooter>
-					</form>
-				</DialogContent>
-			</Dialog>
 
 			<AlertDialog
 				open={!!deleteTarget}
@@ -504,111 +331,14 @@ export function ExternalDocumentsTab({
 					<AlertDialogFooter>
 						<AlertDialogCancel>Cancel</AlertDialogCancel>
 						<AlertDialogAction
-							onClick={() => {
-								if (deleteTarget) deleteDoc.mutate(deleteTarget.id);
-							}}
-							disabled={deleteDoc.isPending}
-							className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+							onClick={handleDelete}
+							disabled={deleteDocumentMutation.isPending}
 						>
-							{deleteDoc.isPending ? "Deleting…" : "Delete"}
+							{deleteDocumentMutation.isPending ? "Deleting..." : "Delete"}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
-
-			{/* Hidden printable divs for PDF export */}
-			<DocumentListPdfSection
-				id="ext-docs-pdf-plan"
-				title="Plans"
-				documents={docsByCategory.plan}
-			/>
-			<DocumentListPdfSection
-				id="ext-docs-pdf-receipt"
-				title="Receipts"
-				documents={docsByCategory.receipt}
-			/>
-			<DocumentListPdfSection
-				id="ext-docs-pdf-scheduling"
-				title="Scheduling receipts"
-				documents={docsByCategory.scheduling}
-			/>
 		</>
-	);
-}
-
-function DocumentRow({
-	doc,
-	getSignedUrl,
-	onDelete,
-	referenceLabel,
-	showLegacyBadge = false,
-}: {
-	doc: ExternalJobDocument;
-	getSignedUrl: (path: string) => Promise<string>;
-	onDelete?: () => void;
-	referenceLabel?: string;
-	showLegacyBadge?: boolean;
-}) {
-	const [href, setHref] = useState<string>("#");
-	useEffect(() => {
-		let cancelled = false;
-		getSignedUrl(doc.url).then((url) => {
-			if (!cancelled) setHref(url);
-		});
-		return () => {
-			cancelled = true;
-		};
-	}, [doc.url, getSignedUrl]);
-
-	const Icon = getCategoryIcon(doc.category);
-
-	return (
-		<TableRow>
-			<TableCell>
-				<a
-					href={href}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="flex items-center gap-2 hover:underline"
-				>
-					<Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-					<div className="min-w-0">
-						<span className="font-medium">{doc.name}</span>
-						{referenceLabel && (
-							<p className="text-muted-foreground text-xs">
-								{referenceLabel}
-							</p>
-						)}
-					</div>
-					<ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
-				</a>
-			</TableCell>
-			<TableCell>
-				<div className="flex flex-wrap gap-1">
-					<Badge variant="outline" className="capitalize">
-						{doc.category ?? "—"}
-					</Badge>
-					{showLegacyBadge && <Badge variant="secondary">Legacy</Badge>}
-				</div>
-			</TableCell>
-			<TableCell className="text-muted-foreground">
-				{formatFileSize(doc.file_size)}
-			</TableCell>
-			<TableCell className="text-muted-foreground text-sm">
-				{format(new Date(doc.created_at), "dd/MM/yy")}
-			</TableCell>
-			<TableCell>
-				{onDelete ? (
-					<Button
-						variant="ghost"
-						size="sm"
-						className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-						onClick={onDelete}
-					>
-						<Trash2 className="h-4 w-4" />
-					</Button>
-				) : null}
-			</TableCell>
-		</TableRow>
 	);
 }

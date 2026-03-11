@@ -40,14 +40,21 @@ export async function createProfile(
 	if (params.phone) rpcParams.p_phone = params.phone;
 	if (params.companyName) rpcParams.p_company_name = params.companyName;
 	if (params.abn) rpcParams.p_abn = params.abn;
-	if (params.builderLicenseNumber) rpcParams.p_builder_license_number = params.builderLicenseNumber;
+	if (params.builderLicenseNumber)
+		rpcParams.p_builder_license_number = params.builderLicenseNumber;
 	if (params.referredBy) rpcParams.p_referred_by = params.referredBy;
-	if (params.trades && params.trades.length > 0) rpcParams.p_trades = params.trades;
+	if (params.trades && params.trades.length > 0)
+		rpcParams.p_trades = params.trades;
 	if (params.yearsExperience !== undefined) {
-		rpcParams.p_years_experience = Number.parseInt(String(params.yearsExperience));
+		rpcParams.p_years_experience = Number.parseInt(
+			String(params.yearsExperience),
+		);
 	}
 
-	console.log("[PROFILE] Calling create_profile_on_signup RPC with params:", JSON.stringify(rpcParams, null, 2));
+	console.log(
+		"[PROFILE] Calling create_profile_on_signup RPC with params:",
+		JSON.stringify(rpcParams, null, 2),
+	);
 
 	const { data: profileId, error } = await supabase.rpc(
 		"create_profile_on_signup",
@@ -55,7 +62,13 @@ export async function createProfile(
 	);
 
 	if (error) {
-		console.error("[PROFILE] RPC error:", error.message, error.details, error.hint, error.code);
+		console.error(
+			"[PROFILE] RPC error:",
+			error.message,
+			error.details,
+			error.hint,
+			error.code,
+		);
 		throw new Error(error.message || "Failed to create profile");
 	}
 
@@ -94,14 +107,21 @@ export async function createProfileServer(
 	if (params.phone) rpcParams.p_phone = params.phone;
 	if (params.companyName) rpcParams.p_company_name = params.companyName;
 	if (params.abn) rpcParams.p_abn = params.abn;
-	if (params.builderLicenseNumber) rpcParams.p_builder_license_number = params.builderLicenseNumber;
+	if (params.builderLicenseNumber)
+		rpcParams.p_builder_license_number = params.builderLicenseNumber;
 	if (params.referredBy) rpcParams.p_referred_by = params.referredBy;
-	if (params.trades && params.trades.length > 0) rpcParams.p_trades = params.trades;
+	if (params.trades && params.trades.length > 0)
+		rpcParams.p_trades = params.trades;
 	if (params.yearsExperience !== undefined) {
-		rpcParams.p_years_experience = Number.parseInt(String(params.yearsExperience));
+		rpcParams.p_years_experience = Number.parseInt(
+			String(params.yearsExperience),
+		);
 	}
 
-	console.log("[PROFILE:SERVER] Calling create_profile_on_signup RPC:", JSON.stringify(rpcParams, null, 2));
+	console.log(
+		"[PROFILE:SERVER] Calling create_profile_on_signup RPC:",
+		JSON.stringify(rpcParams, null, 2),
+	);
 
 	const { data: profileId, error } = await admin.rpc(
 		"create_profile_on_signup",
@@ -109,7 +129,13 @@ export async function createProfileServer(
 	);
 
 	if (error) {
-		console.error("[PROFILE:SERVER] RPC error:", error.message, error.details, error.hint, error.code);
+		console.error(
+			"[PROFILE:SERVER] RPC error:",
+			error.message,
+			error.details,
+			error.hint,
+			error.code,
+		);
 		throw new Error(error.message || "Failed to create profile");
 	}
 

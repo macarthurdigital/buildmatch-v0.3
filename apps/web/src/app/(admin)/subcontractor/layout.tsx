@@ -1,12 +1,11 @@
-import type { Metadata } from "next";
-import SubcontractorLayoutClient from "./SubcontractorLayoutClient";
-
-export const metadata: Metadata = {
-	title: "Subcontractor",
-};
+"use client";
+import type { ReactNode } from "react";
+import PortalLayout from "@/components/portal/PortalLayout";
 
 export default function SubcontractorLayout({
 	children,
-}: Readonly<{ children: React.ReactNode }>) {
-	return <SubcontractorLayoutClient>{children}</SubcontractorLayoutClient>;
+}: {
+	children: ReactNode;
+}) {
+	return <PortalLayout type="subcontractor">{children}</PortalLayout>;
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "react-router-dom";
 
 const footerLinks = {
 	Platform: [
@@ -19,13 +19,13 @@ const footerLinks = {
 
 export function Footer() {
 	return (
-		<footer className=" text-background">
+		<footer className="bg-foreground text-background">
 			<div className="container mx-auto px-4 py-16">
 				<div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:gap-16">
 					{/* Brand */}
 					<div className="col-span-2 md:col-span-1">
-						<Link href="/" className="mb-4 flex items-center gap-2">
-							<div className="flex h-10 w-10 items-center justify-center rounded-lg ">
+						<Link to="/" className="mb-4 flex items-center gap-2">
+							<div className="flex h-10 w-10 items-center justify-center rounded-lg bg-background">
 								<span className="font-bold text-foreground text-xl">B</span>
 							</div>
 							<span className="font-bold text-xl">BuildMatch</span>
@@ -43,7 +43,7 @@ export function Footer() {
 								{links.map((link) => (
 									<li key={link.name}>
 										<Link
-											href={link.href as any}
+											to={link.href}
 											className="text-background/60 text-sm transition-colors hover:text-background"
 										>
 											{link.name}

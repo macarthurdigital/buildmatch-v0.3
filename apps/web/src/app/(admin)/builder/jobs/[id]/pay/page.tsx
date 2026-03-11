@@ -1,7 +1,8 @@
 "use client";
 import { ArrowLeft, CheckCircle, CreditCard, Lock } from "lucide-react";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -15,17 +16,14 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
-function PaymentContent() {
-	const { id } = useParams<{ id: string }>();
+export default function BuilderPaymentPage() {
+	const params = useParams();
+	const id = typeof params?.id === "string" ? params.id : undefined;
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const jobData = (() => {
-		const jobTitle = searchParams.get("jobTitle") ?? undefined;
-		const amountParam = searchParams.get("amount");
-		const amount = amountParam != null ? Number(amountParam) : undefined;
-		if (jobTitle === undefined && amount === undefined) return null;
-		return { jobTitle, amount: Number.isNaN(amount) ? undefined : amount };
-	})();
+	const amountParam = searchParams.get("amount");
+	const amount = amountParam ? Number.parseFloat(amountParam) : undefined;
+	const jobTitle = searchParams.get("title") || "Project";
 
 	const [loading, setLoading] = useState(false);
 	const [success, setSuccess] = useState(false);
@@ -60,15 +58,12 @@ function PaymentContent() {
 		setLoading(true);
 
 		try {
-			// Simulate payment processing delay
 			await new Promise((resolve) => setTimeout(resolve, 2000));
 
-			// Use secure server-side RPC for payment processing
-			// This validates job ownership, accepted bid, and amount server-side
-			if (id && jobData?.amount) {
+			if (id && amount != null && !Number.isNaN(amount)) {
 				const { data, error } = await supabase.rpc("process_job_payment", {
 					_job_id: id,
-					_expected_amount: jobData.amount,
+					_expected_amount: amount,
 				});
 
 				if (error) {
@@ -106,97 +101,96 @@ function PaymentContent() {
 	if (success) {
 		return (
 			<div className="mx-auto max-w-lg py-12">
-					<Card>
-						<CardContent className="pt-8 text-center">
-							<div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
-								<CheckCircle className="h-10 w-10 text-primary" />
-							</div>
-							<h2 className="mb-2 font-bold text-2xl text-foreground">
-								Payment Confirmed!
-							</h2>
-							<p className="mb-6 text-muted-foreground">
-								Your payment has been processed successfully.
-							</p>
+				<Card>
+					<CardContent className="pt-8 text-center">
+						<div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
+							<CheckCircle className="h-10 w-10 text-primary" />
+						</div>
+						<h2 className="mb-2 font-bold text-2xl text-foreground">
+							Payment Confirmed!
+						</h2>
+						<p className="mb-6 text-muted-foreground">
+							Your payment has been processed successfully.
+						</p>
 
-							<div className="mb-6 rounded-lg bg-secondary/50 p-4 text-left">
-								<div className="mb-2 flex justify-between">
-									<span className="text-muted-foreground">Job</span>
-									<span className="font-medium">
-										{jobData?.jobTitle || "Project"}
-									</span>
-								</div>
-								<div className="mb-2 flex justify-between">
-									<span className="text-muted-foreground">Amount Paid</span>
-									<span className="font-medium text-primary">
-										${(jobData?.amount || 0).toLocaleString()}
-									</span>
-								</div>
-								<div className="flex justify-between">
-									<span className="text-muted-foreground">Status</span>
-									<span className="font-medium text-primary">
-										Ready to Start
-									</span>
-								</div>
+						<div className="mb-6 rounded-lg bg-secondary/50 p-4 text-left">
+							<div className="mb-2 flex justify-between">
+								<span className="text-muted-foreground">Job</span>
+								<span className="font-medium">{jobTitle}</span>
 							</div>
-
-							<p className="mb-6 text-muted-foreground text-sm">
-								The subcontractor has been notified and will receive
-								confirmation of your payment.
-							</p>
-
-							<div className="flex justify-center gap-3">
-								<Button
-									variant="outline"
-									onClick={() => router.push("/builder/jobs")}
-								>
-									View Jobs
-								</Button>
-								<Button onClick={() => router.push("/builder/dashboard")}>
-									Go to Dashboard
-								</Button>
+							<div className="mb-2 flex justify-between">
+								<span className="text-muted-foreground">Amount Paid</span>
+								<span className="font-medium text-primary">
+									${(amount ?? 0).toLocaleString()}
+								</span>
 							</div>
-						</CardContent>
-					</Card>
-				</div>
+							<div className="flex justify-between">
+								<span className="text-muted-foreground">Status</span>
+								<span className="font-medium text-primary">Ready to Start</span>
+							</div>
+						</div>
+
+						<p className="mb-6 text-muted-foreground text-sm">
+							The subcontractor has been notified and will receive confirmation
+							of your payment.
+						</p>
+
+						<div className="flex justify-center gap-3">
+							<Button variant="outline" asChild>
+								<Link href="/builder/jobs">View Jobs</Link>
+							</Button>
+							<Button asChild>
+								<Link href="/builder/dashboard">Go to Dashboard</Link>
+							</Button>
+						</div>
+					</CardContent>
+				</Card>
+			</div>
 		);
 	}
 
 	return (
 		<div className="mx-auto max-w-lg space-y-6">
-				<Button variant="ghost" onClick={() => router.back()} className="gap-2">
-					<ArrowLeft className="h-4 w-4" /> Back
-				</Button>
+			<Button variant="ghost" onClick={() => router.back()} className="gap-2">
+				<ArrowLeft className="h-4 w-4" /> Back
+			</Button>
 
-				<Card>
-					<CardHeader>
-						<div className="mb-2 flex items-center gap-3">
-							<div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-								<CreditCard className="h-5 w-5 text-primary" />
+			<Card>
+				<CardHeader>
+					<div className="mb-2 flex items-center gap-3">
+						<div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+							<CreditCard className="h-5 w-5 text-primary" />
+						</div>
+						<div>
+							<CardTitle>Payment Details</CardTitle>
+							<CardDescription>
+								Complete your payment to start the job
+							</CardDescription>
+						</div>
+					</div>
+				</CardHeader>
+				<CardContent>
+					{amount != null && !Number.isNaN(amount) && (
+						<div className="mb-6 rounded-lg bg-secondary/50 p-4">
+							<div className="mb-2 flex justify-between">
+								<span className="text-muted-foreground">Job</span>
+								<span className="font-medium">{jobTitle}</span>
 							</div>
-							<div>
-								<CardTitle>Payment Details</CardTitle>
-								<CardDescription>
-									Complete your payment to start the job
-								</CardDescription>
+							<div className="flex justify-between">
+								<span className="text-muted-foreground">Amount</span>
+								<span className="font-bold text-lg text-primary">
+									${amount.toLocaleString()}
+								</span>
 							</div>
 						</div>
-					</CardHeader>
-					<CardContent>
-						{jobData && (
-							<div className="mb-6 rounded-lg bg-secondary/50 p-4">
-								<div className="mb-2 flex justify-between">
-									<span className="text-muted-foreground">Job</span>
-									<span className="font-medium">{jobData.jobTitle}</span>
-								</div>
-								<div className="flex justify-between">
-									<span className="text-muted-foreground">Amount</span>
-									<span className="font-bold text-lg text-primary">
-										${jobData.amount?.toLocaleString()}
-									</span>
-								</div>
-							</div>
-						)}
+					)}
 
+					{amount == null || Number.isNaN(amount) ? (
+						<p className="text-muted-foreground text-sm">
+							Missing payment amount. Please go back to the job and use the Pay
+							button to open payment with the correct amount.
+						</p>
+					) : (
 						<form onSubmit={handleSubmit} className="space-y-4">
 							<div className="space-y-2">
 								<Label htmlFor="name">Cardholder Name</Label>
@@ -280,7 +274,7 @@ function PaymentContent() {
 										Processing...
 									</>
 								) : (
-									<>Pay ${(jobData?.amount || 0).toLocaleString()}</>
+									<>Pay ${(amount ?? 0).toLocaleString()}</>
 								)}
 							</Button>
 
@@ -289,28 +283,9 @@ function PaymentContent() {
 								processed.
 							</p>
 						</form>
-					</CardContent>
-				</Card>
-			</div>
-	);
-}
-
-export default function BuilderPayment() {
-	return (
-		<Suspense
-			fallback={
-				<div className="mx-auto max-w-lg">
-					<Card>
-						<CardContent className="flex items-center justify-center py-12">
-							<div className="animate-pulse text-muted-foreground">
-								Loading payment form...
-							</div>
-						</CardContent>
-					</Card>
-				</div>
-			}
-		>
-			<PaymentContent />
-		</Suspense>
+					)}
+				</CardContent>
+			</Card>
+		</div>
 	);
 }

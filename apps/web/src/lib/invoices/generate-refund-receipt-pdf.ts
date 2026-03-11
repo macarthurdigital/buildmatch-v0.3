@@ -4,13 +4,14 @@
  * Used by ensure-stripe-refund-in-depot after a refund is executed.
  */
 
-import React, { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
-import { RefundReceiptPDF } from "./RefundReceiptPDF";
+import type React from "react";
+import { createElement } from "react";
 import type {
 	ContractPdfBuilder,
 	ContractPdfSubcontractor,
 } from "@/lib/contract-pdf-types";
+import { RefundReceiptPDF } from "./RefundReceiptPDF";
 
 export interface RefundReceiptPdfParams {
 	/** Refund amount in dollars */
@@ -32,10 +33,10 @@ export interface RefundReceiptPdfParams {
  * Returns PDF bytes for a single A4 refund receipt with builder and subcontractor details.
  */
 export async function generateRefundReceiptPdf(
-	params: RefundReceiptPdfParams
+	params: RefundReceiptPdfParams,
 ): Promise<Uint8Array> {
 	const buffer = await renderToBuffer(
-		createElement(RefundReceiptPDF, params) as React.ReactElement
+		createElement(RefundReceiptPDF, params) as React.ReactElement,
 	);
 	return new Uint8Array(buffer);
 }

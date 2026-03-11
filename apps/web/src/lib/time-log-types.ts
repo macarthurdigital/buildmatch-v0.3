@@ -27,8 +27,12 @@ export function parseMaterialItems(raw: unknown): MaterialItem[] {
 				item != null && typeof item === "object",
 		)
 		.map((item) => ({
-			description: typeof item.description === "string" ? item.description.trim() : "",
-			amount: typeof item.amount === "number" && Number.isFinite(item.amount) ? item.amount : 0,
+			description:
+				typeof item.description === "string" ? item.description.trim() : "",
+			amount:
+				typeof item.amount === "number" && Number.isFinite(item.amount)
+					? item.amount
+					: 0,
 		}));
 }
 
@@ -36,14 +40,26 @@ export function parseWorkerDetails(raw: unknown): TimeLogWorkerDetail[] {
 	if (!Array.isArray(raw)) return [];
 	return raw
 		.filter(
-			(item): item is { id?: string; name?: string; rate?: number; hours?: number } =>
-				item != null && typeof item === "object",
+			(
+				item,
+			): item is {
+				id?: string;
+				name?: string;
+				rate?: number;
+				hours?: number;
+			} => item != null && typeof item === "object",
 		)
 		.map((item) => ({
 			id: typeof item.id === "string" ? item.id : undefined,
 			name: typeof item.name === "string" ? item.name.trim() : undefined,
-			rate: typeof item.rate === "number" && Number.isFinite(item.rate) ? item.rate : 0,
-			hours: typeof item.hours === "number" && Number.isFinite(item.hours) ? item.hours : 0,
+			rate:
+				typeof item.rate === "number" && Number.isFinite(item.rate)
+					? item.rate
+					: 0,
+			hours:
+				typeof item.hours === "number" && Number.isFinite(item.hours)
+					? item.hours
+					: 0,
 		}));
 }
 
@@ -58,22 +74,32 @@ export function sanitizeMarginPercent(value: unknown): number {
 	return Math.max(0, margin);
 }
 
-export function calculateWorkerHours(workerDetails: TimeLogWorkerDetail[]): number {
-	return roundCurrency(
-		workerDetails.reduce((sum, worker) => sum + Math.max(0, worker.hours || 0), 0),
-	);
-}
-
-export function calculateLabourTotal(workerDetails: TimeLogWorkerDetail[]): number {
+export function calculateWorkerHours(
+	workerDetails: TimeLogWorkerDetail[],
+): number {
 	return roundCurrency(
 		workerDetails.reduce(
-			(sum, worker) => sum + Math.max(0, worker.rate || 0) * Math.max(0, worker.hours || 0),
+			(sum, worker) => sum + Math.max(0, worker.hours || 0),
 			0,
 		),
 	);
 }
 
-export function calculateMaterialSubtotal(materialItems: MaterialItem[]): number {
+export function calculateLabourTotal(
+	workerDetails: TimeLogWorkerDetail[],
+): number {
+	return roundCurrency(
+		workerDetails.reduce(
+			(sum, worker) =>
+				sum + Math.max(0, worker.rate || 0) * Math.max(0, worker.hours || 0),
+			0,
+		),
+	);
+}
+
+export function calculateMaterialSubtotal(
+	materialItems: MaterialItem[],
+): number {
 	return roundCurrency(
 		materialItems.reduce((sum, item) => sum + Math.max(0, item.amount || 0), 0),
 	);

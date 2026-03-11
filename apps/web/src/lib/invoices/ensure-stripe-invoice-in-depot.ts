@@ -5,11 +5,17 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { stripe } from "@/lib/stripe/server";
-import { generatePaymentInvoicePdf, type InvoiceLineItem } from "./generate-payment-invoice-pdf";
-import { ensureDepotFileForJob } from "./depot";
-import type { ContractPdfBuilder, ContractPdfSubcontractor } from "@/lib/contract-pdf-types";
+import type {
+	ContractPdfBuilder,
+	ContractPdfSubcontractor,
+} from "@/lib/contract-pdf-types";
 import type { PlatformFeeCents } from "@/lib/platform-fees";
+import { stripe } from "@/lib/stripe/server";
+import { ensureDepotFileForJob } from "./depot";
+import {
+	generatePaymentInvoicePdf,
+	type InvoiceLineItem,
+} from "./generate-payment-invoice-pdf";
 
 const BUCKET = "job-depot-files";
 const FOLDER_NAME = "Invoices & Payments";
@@ -22,16 +28,21 @@ const FOLDER_NAME = "Invoices & Payments";
  */
 export async function ensureStripeInvoiceInDepot(
 	admin: SupabaseClient,
-	stripePaymentIntentId: string
+	stripePaymentIntentId: string,
 ): Promise<void> {
 	const { data: piRow, error: piError } = await admin
 		.from("payment_intents")
-		.select("id, job_id, milestone_id, amount, application_fee_amount, created_at")
+		.select(
+			"id, job_id, milestone_id, amount, application_fee_amount, created_at",
+		)
 		.eq("stripe_payment_intent_id", stripePaymentIntentId)
 		.maybeSingle();
 
 	if (piError || !piRow) {
-		console.warn("[ensureStripeInvoiceInDepot] Payment intent not found:", stripePaymentIntentId);
+		console.warn(
+			"[ensureStripeInvoiceInDepot] Payment intent not found:",
+			stripePaymentIntentId,
+		);
 		return;
 	}
 
@@ -65,7 +76,9 @@ export async function ensureStripeInvoiceInDepot(
 
 	const { data: builder } = await admin
 		.from("profiles")
-		.select("id, full_name, company_name, email, phone, abn, builder_license_number, company_address")
+		.select(
+			"id, full_name, company_name, email, phone, abn, builder_license_number, company_address",
+		)
 		.eq("id", job.builder_id)
 		.single();
 
@@ -100,7 +113,9 @@ export async function ensureStripeInvoiceInDepot(
 			.select("title")
 			.eq("id", piRow.milestone_id)
 			.maybeSingle();
-		description = milestone?.title ? `Milestone: ${milestone.title}` : "Milestone payment";
+		description = milestone?.title
+			? `Milestone: ${milestone.title}`
+			: "Milestone payment";
 	} else {
 		description = "Timesheet payment";
 	}
@@ -110,7 +125,8 @@ export async function ensureStripeInvoiceInDepot(
 	let lineItems: InvoiceLineItem[] | undefined;
 	if (
 		bid &&
-		(bid.pricing_type === "schedule_of_rates" || bid.pricing_type === "cost_plus") &&
+		(bid.pricing_type === "schedule_of_rates" ||
+			bid.pricing_type === "cost_plus") &&
 		!piRow.milestone_id
 	) {
 		const { data: rateItems } = await admin
@@ -141,7 +157,11 @@ export async function ensureStripeInvoiceInDepot(
 				typeof charge.balance_transaction === "object"
 					? charge.balance_transaction
 					: null;
-			if (bt && "fee" in bt && typeof (bt as { fee: number }).fee === "number") {
+			if (
+				bt &&
+				"fee" in bt &&
+				typeof (bt as { fee: number }).fee === "number"
+			) {
 				stripeFeeAmountCents = (bt as { fee: number }).fee;
 			}
 		}
@@ -154,7 +174,9 @@ export async function ensureStripeInvoiceInDepot(
 		paidAt: piRow.created_at,
 		description,
 		stripePaymentIntentId,
-		applicationFeeAmountCents: Number(piRow.application_fee_amount ?? 0) as PlatformFeeCents,
+		applicationFeeAmountCents: Number(
+			piRow.application_fee_amount ?? 0,
+		) as PlatformFeeCents,
 		stripeFeeAmountCents,
 		builder: (builder as ContractPdfBuilder | null) ?? null,
 		subcontractor,
@@ -163,13 +185,17 @@ export async function ensureStripeInvoiceInDepot(
 	});
 
 	const path = `stripe-invoices/${piRow.job_id}/${stripePaymentIntentId}.pdf`;
-	const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, pdfBytes, {
-		contentType: "application/pdf",
-		upsert: true,
-	});
+	const { error: uploadError } = await admin.storage
+		.from(BUCKET)
+		.upload(path, pdfBytes, {
+			contentType: "application/pdf",
+			upsert: true,
+		});
 
 	if (uploadError) {
-		throw new Error(`Failed to upload payment invoice PDF: ${uploadError.message}`);
+		throw new Error(
+			`Failed to upload payment invoice PDF: ${uploadError.message}`,
+		);
 	}
 
 	const { data: urlData } = admin.storage.from(BUCKET).getPublicUrl(path);
@@ -206,6 +232,6 @@ export async function ensureStripeInvoiceInDepot(
 			document_type: "invoice",
 			assigned_by: job.builder_id,
 		},
-		{ onConflict: "job_id,document_id" }
+		{ onConflict: "job_id,document_id" },
 	);
 }

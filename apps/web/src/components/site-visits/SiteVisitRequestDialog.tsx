@@ -1,6 +1,8 @@
+"use client";
+
 import { format } from "date-fns";
 import { Calendar as CalendarIcon, Clock, MapPin, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -45,14 +47,7 @@ interface SiteVisitRequestDialogProps {
 	jobTitle: string;
 	jobLocation: string;
 	existingDates?: Date[];
-	existingTimeSlots?: Record<string, string> | null;
-	initialNotes?: string | null;
 	loading?: boolean;
-	title?: string;
-	description?: string;
-	notesLabel?: string;
-	notesPlaceholder?: string;
-	submitLabel?: string;
 }
 
 // Generate time options from 6am to 6pm in 30-minute increments
@@ -75,27 +70,6 @@ const generateTimeOptions = () => {
 
 const TIME_OPTIONS = generateTimeOptions();
 
-const DEFAULT_START_TIME = "09:00";
-const DEFAULT_END_TIME = "12:00";
-
-function getInitialSlots(
-	existingDates: Date[],
-	existingTimeSlots?: Record<string, string> | null,
-): DateTimeSlot[] {
-	return existingDates
-		.map((date) => {
-			const slot = existingTimeSlots?.[format(date, "yyyy-MM-dd")];
-			const [startTime = DEFAULT_START_TIME, endTime = DEFAULT_END_TIME] =
-				slot?.split("-") ?? [];
-			return {
-				date,
-				startTime,
-				endTime,
-			};
-		})
-		.sort((a, b) => a.date.getTime() - b.date.getTime());
-}
-
 export default function SiteVisitRequestDialog({
 	open,
 	onOpenChange,
@@ -103,35 +77,20 @@ export default function SiteVisitRequestDialog({
 	jobTitle,
 	jobLocation,
 	existingDates = [],
-	existingTimeSlots,
-	initialNotes,
 	loading = false,
-	title = "Request Site Visit",
-	description = "Select dates and preferred times you're available to inspect the site before submitting your bid.",
-	notesLabel = "Notes for Builder (optional)",
-	notesPlaceholder = "Any questions about site access...",
-	submitLabel = "Request Visit",
 }: SiteVisitRequestDialogProps) {
-	const [selectedSlots, setSelectedSlots] = useState<DateTimeSlot[]>(() =>
-		getInitialSlots(existingDates, existingTimeSlots),
+	const [selectedSlots, setSelectedSlots] = useState<DateTimeSlot[]>(
+		existingDates.map((d) => ({
+			date: d,
+			startTime: "09:00",
+			endTime: "12:00",
+		})),
 	);
-	const [notes, setNotes] = useState(initialNotes ?? "");
+	const [notes, setNotes] = useState("");
 	const [calendarOpen, setCalendarOpen] = useState(false);
-	const wasOpen = useRef(open);
-
-	useEffect(() => {
-		if (open && !wasOpen.current) {
-			setSelectedSlots(getInitialSlots(existingDates, existingTimeSlots));
-			setNotes(initialNotes ?? "");
-		}
-		wasOpen.current = open;
-	}, [open, existingDates, existingTimeSlots, initialNotes]);
 
 	const handleDateSelect = (date: Date | undefined) => {
 		if (!date) return;
-		// #region agent log
-		fetch('http://127.0.0.1:7245/ingest/111bf7d5-1afd-40bb-9c6e-53ee92e52510',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'1af01a'},body:JSON.stringify({sessionId:'1af01a',location:'SiteVisitRequestDialog.tsx:handleDateSelect',message:'Calendar selected date',data:{localY:date.getFullYear(),localM:date.getMonth(),localD:date.getDate(),formatted:format(date,'yyyy-MM-dd'),tzOffsetMin:date.getTimezoneOffset()},timestamp:Date.now(),hypothesisId:'H4'})}).catch(()=>{});
-		// #endregion
 
 		const dateExists = selectedSlots.some(
 			(slot) => slot.date.toDateString() === date.toDateString(),
@@ -145,14 +104,7 @@ export default function SiteVisitRequestDialog({
 			);
 		} else if (selectedSlots.length < 5) {
 			setSelectedSlots(
-				[
-					...selectedSlots,
-					{
-						date,
-						startTime: DEFAULT_START_TIME,
-						endTime: DEFAULT_END_TIME,
-					},
-				].sort(
+				[...selectedSlots, { date, startTime: "09:00", endTime: "12:00" }].sort(
 					(a, b) => a.date.getTime() - b.date.getTime(),
 				),
 			);
@@ -211,7 +163,7 @@ export default function SiteVisitRequestDialog({
 	const handleSubmit = async () => {
 		if (selectedSlots.length === 0) return;
 
-		// Create a mapping of date strings (YYYY-MM-DD, local) to time ranges
+		// Create a mapping of date strings to time ranges
 		const timeSlots: Record<string, string> = {};
 		selectedSlots.forEach((slot) => {
 			timeSlots[format(slot.date, "yyyy-MM-dd")] =
@@ -229,8 +181,14 @@ export default function SiteVisitRequestDialog({
 
 	const handleOpenChange = (newOpen: boolean) => {
 		if (!newOpen) {
-			setSelectedSlots(getInitialSlots(existingDates, existingTimeSlots));
-			setNotes(initialNotes ?? "");
+			setSelectedSlots(
+				existingDates.map((d) => ({
+					date: d,
+					startTime: "09:00",
+					endTime: "12:00",
+				})),
+			);
+			setNotes("");
 		}
 		onOpenChange(newOpen);
 	};
@@ -240,13 +198,15 @@ export default function SiteVisitRequestDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="sm:max-w-[500px]">
+			<DialogContent className="flex max-h-[90vh] flex-col sm:max-w-[500px]">
 				<DialogHeader>
-					<DialogTitle>{title}</DialogTitle>
-					<DialogDescription>{description}</DialogDescription>
+					<DialogTitle>Request Site Visit</DialogTitle>
+					<DialogDescription>
+						Select dates and preferred times you're available to visit the site.
+					</DialogDescription>
 				</DialogHeader>
 
-				<div className="space-y-4 py-4">
+				<div className="flex-1 space-y-4 overflow-y-auto py-4 pr-1">
 					<div className="rounded-lg bg-secondary/50 p-3">
 						<p className="font-medium text-sm">{jobTitle}</p>
 						<p className="mt-1 flex items-center gap-1 text-muted-foreground text-sm">
@@ -364,10 +324,10 @@ export default function SiteVisitRequestDialog({
 					)}
 
 					<div className="space-y-2">
-						<Label htmlFor="visit-notes">{notesLabel}</Label>
+						<Label htmlFor="visit-notes">Notes for Builder (optional)</Label>
 						<Textarea
 							id="visit-notes"
-							placeholder={notesPlaceholder}
+							placeholder="Any questions about site access..."
 							value={notes}
 							onChange={(e) => setNotes(e.target.value)}
 							rows={3}
@@ -375,7 +335,7 @@ export default function SiteVisitRequestDialog({
 					</div>
 				</div>
 
-				<DialogFooter>
+				<DialogFooter className="shrink-0">
 					<Button variant="outline" onClick={() => handleOpenChange(false)}>
 						Cancel
 					</Button>
@@ -383,7 +343,7 @@ export default function SiteVisitRequestDialog({
 						onClick={handleSubmit}
 						disabled={selectedSlots.length === 0 || loading}
 					>
-						{loading ? "Submitting..." : submitLabel}
+						{loading ? "Submitting..." : "Request Visit"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

@@ -58,7 +58,8 @@ export async function GET(req: NextRequest) {
 			.eq("id", jobId)
 			.maybeSingle();
 
-		const isBuilder = profile.role === "builder" && job?.builder_id === profile.id;
+		const isBuilder =
+			profile.role === "builder" && job?.builder_id === profile.id;
 
 		let isSubcontractor = false;
 		if (!isBuilder && profile.role === "subcontractor") {

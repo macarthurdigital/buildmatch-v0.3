@@ -22,7 +22,11 @@ export async function PATCH(
 		const budgetRaw = body.budget;
 		let budget: number | null = null;
 		if (budgetRaw !== null && budgetRaw !== undefined) {
-			if (typeof budgetRaw === "number" && Number.isFinite(budgetRaw) && budgetRaw >= 0) {
+			if (
+				typeof budgetRaw === "number" &&
+				Number.isFinite(budgetRaw) &&
+				budgetRaw >= 0
+			) {
 				budget = budgetRaw;
 			} else if (typeof budgetRaw === "string" && budgetRaw.trim() !== "") {
 				const n = Number(budgetRaw.replace(/,/g, "").trim());
@@ -30,7 +34,13 @@ export async function PATCH(
 			}
 		}
 		// Reject invalid values (e.g. negative or NaN from string)
-		if (body.hasOwnProperty("budget") && budget === null && budgetRaw !== null && budgetRaw !== undefined && budgetRaw !== "") {
+		if (
+			Object.hasOwn(body, "budget") &&
+			budget === null &&
+			budgetRaw !== null &&
+			budgetRaw !== undefined &&
+			budgetRaw !== ""
+		) {
 			return NextResponse.json(
 				{ error: "budget must be a non-negative number or null" },
 				{ status: 400 },

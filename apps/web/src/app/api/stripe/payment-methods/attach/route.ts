@@ -16,12 +16,9 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
-import {
-	getAuthenticatedUser,
-	getEmailFromRequest,
-} from "@/lib/stripe/auth";
+import { getAuthenticatedUser, getEmailFromRequest } from "@/lib/stripe/auth";
 import { ensureBuilderStripeCustomer } from "@/lib/stripe/ensure-builder-customer";
+import { stripe } from "@/lib/stripe/server";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -55,11 +52,13 @@ export async function POST(req: NextRequest) {
 		});
 
 		// Retrieve payment method details
-		const paymentMethod = await stripe.paymentMethods.retrieve(payment_method_id);
+		const paymentMethod =
+			await stripe.paymentMethods.retrieve(payment_method_id);
 
 		// Check if this is the first payment method
-		const { data: existingMethods } = await (admin
-			.from("payment_methods") as any)
+		const { data: existingMethods } = await (
+			admin.from("payment_methods") as any
+		)
 			.select("id")
 			.eq("profile_id", profile.id);
 
@@ -92,8 +91,9 @@ export async function POST(req: NextRequest) {
 				: null;
 
 		// Store payment method in database
-		const { data: storedMethod, error: insertError } = await (admin
-			.from("payment_methods") as any)
+		const { data: storedMethod, error: insertError } = await (
+			admin.from("payment_methods") as any
+		)
 			.insert({
 				profile_id: profile.id,
 				stripe_payment_method_id: payment_method_id,
@@ -124,12 +124,12 @@ export async function POST(req: NextRequest) {
 		// Update profile default_payment_method_id if this is default
 		// Store the Stripe payment method ID (consistent with set-default route and job page verification)
 		if (isDefault && storedMethod) {
-			await ((admin.from("profiles") as any)
-				.update({
+			await (
+				(admin.from("profiles") as any).update({
 					default_payment_method_id: payment_method_id,
 					updated_at: new Date().toISOString(),
-				} as Record<string, unknown>) as any)
-				.eq("id", profile.id);
+				} as Record<string, unknown>) as any
+			).eq("id", profile.id);
 		}
 
 		return NextResponse.json({

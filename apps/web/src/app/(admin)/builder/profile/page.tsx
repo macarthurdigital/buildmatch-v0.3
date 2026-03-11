@@ -1,50 +1,48 @@
 "use client";
-
 import {
 	Building,
-	Save,
-	User,
-	FileText,
-	Receipt,
 	CreditCard,
 	Crown,
 	Eye,
+	FileText,
+	ImageIcon,
+	Receipt,
+	Save,
+	Upload,
+	User,
+	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import PageHeader from "@/components/portal/PageHeader";
+import BuilderPremiumContent from "@/components/profile/BuilderPremiumContent";
+import CompanyDocumentsUploader from "@/components/profile/CompanyDocumentsUploader";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import PaymentMethodList from "@/components/stripe/PaymentMethodList";
-import CompanyDocumentsUploader from "@/components/profile/CompanyDocumentsUploader";
-import ProfileLogoUpload from "@/components/profile/ProfileLogoUpload";
-import BuilderPremiumContent from "@/components/profile/BuilderPremiumContent";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { useSiteManager } from "@/hooks/useSiteManager";
 import { useProfileRating } from "@/hooks/useProfileRating";
+import { useSiteManager } from "@/hooks/useSiteManager";
 import { supabase } from "@/integrations/supabase/client";
-
-type OwnerProfileDisplay = {
-	full_name: string;
-	email: string;
-	phone: string | null;
-	company_name: string | null;
-	abn: string | null;
-	bio: string | null;
-};
+import { validateFile } from "@/lib/fileValidation";
 
 export default function BuilderProfilePage() {
 	const { profile, user, refreshProfile } = useAuth();
 	const { isSiteManager, ownerProfileId } = useSiteManager();
+
 	const displayProfileId =
-		isSiteManager && ownerProfileId ? ownerProfileId : profile?.id ?? undefined;
+		isSiteManager && ownerProfileId ? ownerProfileId : profile?.id;
 	const profileRating = useProfileRating(displayProfileId);
 	const [saving, setSaving] = useState(false);
 
@@ -61,7 +59,27 @@ export default function BuilderProfilePage() {
 	const [paymentInstructions, setPaymentInstructions] = useState("");
 	const [companyLogoUrl, setCompanyLogoUrl] = useState("");
 	const [uploadingLogo, setUploadingLogo] = useState(false);
-	const [ownerProfile, setOwnerProfile] = useState<OwnerProfileDisplay | null>(null);
+	const [ownerProfile, setOwnerProfile] = useState<{
+		full_name: string;
+		email: string;
+		phone: string | null;
+		company_name: string | null;
+		abn: string | null;
+		bio: string | null;
+	} | null>(null);
+
+	useEffect(() => {
+		if (isSiteManager && ownerProfileId) {
+			fetchOwnerProfile();
+		} else if (profile) {
+			setFullName(profile.full_name);
+			setPhone(profile.phone || "");
+			setCompanyName(profile.company_name || "");
+			setAbn(profile.abn || "");
+			setBio(profile.bio || "");
+			fetchProfileDetails();
+		}
+	}, [profile, isSiteManager, ownerProfileId]);
 
 	const fetchOwnerProfile = async () => {
 		if (!ownerProfileId) return;
@@ -74,23 +92,21 @@ export default function BuilderProfilePage() {
 			.single();
 
 		if (data) {
-			const row = data as unknown as Record<string, unknown>;
-			setOwnerProfile({
-				full_name: (row.full_name as string) ?? "",
-				email: (row.email as string) ?? "",
-				phone: (row.phone as string) ?? null,
-				company_name: (row.company_name as string) ?? null,
-				abn: (row.abn as string) ?? null,
-				bio: (row.bio as string) ?? null,
-			});
-			setFullName((row.full_name as string) ?? "");
-			setPhone((row.phone as string) ?? "");
-			setCompanyName((row.company_name as string) ?? "");
-			setAbn((row.abn as string) ?? "");
-			setBio((row.bio as string) ?? "");
-			setCompanyDocuments((row.company_documents as string[]) ?? []);
-			setIsGstRegistered((row.is_gst_registered as boolean) ?? false);
-			setCompanyLogoUrl((row.company_logo_url as string) ?? "");
+			setOwnerProfile(data as typeof ownerProfile);
+			setFullName(data.full_name);
+			setPhone(data.phone || "");
+			setCompanyName(data.company_name || "");
+			setAbn(data.abn || "");
+			setBio(data.bio || "");
+			setCompanyDocuments(
+				(data as { company_documents?: string[] }).company_documents || [],
+			);
+			setIsGstRegistered(
+				(data as { is_gst_registered?: boolean }).is_gst_registered || false,
+			);
+			setCompanyLogoUrl(
+				(data as { company_logo_url?: string }).company_logo_url || "",
+			);
 		}
 	};
 
@@ -99,35 +115,75 @@ export default function BuilderProfilePage() {
 		const { data } = await supabase
 			.from("profiles")
 			.select(
-				"bio, company_documents, is_gst_registered, payment_bsb, payment_account_number, payment_account_name, payment_instructions, company_logo_url",
+				"company_documents, is_gst_registered, payment_bsb, payment_account_number, payment_account_name, payment_instructions, company_logo_url",
 			)
 			.eq("id", profile.id)
 			.single();
 
 		if (data) {
-			const row = data as unknown as Record<string, unknown>;
-			setBio((row.bio as string) ?? "");
-			setCompanyDocuments((row.company_documents as string[]) ?? []);
-			setIsGstRegistered((row.is_gst_registered as boolean) ?? false);
-			setPaymentBsb((row.payment_bsb as string) ?? "");
-			setPaymentAccountNumber((row.payment_account_number as string) ?? "");
-			setPaymentAccountName((row.payment_account_name as string) ?? "");
-			setPaymentInstructions((row.payment_instructions as string) ?? "");
-			setCompanyLogoUrl((row.company_logo_url as string) ?? "");
+			setCompanyDocuments(data.company_documents || []);
+			setIsGstRegistered(data.is_gst_registered || false);
+			setPaymentBsb((data as { payment_bsb?: string }).payment_bsb || "");
+			setPaymentAccountNumber(
+				(data as { payment_account_number?: string }).payment_account_number ||
+					"",
+			);
+			setPaymentAccountName(
+				(data as { payment_account_name?: string }).payment_account_name || "",
+			);
+			setPaymentInstructions(
+				(data as { payment_instructions?: string }).payment_instructions || "",
+			);
+			setCompanyLogoUrl(
+				(data as { company_logo_url?: string }).company_logo_url || "",
+			);
 		}
 	};
 
-	useEffect(() => {
-		if (isSiteManager && ownerProfileId) {
-			fetchOwnerProfile();
-		} else if (profile) {
-			setFullName(profile.full_name ?? "");
-			setPhone(profile.phone ?? "");
-			setCompanyName(profile.company_name ?? "");
-			setAbn(profile.abn ?? "");
-			fetchProfileDetails();
+	const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		if (!file || !user) return;
+
+		const validation = validateFile(file, "images");
+		if (!validation.valid) {
+			toast({
+				title: "Error",
+				description: validation.error || "Invalid file",
+				variant: "destructive",
+			});
+			return;
 		}
-	}, [profile, isSiteManager, ownerProfileId]);
+
+		setUploadingLogo(true);
+		try {
+			const fileExt = file.name.split(".").pop();
+			const filePath = `${user.id}/company-logo.${fileExt}`;
+
+			const { error: uploadError } = await supabase.storage
+				.from("builder-company-docs")
+				.upload(filePath, file, { upsert: true });
+
+			if (uploadError) throw uploadError;
+
+			const { data: urlData } = supabase.storage
+				.from("builder-company-docs")
+				.getPublicUrl(filePath);
+
+			setCompanyLogoUrl(urlData.publicUrl);
+			toast({
+				title: "Logo uploaded",
+				description: "Remember to save your profile",
+			});
+		} catch (error) {
+			toast({
+				title: "Error",
+				description: (error as Error).message,
+				variant: "destructive",
+			});
+		} finally {
+			setUploadingLogo(false);
+		}
+	};
 
 	const handleSave = async () => {
 		if (!profile) return;
@@ -149,17 +205,17 @@ export default function BuilderProfilePage() {
 					payment_account_name: paymentAccountName || null,
 					payment_instructions: paymentInstructions || null,
 					company_logo_url: companyLogoUrl || null,
-				} as Record<string, unknown>)
+				})
 				.eq("id", profile.id);
 
 			if (error) throw error;
 
 			await refreshProfile();
 			toast({ title: "Success", description: "Your profile has been updated" });
-		} catch (err: unknown) {
+		} catch (error) {
 			toast({
 				title: "Error",
-				description: err instanceof Error ? err.message : "An unknown error occurred",
+				description: (error as Error).message,
 				variant: "destructive",
 			});
 		} finally {
@@ -169,45 +225,47 @@ export default function BuilderProfilePage() {
 
 	return (
 		<div className="space-y-6">
-			<PageHeader
-				title={isSiteManager ? "Company Profile" : "My Profile"}
-				description={
-					isSiteManager ? (
-						<span className="flex items-center gap-1">
-							<Eye className="h-4 w-4" />
-							Logged in as{" "}
-							<span className="font-medium text-foreground">
-								{profile?.full_name ?? "you"}
-							</span>{" "}
-							— viewing company profile
-						</span>
-					) : (
-						"Manage your account details"
-					)
-				}
-				actions={
-					<div className="flex items-center gap-4">
-						{!profileRating.loading && displayProfileId && (
-							<ProfileRatingBadge
-								avgRating={profileRating.avgRating}
-								totalReviews={profileRating.totalReviews}
-								size="md"
-								profileId={displayProfileId}
-								profileName={fullName}
-							/>
-						)}
+			<div className="flex items-center justify-between">
+				<div className="flex items-center gap-4">
+					<div>
+						<h1 className="font-bold text-2xl text-foreground">
+							{isSiteManager ? "Company Profile" : "My Profile"}
+						</h1>
+						<p className="text-muted-foreground">
+							{isSiteManager ? (
+								<span className="flex items-center gap-1">
+									<Eye className="h-4 w-4" />
+									Logged in as{" "}
+									<span className="font-medium text-foreground">
+										{profile?.full_name}
+									</span>{" "}
+									— viewing company profile
+								</span>
+							) : (
+								"Manage your account details"
+							)}
+						</p>
 					</div>
-				}
-			/>
+					{!profileRating.loading && displayProfileId && (
+						<ProfileRatingBadge
+							avgRating={profileRating.avgRating}
+							totalReviews={profileRating.totalReviews}
+							size="md"
+							profileId={displayProfileId}
+							profileName={fullName}
+						/>
+					)}
+				</div>
+			</div>
 
 			<Tabs defaultValue="profile" className="space-y-6">
 				<TabsList>
 					<TabsTrigger value="profile">
-						<User className="h-4 w-4 mr-2" />
+						<User className="mr-2 h-4 w-4" />
 						Profile
 					</TabsTrigger>
 					<TabsTrigger value="subscription">
-						<Crown className="h-4 w-4 mr-2" />
+						<Crown className="mr-2 h-4 w-4" />
 						Subscription
 					</TabsTrigger>
 				</TabsList>
@@ -222,7 +280,7 @@ export default function BuilderProfilePage() {
 						</div>
 					)}
 
-					<div className="grid lg:grid-cols-2 gap-6">
+					<div className="grid gap-6 lg:grid-cols-2">
 						<Card>
 							<CardHeader>
 								<CardTitle className="flex items-center gap-2">
@@ -274,22 +332,60 @@ export default function BuilderProfilePage() {
 								</CardTitle>
 							</CardHeader>
 							<CardContent className="space-y-4">
-								<ProfileLogoUpload
-									value={companyLogoUrl}
-									onChange={setCompanyLogoUrl}
-									uploading={uploadingLogo}
-									onUploadingChange={setUploadingLogo}
-									userId={user?.id ?? ""}
-									profileId={profile?.id}
-									onPersistSuccess={refreshProfile}
-									label="Company Logo"
-									description={
-										!isSiteManager
-											? "This logo will appear on your client invoices and as your avatar"
-											: undefined
-									}
-									disabled={isSiteManager}
-								/>
+								<div className="space-y-2">
+									<Label>Company Logo</Label>
+									{!isSiteManager && (
+										<p className="text-muted-foreground text-xs">
+											This logo will appear on your client invoices
+										</p>
+									)}
+									<div className="flex items-center gap-4">
+										{companyLogoUrl ? (
+											<div className="relative">
+												<img
+													src={companyLogoUrl}
+													alt="Company logo"
+													className="h-16 w-16 rounded-lg border border-border bg-background object-contain"
+												/>
+												{!isSiteManager && (
+													<button
+														type="button"
+														onClick={() => setCompanyLogoUrl("")}
+														className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+													>
+														<X className="h-3 w-3" />
+													</button>
+												)}
+											</div>
+										) : (
+											<div className="flex h-16 w-16 items-center justify-center rounded-lg border-2 border-muted-foreground/30 border-dashed">
+												<ImageIcon className="h-6 w-6 text-muted-foreground/50" />
+											</div>
+										)}
+										{!isSiteManager && (
+											<label className="cursor-pointer">
+												<Button
+													variant="outline"
+													size="sm"
+													disabled={uploadingLogo}
+													asChild
+												>
+													<span>
+														<Upload className="mr-2 h-4 w-4" />
+														{uploadingLogo ? "Uploading..." : "Upload Logo"}
+													</span>
+												</Button>
+												<input
+													type="file"
+													className="hidden"
+													accept="image/png,image/jpeg,image/webp"
+													onChange={handleLogoUpload}
+												/>
+											</label>
+										)}
+									</div>
+								</div>
+
 								<div className="space-y-2">
 									<Label htmlFor="company">Company Name</Label>
 									<Input
@@ -312,15 +408,18 @@ export default function BuilderProfilePage() {
 									/>
 								</div>
 
-								<div className="pt-4 border-t">
+								<div className="border-t pt-4">
 									<div className="flex items-center justify-between">
 										<div className="space-y-0.5">
-											<Label htmlFor="gst-toggle" className="flex items-center gap-2">
+											<Label
+												htmlFor="gst-toggle"
+												className="flex items-center gap-2"
+											>
 												<Receipt className="h-4 w-4" />
 												GST Registered
 											</Label>
 											{!isSiteManager && (
-												<p className="text-xs text-muted-foreground">
+												<p className="text-muted-foreground text-xs">
 													Enable this to add 10% GST to your client invoices
 												</p>
 											)}
@@ -329,7 +428,7 @@ export default function BuilderProfilePage() {
 											{isGstRegistered && (
 												<Badge
 													variant="outline"
-													className="bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-400 dark:border-green-700"
+													className="border-green-300 bg-green-100 text-green-700"
 												>
 													Registered
 												</Badge>
@@ -366,8 +465,9 @@ export default function BuilderProfilePage() {
 									disabled={isSiteManager}
 								/>
 								{!isSiteManager && (
-									<p className="text-xs text-muted-foreground">
-										This information will be visible to subcontractors when they view your profile.
+									<p className="text-muted-foreground text-xs">
+										This information will be visible to subcontractors when they
+										view your profile.
 									</p>
 								)}
 							</div>
@@ -375,7 +475,7 @@ export default function BuilderProfilePage() {
 							{!isSiteManager && user && (
 								<div className="space-y-2">
 									<Label>Company Photos & Documents</Label>
-									<p className="text-xs text-muted-foreground mb-2">
+									<p className="mb-2 text-muted-foreground text-xs">
 										Upload photos of past projects, certifications, licenses, or
 										any other documents that showcase your company.
 									</p>
@@ -397,11 +497,12 @@ export default function BuilderProfilePage() {
 									<CreditCard className="h-5 w-5" /> Payment Details
 								</CardTitle>
 								<CardDescription>
-									These details will appear on your client invoices so clients know where to pay
+									These details will appear on your client invoices so clients
+									know where to pay
 								</CardDescription>
 							</CardHeader>
 							<CardContent className="space-y-4">
-								<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+								<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 									<div className="space-y-2">
 										<Label htmlFor="paymentAccountName">Account Name</Label>
 										<Input
@@ -442,8 +543,9 @@ export default function BuilderProfilePage() {
 										rows={2}
 										className="resize-none"
 									/>
-									<p className="text-xs text-muted-foreground">
-										Include PayID, payment terms, or any other instructions for your clients
+									<p className="text-muted-foreground text-xs">
+										Include PayID, payment terms, or any other instructions for
+										your clients
 									</p>
 								</div>
 							</CardContent>
@@ -455,9 +557,6 @@ export default function BuilderProfilePage() {
 					<BuilderPremiumContent />
 				</TabsContent>
 			</Tabs>
-
-			{/* Payment Methods for Milestone Payments */}
-			<PaymentMethodList />
 		</div>
 	);
 }

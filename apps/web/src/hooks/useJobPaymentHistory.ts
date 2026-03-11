@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { PaymentHistoryEntry } from "@/lib/types";
 import { logger } from "@/lib/logger";
+import type { PaymentHistoryEntry } from "@/lib/types";
 
-export function useJobPaymentHistory(
-	jobId: string | undefined,
-): { entries: PaymentHistoryEntry[]; loading: boolean } {
+export function useJobPaymentHistory(jobId: string | undefined): {
+	entries: PaymentHistoryEntry[];
+	loading: boolean;
+} {
 	const [entries, setEntries] = useState<PaymentHistoryEntry[]>([]);
 	const [loading, setLoading] = useState(true);
 
@@ -66,9 +67,7 @@ export function useJobPaymentHistory(
 					paid_at: string | null;
 				}[];
 
-				const milestoneById = new Map(
-					milestonesList.map((m) => [m.id, m]),
-				);
+				const milestoneById = new Map(milestonesList.map((m) => [m.id, m]));
 				const pisById = new Map(piList.map((p) => [p.id, p]));
 
 				const result: PaymentHistoryEntry[] = [];
@@ -104,8 +103,7 @@ export function useJobPaymentHistory(
 				}
 
 				result.sort(
-					(a, b) =>
-						new Date(b.date).getTime() - new Date(a.date).getTime(),
+					(a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
 				);
 
 				if (!cancelled) setEntries(result);

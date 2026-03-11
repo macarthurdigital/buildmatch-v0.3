@@ -26,25 +26,25 @@
  *   - 500: { error: "Webhook processing failed", details?: string }
  */
 
-import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { type NextRequest, NextResponse } from "next/server";
+import type Stripe from "stripe";
+import { ensureStripeInvoiceInDepot } from "@/lib/invoices/ensure-stripe-invoice-in-depot";
+import { stripe } from "@/lib/stripe/server";
+import {
+	handleSubscriptionDeleted,
+	handleSubscriptionUpdated,
+} from "@/lib/stripe/subscription-webhooks";
 import {
 	verifyWebhookSignature,
 	WEBHOOK_ACK_ONLY,
 	WEBHOOK_EVENTS,
 } from "@/lib/stripe/webhooks";
 import {
-	handleSubscriptionUpdated,
-	handleSubscriptionDeleted,
-} from "@/lib/stripe/subscription-webhooks";
-import { stripe } from "@/lib/stripe/server";
-import { sendTransactionalEmail } from "@/lib/transactional-email";
-import {
 	createFetchWithTimeout,
 	isSupabaseConnectionTimeout,
 } from "@/lib/supabase-api";
-import { ensureStripeInvoiceInDepot } from "@/lib/invoices/ensure-stripe-invoice-in-depot";
-import type Stripe from "stripe";
+import { sendTransactionalEmail } from "@/lib/transactional-email";
 
 const SUPABASE_URL =
 	process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -75,16 +75,11 @@ export async function POST(req: NextRequest) {
 			event = verifyWebhookSignature(body, signature);
 		} catch (error: any) {
 			console.error("Webhook signature verification failed:", error);
-			return NextResponse.json(
-				{ error: "Invalid signature" },
-				{ status: 400 },
-			);
+			return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
 		}
 
 		// Log every webhook so fixed vs hourly flows are visible in server logs
-		console.log(
-			`[Stripe webhook] ${event.type} (${event.id}) → processing`,
-		);
+		console.log(`[Stripe webhook] ${event.type} (${event.id}) → processing`);
 
 		const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 			auth: {
@@ -132,7 +127,10 @@ export async function POST(req: NextRequest) {
 				try {
 					await ensureStripeInvoiceInDepot(admin, paymentIntent.id);
 				} catch (e) {
-					console.error("[Stripe webhook] ensureStripeInvoiceInDepot failed:", e);
+					console.error(
+						"[Stripe webhook] ensureStripeInvoiceInDepot failed:",
+						e,
+					);
 					throw e;
 				}
 				break;
@@ -212,10 +210,7 @@ async function syncPaymentIntentStatus(
 		.eq("stripe_payment_intent_id", stripePaymentIntentId);
 }
 
-async function handlePaymentIntentSucceeded(
-	admin: any,
-	event: Stripe.Event,
-) {
+async function handlePaymentIntentSucceeded(admin: any, event: Stripe.Event) {
 	const paymentIntent = event.data.object as Stripe.PaymentIntent;
 
 	// Update payment intent status
@@ -416,7 +411,10 @@ async function resolvePaymentIntentIdFromDispute(
 async function notifyDisputeParties(
 	admin: any,
 	jobId: string,
-	emailType: "stripe_dispute_created" | "stripe_dispute_updated" | "stripe_dispute_closed",
+	emailType:
+		| "stripe_dispute_created"
+		| "stripe_dispute_updated"
+		| "stripe_dispute_closed",
 	title: string,
 	message: string,
 ) {
@@ -451,7 +449,13 @@ async function notifyDisputeParties(
 		subUserId = subProfile?.user_id ?? null;
 	}
 	const titleWithJob = `${title}${jobTitleSuffix}`;
-	const rows: { user_id: string; type: string; title: string; message: string; link: string | null }[] = [];
+	const rows: {
+		user_id: string;
+		type: string;
+		title: string;
+		message: string;
+		link: string | null;
+	}[] = [];
 	if (builderProfile?.user_id) {
 		rows.push({
 			user_id: builderProfile.user_id,
@@ -607,7 +611,7 @@ async function handleDisputeClosed(admin: any, event: Stripe.Event) {
 					updated_at: new Date().toISOString(),
 				})
 				.eq("id", paymentIntent.milestone_id);
-			}
+		}
 	}
 
 	await notifyDisputeParties(
@@ -661,18 +665,16 @@ async function handleChargeRefunded(admin: any, event: Stripe.Event) {
 	try {
 		const refunds = await stripe.refunds.list({ charge: charge.id });
 		for (const r of refunds.data) {
-			await admin
-				.from("refunds")
-				.upsert(
-					{
-						payment_intent_id: piRow.id,
-						stripe_refund_id: r.id,
-						amount: (r.amount ?? 0) / 100,
-						reason: r.reason ?? null,
-						updated_at: new Date().toISOString(),
-					},
-					{ onConflict: "stripe_refund_id" },
-				);
+			await admin.from("refunds").upsert(
+				{
+					payment_intent_id: piRow.id,
+					stripe_refund_id: r.id,
+					amount: (r.amount ?? 0) / 100,
+					reason: r.reason ?? null,
+					updated_at: new Date().toISOString(),
+				},
+				{ onConflict: "stripe_refund_id" },
+			);
 		}
 	} catch (e) {
 		console.warn("[webhook] charge.refunded: could not sync refunds table", e);

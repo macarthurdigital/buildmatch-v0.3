@@ -1,3 +1,4 @@
+"use client";
 import { Star, StarHalf } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";

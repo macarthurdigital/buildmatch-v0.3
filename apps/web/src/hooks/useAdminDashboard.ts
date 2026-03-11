@@ -1,13 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/hooks/useAuth";
-import { useSendEmail } from "@/hooks/useEmail";
-import { toast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
-import { getBidTotalAmount } from "@/lib/bid-utils";
-import { adminKeys } from "@/lib/query-keys";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
 	AdminStats,
 	BidData,
@@ -16,6 +9,13 @@ import type {
 	SubcontractorApplicationData,
 	UserData,
 } from "@/app/(admin)/admin/types";
+import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { useSendEmail } from "@/hooks/useEmail";
+import { supabase } from "@/integrations/supabase/client";
+import { getBidTotalAmount } from "@/lib/bid-utils";
+import { logger } from "@/lib/logger";
+import { adminKeys } from "@/lib/query-keys";
 
 async function fetchAdminProfiles() {
 	const { data, error } = await supabase
@@ -190,12 +190,19 @@ export function useAdminDashboard() {
 		const pendingBuilderApps =
 			builderApps.filter((b: any) => b.application_status === "pending")
 				.length ?? 0;
-		const builders = profilesData.filter((p: any) => p.role === "builder").length;
-		const subcontractors =
-			profilesData.filter((p: any) => p.role === "subcontractor").length;
-		const completedJobs = jobsData.filter((j) => j.status === "completed").length;
+		const builders = profilesData.filter(
+			(p: any) => p.role === "builder",
+		).length;
+		const subcontractors = profilesData.filter(
+			(p: any) => p.role === "subcontractor",
+		).length;
+		const completedJobs = jobsData.filter(
+			(j) => j.status === "completed",
+		).length;
 		const totalJobValue =
-			bidsData.filter((b) => b.status === "accepted").reduce((s, b) => s + getBidTotalAmount(b), 0) ?? 0;
+			bidsData
+				.filter((b) => b.status === "accepted")
+				.reduce((s, b) => s + getBidTotalAmount(b), 0) ?? 0;
 		return {
 			users: profilesData.length,
 			jobs: jobsData.length,

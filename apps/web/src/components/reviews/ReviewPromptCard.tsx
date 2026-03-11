@@ -1,3 +1,4 @@
+"use client";
 import { CheckCircle, Clock, Eye, EyeOff, Star } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -8,14 +9,11 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { BuilderProfileLink } from "@/components/profile/BuilderProfileLink";
-import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 interface ReviewPromptCardProps {
 	jobId: string;
 	jobTitle: string;
 	otherPartyName: string;
-	otherPartyProfileId?: string;
 	userType: "builder" | "subcontractor";
 	hasSubmittedReview: boolean;
 	isReviewVisible: boolean;
@@ -26,7 +24,6 @@ export default function ReviewPromptCard({
 	jobId,
 	jobTitle,
 	otherPartyName,
-	otherPartyProfileId,
 	userType,
 	hasSubmittedReview,
 	isReviewVisible,
@@ -34,24 +31,6 @@ export default function ReviewPromptCard({
 }: ReviewPromptCardProps) {
 	const reviewsPath =
 		userType === "builder" ? "/builder/reviews" : "/subcontractor/reviews";
-
-	const otherPartyLabel = otherPartyProfileId ? (
-		userType === "builder" ? (
-			<SubcontractorProfileLink
-				profileId={otherPartyProfileId}
-				displayName={otherPartyName}
-				className="font-medium"
-			/>
-		) : (
-			<BuilderProfileLink
-				profileId={otherPartyProfileId}
-				displayName={otherPartyName}
-				className="font-medium"
-			/>
-		)
-	) : (
-		<span className="font-medium">{otherPartyName}</span>
-	);
 
 	if (hasSubmittedReview && isReviewVisible) {
 		return (
@@ -68,7 +47,7 @@ export default function ReviewPromptCard({
 						<span>Both reviews are now visible</span>
 					</div>
 					<Button asChild variant="outline" size="sm" className="mt-3">
-						<Link href={reviewsPath as any}>View Reviews</Link>
+						<Link href={reviewsPath}>View Reviews</Link>
 					</Button>
 				</CardContent>
 			</Card>
@@ -81,7 +60,7 @@ export default function ReviewPromptCard({
 				<CardHeader className="pb-3">
 					<CardTitle className="flex items-center gap-2 text-amber-700 text-lg dark:text-amber-400">
 						<Clock className="h-5 w-5" />
-						Waiting for {otherPartyLabel}'s Review
+						Waiting for {otherPartyName}'s Review
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
@@ -92,7 +71,7 @@ export default function ReviewPromptCard({
 						</span>
 					</div>
 					<Button asChild variant="outline" size="sm" className="mt-3">
-						<Link href={reviewsPath as any}>View Your Reviews</Link>
+						<Link href={reviewsPath}>View Your Reviews</Link>
 					</Button>
 				</CardContent>
 			</Card>
@@ -107,7 +86,7 @@ export default function ReviewPromptCard({
 					Leave a Review
 				</CardTitle>
 				<CardDescription>
-					Share your experience working with {otherPartyLabel}
+					Share your experience working with {otherPartyName}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -116,7 +95,7 @@ export default function ReviewPromptCard({
 					(blind review system).
 				</p>
 				<Button asChild className="w-full bg-accent hover:bg-accent/90">
-					<Link href={reviewsPath as any}>
+					<Link href={reviewsPath}>
 						<Star className="mr-2 h-4 w-4" />
 						Leave Review Now
 					</Link>

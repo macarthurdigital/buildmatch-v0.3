@@ -70,7 +70,8 @@ export function Problems() {
 							</span>
 						</div>
 						<h2 className="mb-6 font-bold text-foreground text-xl sm:mb-8 sm:text-2xl md:text-3xl">
-							No more chasing. No more uncertainty. Just reliable trades, on demand.
+							No more chasing. No more uncertainty. Just reliable trades, on
+							demand.
 						</h2>
 
 						<ul className="space-y-3 sm:space-y-4">

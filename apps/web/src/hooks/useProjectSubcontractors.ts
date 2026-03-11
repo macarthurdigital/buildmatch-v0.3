@@ -35,7 +35,11 @@ async function fetchProjectSubcontractors(
 	if (bidsError) throw bidsError;
 	if (!bids?.length) return [];
 
-	const subIds = [...new Set(bids.map((b: { subcontractor_id: string }) => b.subcontractor_id))];
+	const subIds = [
+		...new Set(
+			bids.map((b: { subcontractor_id: string }) => b.subcontractor_id),
+		),
+	];
 	const { data: profiles, error: profilesError } = await supabase
 		.from("profiles")
 		.select("id, full_name, company_name")
@@ -45,10 +49,7 @@ async function fetchProjectSubcontractors(
 	return (profiles ?? []) as ProjectSubcontractor[];
 }
 
-export function useProjectSubcontractors(
-	projectId: string,
-	jobIds?: string[],
-) {
+export function useProjectSubcontractors(projectId: string, jobIds?: string[]) {
 	const query = useQuery({
 		queryKey: projectKeys.subcontractors(projectId),
 		queryFn: () => fetchProjectSubcontractors(projectId, jobIds),

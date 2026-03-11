@@ -6,8 +6,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +17,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 interface TenderInvitePreview {
 	id: string;
@@ -42,7 +42,7 @@ interface TenderInviteResponse {
 export default function TenderInvitePage() {
 	const params = useParams<{ token: string }>();
 	const token =
-		typeof params.token === "string" ? params.token : params.token?.[0] ?? "";
+		typeof params.token === "string" ? params.token : (params.token?.[0] ?? "");
 	const router = useRouter();
 	const { loading, profile, session, signOut, refreshProfile } = useAuth();
 
@@ -69,8 +69,12 @@ export default function TenderInvitePage() {
 
 			setInviteLoading(true);
 			try {
-				const res = await fetch(`/api/tender-invite/${encodeURIComponent(token)}`);
-				const data = (await res.json().catch(() => ({}))) as TenderInviteResponse;
+				const res = await fetch(
+					`/api/tender-invite/${encodeURIComponent(token)}`,
+				);
+				const data = (await res
+					.json()
+					.catch(() => ({}))) as TenderInviteResponse;
 
 				if (cancelled) return;
 
@@ -241,7 +245,9 @@ export default function TenderInvitePage() {
 					<CardHeader>
 						<div className="mb-3 flex items-center gap-2">
 							<Badge variant="secondary">Tender Invite</Badge>
-							<Badge variant={invite.status === "open" ? "default" : "secondary"}>
+							<Badge
+								variant={invite.status === "open" ? "default" : "secondary"}
+							>
 								{invite.status}
 							</Badge>
 						</div>
@@ -282,7 +288,9 @@ export default function TenderInvitePage() {
 							</div>
 						)}
 						<div className="flex flex-wrap gap-2 pt-2">
-							{invite.ndaRequired && <Badge variant="outline">NDA required</Badge>}
+							{invite.ndaRequired && (
+								<Badge variant="outline">NDA required</Badge>
+							)}
 							{invite.documentsVisibility === "after_interest" && (
 								<Badge variant="outline">Documents unlock after response</Badge>
 							)}
@@ -320,11 +328,16 @@ export default function TenderInvitePage() {
 						<CardHeader>
 							<CardTitle>Wrong account type</CardTitle>
 							<CardDescription>
-								This tender invite can only be claimed by a subcontractor account.
+								This tender invite can only be claimed by a subcontractor
+								account.
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-3">
-							<Button className="w-full" variant="outline" onClick={() => void signOut()}>
+							<Button
+								className="w-full"
+								variant="outline"
+								onClick={() => void signOut()}
+							>
 								Sign out
 							</Button>
 							<p className="text-center text-muted-foreground text-xs">
@@ -338,8 +351,8 @@ export default function TenderInvitePage() {
 						<CardHeader>
 							<CardTitle>Create your subcontractor account</CardTitle>
 							<CardDescription>
-								Claim this invite and go directly to the tender once your account
-								is created.
+								Claim this invite and go directly to the tender once your
+								account is created.
 							</CardDescription>
 						</CardHeader>
 						<CardContent>
@@ -398,7 +411,11 @@ export default function TenderInvitePage() {
 										required
 									/>
 								</div>
-								<Button className="w-full" type="submit" disabled={creatingAccount}>
+								<Button
+									className="w-full"
+									type="submit"
+									disabled={creatingAccount}
+								>
 									{creatingAccount ? (
 										<>
 											<Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -412,7 +429,12 @@ export default function TenderInvitePage() {
 									Already have an account? Log in, then reopen this invite link
 									to claim the tender.
 								</p>
-								<Button className="w-full" type="button" variant="outline" asChild>
+								<Button
+									className="w-full"
+									type="button"
+									variant="outline"
+									asChild
+								>
 									<Link href="/login">Go to Login</Link>
 								</Button>
 							</form>

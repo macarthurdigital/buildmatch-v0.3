@@ -38,9 +38,7 @@ export function useUpcomingCapacity(): {
 			const today = new Date().toISOString().slice(0, 10);
 			const { data, error: err } = await supabase
 				.from("subcontractor_capacity")
-				.select(
-					"*, profile:profiles(full_name, company_name)",
-				)
+				.select("*, profile:profiles(full_name, company_name)")
 				.gte("end_date", today)
 				.order("start_date", { ascending: true })
 				.limit(LIMIT);

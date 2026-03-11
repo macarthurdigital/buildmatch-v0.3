@@ -3,7 +3,7 @@
  * Use this for browser-based Stripe Elements
  */
 
-import { loadStripe, Stripe as StripeType } from "@stripe/stripe-js";
+import { loadStripe, type Stripe as StripeType } from "@stripe/stripe-js";
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 

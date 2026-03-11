@@ -86,12 +86,19 @@ export async function GET(
 
 		// Enrich with payment label and requester name
 		const paymentIntentIds = [
-			...new Set((requests ?? []).map((r: { payment_intent_id: string }) => r.payment_intent_id)),
+			...new Set(
+				(requests ?? []).map(
+					(r: { payment_intent_id: string }) => r.payment_intent_id,
+				),
+			),
 		];
 		const requesterIds = [
 			...new Set(
 				(requests ?? [])
-					.map((r: { requested_by_profile_id?: string }) => r.requested_by_profile_id)
+					.map(
+						(r: { requested_by_profile_id?: string }) =>
+							r.requested_by_profile_id,
+					)
 					.filter(Boolean),
 			),
 		];
@@ -104,14 +111,14 @@ export async function GET(
 						.in("id", paymentIntentIds)
 				: Promise.resolve({ data: [] }),
 			requesterIds.length > 0
-				? admin
-						.from("profiles")
-						.select("id, full_name")
-						.in("id", requesterIds)
+				? admin.from("profiles").select("id, full_name").in("id", requesterIds)
 				: Promise.resolve({ data: [] }),
 		]);
 
-		const pis = (piRows.data ?? []) as { id: string; milestone_id: string | null }[];
+		const pis = (piRows.data ?? []) as {
+			id: string;
+			milestone_id: string | null;
+		}[];
 		const milestones =
 			pis.length > 0
 				? await admin
@@ -123,14 +130,17 @@ export async function GET(
 						)
 				: { data: [] };
 		const milestoneMap = new Map(
-			(milestones.data ?? []).map((m: { id: string; title: string }) => [m.id, m.title]),
+			(milestones.data ?? []).map((m: { id: string; title: string }) => [
+				m.id,
+				m.title,
+			]),
 		);
 		const piToLabel = new Map<string, string>();
 		for (const p of pis) {
 			piToLabel.set(
 				p.id,
 				p.milestone_id
-					? milestoneMap.get(p.milestone_id) ?? "Milestone payment"
+					? (milestoneMap.get(p.milestone_id) ?? "Milestone payment")
 					: "Timesheet payment",
 			);
 		}
@@ -145,7 +155,8 @@ export async function GET(
 			...r,
 			payment_label: piToLabel.get(r.payment_intent_id as string) ?? "Payment",
 			requested_by_name: r.requested_by_profile_id
-				? profileMap.get(r.requested_by_profile_id as string) ?? "Subcontractor"
+				? (profileMap.get(r.requested_by_profile_id as string) ??
+					"Subcontractor")
 				: "Subcontractor",
 		}));
 

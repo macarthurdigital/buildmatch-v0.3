@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 /**
  * When Supabase redirects to the site root with hash errors (e.g. expired reset link),
@@ -23,7 +23,11 @@ export function AuthHashErrorRedirect() {
 			errorCode === "otp_expired" ||
 			/expired|invalid/i.test(errorDesc);
 		if (isExpiredOrInvalid) {
-			window.history.replaceState(null, "", window.location.pathname + window.location.search);
+			window.history.replaceState(
+				null,
+				"",
+				window.location.pathname + window.location.search,
+			);
 			router.replace("/forgot-password?expired=1");
 		}
 	}, [router]);

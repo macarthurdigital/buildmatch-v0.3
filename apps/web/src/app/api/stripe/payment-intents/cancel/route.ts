@@ -16,9 +16,9 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { canCancelPaymentIntent } from "@/lib/stripe/payment-intents";
+import { stripe } from "@/lib/stripe/server";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -70,9 +70,8 @@ export async function POST(req: NextRequest) {
 		}
 
 		// Cancel payment intent in Stripe
-		const canceledIntent = await stripe.paymentIntents.cancel(
-			payment_intent_id,
-		);
+		const canceledIntent =
+			await stripe.paymentIntents.cancel(payment_intent_id);
 
 		// Update payment intent status in database
 		await admin

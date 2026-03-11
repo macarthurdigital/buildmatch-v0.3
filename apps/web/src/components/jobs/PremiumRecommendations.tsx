@@ -1,7 +1,16 @@
 "use client";
-import { Briefcase, Crown, MessageSquare, Star } from "lucide-react";
+
+import {
+	Briefcase,
+	Check,
+	Crown,
+	MessageSquare,
+	Send,
+	Star,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +24,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useStartConversation } from "@/hooks/useChat";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import {
+	createNotification,
+	getUserIdFromProfileId,
+} from "@/lib/notifications";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
 
 interface PremiumSubcontractor {
@@ -41,6 +54,8 @@ export default function PremiumRecommendations({
 		PremiumSubcontractor[]
 	>([]);
 	const [loading, setLoading] = useState(true);
+	const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
+	const [invitingId, setInvitingId] = useState<string | null>(null);
 	const { startConversation } = useStartConversation();
 	const router = useRouter();
 
@@ -71,6 +86,48 @@ export default function PremiumRecommendations({
 		const conversationId = await startConversation(profileId, jobId);
 		if (conversationId) {
 			router.push(`/builder/messages?conversation=${conversationId}`);
+		}
+	};
+
+	const handleInvite = async (profileId: string) => {
+		try {
+			setInvitingId(profileId);
+
+			// Insert job invite
+			const { error } = await supabase.from("job_invites").insert({
+				job_id: jobId,
+				subcontractor_id: profileId,
+			});
+
+			if (error) {
+				if (error.code === "23505") {
+					toast.info("Already invited");
+					setInvitedIds((prev) => new Set(prev).add(profileId));
+					return;
+				}
+				throw error;
+			}
+
+			setInvitedIds((prev) => new Set(prev).add(profileId));
+			toast.success("Invitation sent!");
+
+			// Send notification
+			const userId = await getUserIdFromProfileId(profileId);
+			if (userId) {
+				await createNotification({
+					userId,
+					type: "private_job_invite",
+					title: "🔒 Job Invitation!",
+					message: `You've been invited to bid on a job matching your trade.`,
+					link: `/subcontractor/jobs/${jobId}`,
+					jobId,
+				});
+			}
+		} catch (error) {
+			logger.error("Error sending invitation:", error);
+			toast.error("Failed to send invitation");
+		} finally {
+			setInvitingId(null);
 		}
 	};
 
@@ -169,15 +226,36 @@ export default function PremiumRecommendations({
 								)}
 							</div>
 						</div>
-						<Button
-							size="sm"
-							variant="outline"
-							onClick={() => handleContact(sub.profile_id)}
-							className="shrink-0"
-						>
-							<MessageSquare className="mr-1 h-4 w-4" />
-							Message
-						</Button>
+						<div className="flex shrink-0 gap-2">
+							{invitedIds.has(sub.profile_id) ? (
+								<Button
+									size="sm"
+									variant="ghost"
+									disabled
+									className="text-success"
+								>
+									<Check className="mr-1 h-4 w-4" />
+									Invited
+								</Button>
+							) : (
+								<Button
+									size="sm"
+									variant="default"
+									onClick={() => handleInvite(sub.profile_id)}
+									disabled={invitingId === sub.profile_id}
+								>
+									<Send className="mr-1 h-4 w-4" />
+									{invitingId === sub.profile_id ? "Sending..." : "Invite"}
+								</Button>
+							)}
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => handleContact(sub.profile_id)}
+							>
+								<MessageSquare className="h-4 w-4" />
+							</Button>
+						</div>
 					</div>
 				))}
 				<p className="pt-2 text-center text-muted-foreground text-xs">

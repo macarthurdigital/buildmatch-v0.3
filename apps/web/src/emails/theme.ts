@@ -18,47 +18,49 @@
  */
 
 export const emailTheme = {
-  /** Header bar background (default / neutral variant) */
-  primary: "#1e2736",
+	/** Header bar background (default / neutral variant) */
+	primary: "#1e2736",
 
-  /** Header bar — success variant (teal, matches app accent) */
-  success: "#1a6b52",
+	/** Header bar — success variant (teal, matches app accent) */
+	success: "#1a6b52",
 
-  /** Header bar — warning variant */
-  warning: "#78400d",
+	/** Header bar — warning variant */
+	warning: "#78400d",
 
-  /** CTA button — default and success variants */
-  accent: "#2d9d78",
+	/** CTA button — default and success variants */
+	accent: "#2d9d78",
 
-  /** CTA button — warning variant */
-  accentWarning: "#d97706",
+	/** CTA button — warning variant */
+	accentWarning: "#d97706",
 
-  /** Page background (wraps the card) */
-  bodyBg: "#f1f5f9",
+	/** Page background (wraps the card) */
+	bodyBg: "#f1f5f9",
 
-  /** Card / email body background */
-  card: "#ffffff",
+	/** Card / email body background */
+	card: "#ffffff",
 
-  /** Summary / info block background */
-  infoBlock: "#f8fafc",
+	/** Summary / info block background */
+	infoBlock: "#f8fafc",
 
-  /** Primary heading color */
-  heading: "#0f172a",
+	/** Primary heading color */
+	heading: "#0f172a",
 
-  /** Main body copy color */
-  text: "#475569",
+	/** Main body copy color */
+	text: "#475569",
 
-  /** Footer / helper text */
-  muted: "#64748b",
+	/** Footer / helper text */
+	muted: "#64748b",
 
-  /** Divider / border */
-  border: "#e2e8f0",
+	/** Divider / border */
+	border: "#e2e8f0",
 
-  /** Font stack — matches app --font-sans */
-  fontFamily: "'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+	/** Font stack — matches app --font-sans */
+	fontFamily:
+		"'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
 
-  /** Inter Google Fonts URL (same as app) */
-  interFontUrl: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+	/** Inter Google Fonts URL (same as app) */
+	interFontUrl:
+		"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
 } as const;
 
 export type EmailTheme = typeof emailTheme;

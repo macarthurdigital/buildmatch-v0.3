@@ -5,8 +5,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getProjectAndAssertBudgetAccess } from "../../lib/assert-budget-access";
 import type { ProjectBudgetItem } from "@/lib/types";
+import { getProjectAndAssertBudgetAccess } from "../../lib/assert-budget-access";
 
 export async function PATCH(
 	req: NextRequest,
@@ -22,12 +22,20 @@ export async function PATCH(
 		const body = await req.json().catch(() => ({}));
 		const updates: Record<string, unknown> = {};
 		if (typeof body.cost_code === "string") updates.cost_code = body.cost_code;
-		if (typeof body.description === "string") updates.description = body.description;
-		if (typeof body.notes === "string" || body.notes === null) updates.notes = body.notes;
-		if (typeof body.sort_order === "number" && Number.isFinite(body.sort_order)) {
+		if (typeof body.description === "string")
+			updates.description = body.description;
+		if (typeof body.notes === "string" || body.notes === null)
+			updates.notes = body.notes;
+		if (
+			typeof body.sort_order === "number" &&
+			Number.isFinite(body.sort_order)
+		) {
 			updates.sort_order = body.sort_order;
 		}
-		if (typeof body.budgeted_amount === "number" && Number.isFinite(body.budgeted_amount)) {
+		if (
+			typeof body.budgeted_amount === "number" &&
+			Number.isFinite(body.budgeted_amount)
+		) {
 			updates.budgeted_amount = body.budgeted_amount;
 		}
 		if (Object.keys(updates).length === 0) {
@@ -44,9 +52,17 @@ export async function PATCH(
 				.eq("id", itemId)
 				.eq("project_id", projectId)
 				.maybeSingle();
-			if (existing && (existing as { budgeted_amount: number }).budgeted_amount !== updates.budgeted_amount) {
-				const previous_amount = (existing as { budgeted_amount: number }).budgeted_amount;
-				const reason = typeof body.modification_reason === "string" ? body.modification_reason : null;
+			if (
+				existing &&
+				(existing as { budgeted_amount: number }).budgeted_amount !==
+					updates.budgeted_amount
+			) {
+				const previous_amount = (existing as { budgeted_amount: number })
+					.budgeted_amount;
+				const reason =
+					typeof body.modification_reason === "string"
+						? body.modification_reason
+						: null;
 				await admin.from("project_budget_modifications").insert({
 					item_id: itemId,
 					project_id: projectId,

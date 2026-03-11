@@ -3,8 +3,8 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { sendTransactionalEmail } from "@/lib/email-server";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 interface ClaimBody {
 	claimToken: string;
@@ -48,7 +48,10 @@ export async function POST(req: NextRequest) {
 		}
 		if (invite.status !== "pending") {
 			return NextResponse.json(
-				{ success: false, error: "This invite has already been used or is no longer valid" },
+				{
+					success: false,
+					error: "This invite has already been used or is no longer valid",
+				},
 				{ status: 400 },
 			);
 		}
@@ -64,17 +67,20 @@ export async function POST(req: NextRequest) {
 		}
 
 		const invitedEmail =
-			typeof invite.invited_email === "string" ? invite.invited_email.trim().toLowerCase() : "";
+			typeof invite.invited_email === "string"
+				? invite.invited_email.trim().toLowerCase()
+				: "";
 
-		const { data: authData, error: authError } = await admin.auth.admin.createUser({
-			email: invitedEmail,
-			password,
-			email_confirm: true,
-			user_metadata: {
-				full_name: fullName,
-				role: "subcontractor",
-			},
-		});
+		const { data: authData, error: authError } =
+			await admin.auth.admin.createUser({
+				email: invitedEmail,
+				password,
+				email_confirm: true,
+				user_metadata: {
+					full_name: fullName,
+					role: "subcontractor",
+				},
+			});
 
 		if (authError) {
 			console.error("Auth user creation error:", authError);
@@ -106,12 +112,14 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		const { error: membershipError } = await admin.from("sub_company_memberships").insert({
-			company_id: invite.company_id,
-			profile_id: profileData.id,
-			role: invite.role,
-			status: "active",
-		});
+		const { error: membershipError } = await admin
+			.from("sub_company_memberships")
+			.insert({
+				company_id: invite.company_id,
+				profile_id: profileData.id,
+				role: invite.role,
+				status: "active",
+			});
 
 		if (membershipError) {
 			console.error("Membership insert error:", membershipError);

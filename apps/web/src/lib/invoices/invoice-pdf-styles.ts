@@ -71,8 +71,8 @@ export const invoicePdfSpacing = {
 /** For pdf-lib: convert hex to rgb 0–1 */
 export function hexToRgb(hex: string): { r: number; g: number; b: number } {
 	const n = hex.replace("#", "");
-	const r = parseInt(n.slice(0, 2), 16) / 255;
-	const g = parseInt(n.slice(2, 4), 16) / 255;
-	const b = parseInt(n.slice(4, 6), 16) / 255;
+	const r = Number.parseInt(n.slice(0, 2), 16) / 255;
+	const g = Number.parseInt(n.slice(2, 4), 16) / 255;
+	const b = Number.parseInt(n.slice(4, 6), 16) / 255;
 	return { r, g, b };
 }

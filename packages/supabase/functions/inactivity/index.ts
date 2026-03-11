@@ -26,7 +26,11 @@ serve(async (req) => {
 	try {
 		const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 		const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-		const siteUrl = (Deno.env.get("SITE_URL") || Deno.env.get("NEXT_PUBLIC_SITE_URL") || "http://localhost:3000").replace(/\/$/, "");
+		const siteUrl = (
+			Deno.env.get("SITE_URL") ||
+			Deno.env.get("NEXT_PUBLIC_SITE_URL") ||
+			"http://localhost:3000"
+		).replace(/\/$/, "");
 		const internalEmailSecret = Deno.env.get("INTERNAL_EMAIL_SECRET");
 
 		const supabaseAdmin = createClient(supabaseUrl, serviceKey);
@@ -254,7 +258,11 @@ serve(async (req) => {
 					});
 					if (!res.ok) {
 						const err = await res.text();
-						console.error("[inactivity] Email send failed (best-effort):", res.status, err);
+						console.error(
+							"[inactivity] Email send failed (best-effort):",
+							res.status,
+							err,
+						);
 					}
 				} catch (e) {
 					console.error("[inactivity] Email send failed (best-effort):", e);

@@ -1,11 +1,5 @@
 import { format } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
-import {
-	Accordion,
-	AccordionContent,
-	AccordionItem,
-	AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -114,127 +108,62 @@ export default function InactivityStrikesTab() {
 							No active strikes.
 						</div>
 					) : (
-						<>
-							{/* Accordion view for small screens */}
-							<div className="min-w-0 md:hidden">
-								<Accordion type="single" collapsible className="w-full rounded-md border">
-									{strikes.map((s) => {
-										const count = counts.get(s.profile_id) || 0;
-										return (
-											<AccordionItem key={s.id} value={s.id}>
-												<AccordionTrigger className="min-w-0 px-4">
-													<div className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
-														<span className="truncate font-medium">
-															{s.profile?.full_name || s.profile_id}
-														</span>
-														<Badge
-															variant={count >= 3 ? "destructive" : "outline"}
-															className="shrink-0"
-														>
-															{count}
-														</Badge>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>User</TableHead>
+									<TableHead>Role</TableHead>
+									<TableHead>Strike count</TableHead>
+									<TableHead>Job</TableHead>
+									<TableHead>Created</TableHead>
+									<TableHead className="text-right">Actions</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{strikes.map((s) => {
+									const count = counts.get(s.profile_id) || 0;
+									return (
+										<TableRow key={s.id}>
+											<TableCell>
+												<div className="font-medium">
+													{s.profile?.full_name || s.profile_id}
+												</div>
+												{s.profile?.company_name ? (
+													<div className="text-muted-foreground text-xs">
+														{s.profile.company_name}
 													</div>
-												</AccordionTrigger>
-												<AccordionContent className="px-4 pb-4">
-													<div className="space-y-2 text-sm">
-														{s.profile?.company_name && (
-															<div className="text-muted-foreground text-xs">
-																{s.profile.company_name}
-															</div>
-														)}
-														<div>
-															<span className="text-muted-foreground">Role:</span>{" "}
-															<Badge variant="secondary">
-																{s.profile?.role || "—"}
-															</Badge>
-														</div>
-														<div>
-															<span className="text-muted-foreground">Job:</span>{" "}
-															<span className="truncate">
-																{s.job?.title || "—"}
-															</span>
-														</div>
-														<div>
-															<span className="text-muted-foreground">Created:</span>{" "}
-															{format(new Date(s.created_at), "dd MMM yyyy")}
-														</div>
-														<div className="pt-2">
-															<Button
-																size="sm"
-																variant="outline"
-																onClick={() => removeStrike(s.id)}
-															>
-																Remove
-															</Button>
-														</div>
-													</div>
-												</AccordionContent>
-											</AccordionItem>
-										);
-									})}
-								</Accordion>
-							</div>
-
-							{/* Table view for medium screens and up */}
-							<div className="hidden overflow-x-auto rounded-md border md:block">
-								<Table>
-									<TableHeader>
-										<TableRow>
-											<TableHead>User</TableHead>
-											<TableHead>Role</TableHead>
-											<TableHead>Strike count</TableHead>
-											<TableHead>Job</TableHead>
-											<TableHead>Created</TableHead>
-											<TableHead className="text-right">Actions</TableHead>
+												) : null}
+											</TableCell>
+											<TableCell>
+												<Badge variant="secondary">
+													{s.profile?.role || "—"}
+												</Badge>
+											</TableCell>
+											<TableCell>
+												<Badge variant={count >= 3 ? "destructive" : "outline"}>
+													{count}
+												</Badge>
+											</TableCell>
+											<TableCell className="max-w-[260px] truncate">
+												{s.job?.title || "—"}
+											</TableCell>
+											<TableCell>
+												{format(new Date(s.created_at), "dd MMM yyyy")}
+											</TableCell>
+											<TableCell className="text-right">
+												<Button
+													size="sm"
+													variant="outline"
+													onClick={() => removeStrike(s.id)}
+												>
+													Remove
+												</Button>
+											</TableCell>
 										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{strikes.map((s) => {
-											const count = counts.get(s.profile_id) || 0;
-											return (
-												<TableRow key={s.id}>
-													<TableCell>
-														<div className="font-medium">
-															{s.profile?.full_name || s.profile_id}
-														</div>
-														{s.profile?.company_name ? (
-															<div className="text-muted-foreground text-xs">
-																{s.profile.company_name}
-															</div>
-														) : null}
-													</TableCell>
-													<TableCell>
-														<Badge variant="secondary">
-															{s.profile?.role || "—"}
-														</Badge>
-													</TableCell>
-													<TableCell>
-														<Badge variant={count >= 3 ? "destructive" : "outline"}>
-															{count}
-														</Badge>
-													</TableCell>
-													<TableCell className="max-w-[260px] truncate">
-														{s.job?.title || "—"}
-													</TableCell>
-													<TableCell>
-														{format(new Date(s.created_at), "dd MMM yyyy")}
-													</TableCell>
-													<TableCell className="text-right">
-														<Button
-															size="sm"
-															variant="outline"
-															onClick={() => removeStrike(s.id)}
-														>
-															Remove
-														</Button>
-													</TableCell>
-												</TableRow>
-											);
-										})}
-									</TableBody>
-								</Table>
-							</div>
-						</>
+									);
+								})}
+							</TableBody>
+						</Table>
 					)}
 				</CardContent>
 			</Card>

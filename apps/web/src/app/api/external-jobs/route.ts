@@ -63,10 +63,7 @@ export async function POST(req: NextRequest) {
 		const body = await req.json().catch(() => ({}));
 		const title = body?.title;
 		if (!title || typeof title !== "string" || title.trim().length === 0) {
-			return NextResponse.json(
-				{ error: "title is required" },
-				{ status: 400 },
-			);
+			return NextResponse.json({ error: "title is required" }, { status: 400 });
 		}
 
 		const insert: Record<string, unknown> = {
@@ -77,10 +74,24 @@ export async function POST(req: NextRequest) {
 		};
 
 		for (const key of POST_BODY_KEYS) {
-			if (key === "title" || key === "subcontractor_id" || key === "pricing_type" || key === "status") continue;
+			if (
+				key === "title" ||
+				key === "subcontractor_id" ||
+				key === "pricing_type" ||
+				key === "status"
+			)
+				continue;
 			const v = body[key];
 			if (v === undefined || v === null) continue;
-			if (key === "client_name" || key === "client_company" || key === "client_email" || key === "client_phone" || key === "client_address" || key === "location" || key === "notes") {
+			if (
+				key === "client_name" ||
+				key === "client_company" ||
+				key === "client_email" ||
+				key === "client_phone" ||
+				key === "client_address" ||
+				key === "location" ||
+				key === "notes"
+			) {
 				insert[key] = typeof v === "string" ? v : String(v);
 			} else if (key === "trade_type") {
 				insert[key] = typeof v === "string" ? v : null;

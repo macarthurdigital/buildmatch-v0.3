@@ -11,7 +11,6 @@ import {
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { logger } from "@/lib/logger";
 
 interface AnalyticsData {
@@ -27,8 +26,6 @@ interface AnalyticsData {
 	totalJobValue: number;
 	completedJobValue: number;
 	monthlySubscriptionRevenue: number;
-	/** Platform fee revenue from succeeded payments (all time), in dollars */
-	platformRevenueDollars: number;
 	// Trends (last 30 days)
 	newUsersThisMonth: number;
 	newJobsThisMonth: number;
@@ -41,31 +38,14 @@ interface AnalyticsData {
 export default function PlatformAnalyticsTab() {
 	const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
 	const [loading, setLoading] = useState(true);
-	const { session } = useAuth();
 
 	useEffect(() => {
 		fetchAnalytics();
-	}, [session?.access_token]);
+	}, []);
 
 	const fetchAnalytics = async () => {
 		try {
 			const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-
-			// Platform revenue from API (admin-only; requires auth header)
-			let platformRevenueDollars = 0;
-			if (session?.access_token) {
-				try {
-					const res = await fetch("/api/admin/analytics/platform-revenue", {
-						headers: { Authorization: `Bearer ${session.access_token}` },
-					});
-					if (res.ok) {
-						const data = await res.json();
-						platformRevenueDollars = Number(data.totalPlatformFeeDollars ?? 0);
-					}
-				} catch (e) {
-					logger.warn("Failed to fetch platform revenue:", e);
-				}
-			}
 
 			// Fetch all data in parallel
 			const [
@@ -172,7 +152,6 @@ export default function PlatformAnalyticsTab() {
 				totalJobValue,
 				completedJobValue,
 				monthlySubscriptionRevenue: monthlyRevenue,
-				platformRevenueDollars,
 				newUsersThisMonth,
 				newJobsThisMonth,
 				newBidsThisMonth,
@@ -269,23 +248,6 @@ export default function PlatformAnalyticsTab() {
 						</p>
 					</CardContent>
 				</Card>
-
-				<Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-500/5">
-					<CardHeader className="pb-2">
-						<CardTitle className="flex items-center gap-2 font-medium text-muted-foreground text-sm">
-							<DollarSign className="h-4 w-4" />
-							Platform Revenue
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="font-bold text-3xl">
-							${analytics.platformRevenueDollars.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-						</div>
-						<p className="mt-1 text-muted-foreground text-xs">
-							From payment fees (all time)
-						</p>
-					</CardContent>
-				</Card>
 			</div>
 
 			{/* Detailed Stats */}
@@ -379,12 +341,6 @@ export default function PlatformAnalyticsTab() {
 							<span className="text-muted-foreground">Completed value</span>
 							<span className="font-bold text-green-600">
 								${analytics.completedJobValue.toLocaleString()}
-							</span>
-						</div>
-						<div className="flex items-center justify-between">
-							<span className="text-muted-foreground">Platform revenue (fees)</span>
-							<span className="font-bold">
-								${analytics.platformRevenueDollars.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
 							</span>
 						</div>
 						<div className="border-t pt-2">

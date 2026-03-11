@@ -3,7 +3,7 @@
  * Supports polling for async payment status updates (e.g., bank transfers)
  */
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
@@ -116,10 +116,7 @@ export function usePaymentIntent(
 			const interval = setInterval(() => {
 				if (options.stopOnTerminal) {
 					const status = paymentIntentStatusRef.current;
-					if (
-						status === "succeeded" ||
-						status === "canceled"
-					) {
+					if (status === "succeeded" || status === "canceled") {
 						return;
 					}
 				}
@@ -128,7 +125,13 @@ export function usePaymentIntent(
 
 			return () => clearInterval(interval);
 		}
-	}, [milestoneId, fetchPaymentIntent, options?.polling, options?.pollInterval, options?.stopOnTerminal]);
+	}, [
+		milestoneId,
+		fetchPaymentIntent,
+		options?.polling,
+		options?.pollInterval,
+		options?.stopOnTerminal,
+	]);
 
 	return {
 		paymentIntent,

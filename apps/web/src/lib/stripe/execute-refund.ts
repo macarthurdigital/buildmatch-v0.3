@@ -44,7 +44,9 @@ async function getPaymentIntentRow(
 	if (params.stripe_payment_intent_id) {
 		const { data } = await admin
 			.from("payment_intents")
-			.select("id, stripe_payment_intent_id, status, amount, milestone_id, job_id")
+			.select(
+				"id, stripe_payment_intent_id, status, amount, milestone_id, job_id",
+			)
 			.eq("stripe_payment_intent_id", params.stripe_payment_intent_id)
 			.maybeSingle();
 		return data;
@@ -52,7 +54,9 @@ async function getPaymentIntentRow(
 	if (params.payment_intent_id) {
 		const { data } = await admin
 			.from("payment_intents")
-			.select("id, stripe_payment_intent_id, status, amount, milestone_id, job_id")
+			.select(
+				"id, stripe_payment_intent_id, status, amount, milestone_id, job_id",
+			)
 			.eq("id", params.payment_intent_id)
 			.maybeSingle();
 		return data;
@@ -89,10 +93,7 @@ export async function executeRefund(
 		(sum: number, r: { amount: number }) => sum + Number(r.amount),
 		0,
 	);
-	const remainingDollars = Math.max(
-		0,
-		originalDollars - totalRefundedDollars,
-	);
+	const remainingDollars = Math.max(0, originalDollars - totalRefundedDollars);
 
 	const refundAmountDollars =
 		params.amount_dollars != null && params.amount_dollars > 0

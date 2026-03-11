@@ -21,7 +21,10 @@ export async function POST(req: NextRequest) {
 		}
 
 		const body = await req.json().catch(() => ({}));
-		const inviteCode = typeof body?.inviteCode === "string" ? body.inviteCode.trim().toUpperCase() : "";
+		const inviteCode =
+			typeof body?.inviteCode === "string"
+				? body.inviteCode.trim().toUpperCase()
+				: "";
 		if (!inviteCode) {
 			return NextResponse.json(
 				{ error: "inviteCode is required" },
@@ -36,25 +39,36 @@ export async function POST(req: NextRequest) {
 			.maybeSingle();
 
 		if (inviteError || !invite) {
-			return NextResponse.json({ error: "Invalid invite code" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "Invalid invite code" },
+				{ status: 400 },
+			);
 		}
 		if (invite.status !== "pending") {
-			return NextResponse.json({ error: "Invite is no longer valid" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "Invite is no longer valid" },
+				{ status: 400 },
+			);
 		}
 		if (new Date(invite.expires_at) <= new Date()) {
 			await admin
 				.from("sub_company_invites")
 				.update({ status: "expired" })
 				.eq("id", invite.id);
-			return NextResponse.json({ error: "Invite has expired" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "Invite has expired" },
+				{ status: 400 },
+			);
 		}
 
-		const { error: insertError } = await admin.from("sub_company_memberships").insert({
-			company_id: invite.company_id,
-			profile_id: profile.id,
-			role: invite.role,
-			status: "pending",
-		});
+		const { error: insertError } = await admin
+			.from("sub_company_memberships")
+			.insert({
+				company_id: invite.company_id,
+				profile_id: profile.id,
+				role: invite.role,
+				status: "pending",
+			});
 
 		if (insertError) {
 			console.error("Error creating membership:", insertError);

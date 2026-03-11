@@ -1,13 +1,13 @@
 import {
+	type UseMutationOptions,
+	type UseQueryOptions,
 	useMutation,
 	useQuery,
 	useQueryClient,
-	type UseMutationOptions,
-	type UseQueryOptions,
 } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { subcontractorKeys } from "@/lib/query-keys";
 import type { SubSiteDiaryAttendee, SubSiteDiaryEntry } from "@/lib/types";
 
@@ -66,7 +66,13 @@ async function fetchSubcontractorSiteDiaryEntries(
 					.from("profiles")
 					.select("id, full_name, company_name")
 					.in("id", subcontractorIds)
-			: { data: [] as Array<{ id: string; full_name: string; company_name: string | null }> };
+			: {
+					data: [] as Array<{
+						id: string;
+						full_name: string;
+						company_name: string | null;
+					}>,
+				};
 	const profileMap = new Map(
 		(attendeeProfiles ?? []).map((profile) => [profile.id, profile]),
 	);
@@ -79,7 +85,7 @@ async function fetchSubcontractorSiteDiaryEntries(
 			.map((attendee) => ({
 				...attendee,
 				subcontractor: attendee.subcontractor_id
-					? profileMap.get(attendee.subcontractor_id) ?? null
+					? (profileMap.get(attendee.subcontractor_id) ?? null)
 					: null,
 			})) as unknown as SubSiteDiaryAttendee[],
 	})) as SubSiteDiaryEntry[];
@@ -88,15 +94,12 @@ async function fetchSubcontractorSiteDiaryEntries(
 export function useSubcontractorSiteDiary(
 	jobId: string | undefined,
 	options?: FetchOptions &
-		Omit<
-			UseQueryOptions<SubSiteDiaryEntry[], Error>,
-			"queryKey" | "queryFn"
-		>,
+		Omit<UseQueryOptions<SubSiteDiaryEntry[], Error>, "queryKey" | "queryFn">,
 ) {
 	return useQuery({
 		queryKey: subcontractorKeys.siteDiary(jobId ?? ""),
 		queryFn: () => fetchSubcontractorSiteDiaryEntries(jobId!),
-		enabled: !!jobId && (options?.enabled !== false),
+		enabled: !!jobId && options?.enabled !== false,
 		staleTime: 60 * 1000,
 		...options,
 	});
@@ -147,7 +150,9 @@ export function useCreateSubcontractorSiteDiaryEntry(
 		},
 		onError: (error) => {
 			const description =
-				error instanceof Error && "code" in error && (error as { code?: string }).code === "23505"
+				error instanceof Error &&
+				"code" in error &&
+				(error as { code?: string }).code === "23505"
 					? "An entry already exists for this date."
 					: error.message;
 			toast({
@@ -237,7 +242,11 @@ export function useDeleteSubcontractorSiteDiaryEntry(
 
 export function useAddSubcontractorSiteDiaryAttendee(
 	jobId: string,
-	options?: UseMutationOptions<SubSiteDiaryAttendee, Error, { entryId: string; data: AttendeePayload }>,
+	options?: UseMutationOptions<
+		SubSiteDiaryAttendee,
+		Error,
+		{ entryId: string; data: AttendeePayload }
+	>,
 ) {
 	const queryClient = useQueryClient();
 	const { toast } = useToast();

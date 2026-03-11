@@ -26,7 +26,7 @@ export function Footer() {
 	const logoInvert = resolvedTheme !== "dark";
 
 	return (
-		<footer className="bg-primary dark:bg-background text-primary-foreground dark:text-primary w-full">
+		<footer className="w-full bg-primary text-primary-foreground dark:bg-background dark:text-primary">
 			<div className="container mx-auto px-4 py-16">
 				<div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:gap-16">
 					{/* Brand */}
@@ -34,7 +34,7 @@ export function Footer() {
 						<Link href="/" className="mb-4 inline-block">
 							<Logo width={140} invert={logoInvert} />
 						</Link>
-						<p className="text-primary-foreground/80 dark:text-primary/80 text-sm leading-relaxed">
+						<p className="text-primary-foreground/80 text-sm leading-relaxed dark:text-primary/80">
 							Connecting builders with trusted subcontractors across Australia.
 						</p>
 					</div>
@@ -48,7 +48,7 @@ export function Footer() {
 									<li key={link.name}>
 										<Link
 											href={link.href as any}
-											className="text-primary-foreground/80 dark:text-primary/80 text-sm transition-colors hover:text-primary-foreground dark:hover:text-primary"
+											className="text-primary-foreground/80 text-sm transition-colors hover:text-primary-foreground dark:text-primary/80 dark:hover:text-primary"
 										>
 											{link.name}
 										</Link>
@@ -60,16 +60,18 @@ export function Footer() {
 				</div>
 
 				{/* Tagline */}
-				<div className="mt-12 border-primary-foreground/20 dark:border-primary/20 border-t pt-8">
+				<div className="mt-12 border-primary-foreground/20 border-t pt-8 dark:border-primary/20">
 					<div className="mb-6 text-center">
 						<p className="font-bold text-2xl tracking-tight">BuildMatch</p>
 						<p className="font-medium text-accent text-lg">BuildBetter</p>
 					</div>
 					<div className="flex flex-col items-center justify-between gap-4 md:flex-row">
-						<p className="text-primary-foreground/70 dark:text-primary/70 text-sm">
+						<p className="text-primary-foreground/70 text-sm dark:text-primary/70">
 							© {new Date().getFullYear()} BuildMatch. All rights reserved.
 						</p>
-						<p className="text-primary-foreground/70 dark:text-primary/70 text-sm">Made in Australia</p>
+						<p className="text-primary-foreground/70 text-sm dark:text-primary/70">
+							Made in Australia
+						</p>
 					</div>
 				</div>
 			</div>

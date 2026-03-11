@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { endOfMonth, format, startOfMonth } from "date-fns";
 import { useCallback } from "react";
+import { toDateKey } from "@/components/site-visits/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { startOfMonth, endOfMonth, format } from "date-fns";
+import { calendarKeys } from "@/lib/query-keys";
+import { useToast } from "./use-toast";
 import { useAuth } from "./useAuth";
 import { useSiteManager } from "./useSiteManager";
-import { useToast } from "./use-toast";
-import { calendarKeys } from "@/lib/query-keys";
-import { toDateKey } from "@/components/site-visits/utils";
 
 export interface CalendarEvent {
 	id: string;
@@ -21,7 +21,12 @@ export interface CalendarEvent {
 	end_time: string | null;
 	all_day: boolean;
 	reminder_minutes: number | null;
-	event_type: "custom" | "site_visit" | "job_start" | "milestone_due" | "delivery";
+	event_type:
+		| "custom"
+		| "site_visit"
+		| "job_start"
+		| "milestone_due"
+		| "delivery";
 	created_at: string;
 	job?: { title: string; id: string } | null;
 	project?: { name: string; id: string } | null;
@@ -353,11 +358,10 @@ async function fetchCalendarData(params: {
 		.eq("status", "pending");
 
 	if (pendingError) throw pendingError;
-	const pendingSiteVisits = ((pendingVisitsRaw ?? []) as unknown as PendingSiteVisitEvent[]).filter(
-		(v) =>
-			v.proposed_dates?.some(
-				(d) => d >= monthStart && d <= monthEnd,
-			),
+	const pendingSiteVisits = (
+		(pendingVisitsRaw ?? []) as unknown as PendingSiteVisitEvent[]
+	).filter((v) =>
+		v.proposed_dates?.some((d) => d >= monthStart && d <= monthEnd),
 	);
 
 	const { data: acceptedBids, error: bidsError } = await supabase
@@ -440,7 +444,7 @@ async function fetchCalendarData(params: {
 				attendees: (attendees ?? []).map((attendee) => ({
 					...attendee,
 					subcontractor: attendee.subcontractor_id
-						? profileMap.get(attendee.subcontractor_id) ?? null
+						? (profileMap.get(attendee.subcontractor_id) ?? null)
 						: null,
 				})),
 			} as unknown as SiteDiaryEntry;
@@ -492,13 +496,15 @@ async function fetchCalendarData(params: {
 
 		if (!timeLogsError && timeLogsRaw?.length) {
 			externalTimeLogs.push(
-				...(timeLogsRaw as Array<{
-					id: string;
-					external_job_id: string;
-					work_date: string;
-					hours_worked: number;
-					external_jobs: { title: string } | null;
-				}>).map((row) => ({
+				...(
+					timeLogsRaw as Array<{
+						id: string;
+						external_job_id: string;
+						work_date: string;
+						hours_worked: number;
+						external_jobs: { title: string } | null;
+					}>
+				).map((row) => ({
 					id: row.id,
 					external_job_id: row.external_job_id,
 					work_date: row.work_date,
@@ -506,7 +512,7 @@ async function fetchCalendarData(params: {
 					job_title: row.external_jobs?.title,
 				})),
 			);
-			}
+		}
 	}
 
 	// All jobs for filter combobox (BuildMatch + external)
@@ -547,7 +553,10 @@ async function fetchCalendarData(params: {
 			.select("id, title")
 			.in("subcontractor_id", profileIds);
 		if (externalJobsList?.length) {
-			for (const row of externalJobsList as Array<{ id: string; title: string }>) {
+			for (const row of externalJobsList as Array<{
+				id: string;
+				title: string;
+			}>) {
 				calendarJobOptions.push({
 					id: row.id,
 					title: row.title,
@@ -742,7 +751,10 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 					| SiteDiaryEntry
 					| ExternalJobStartEvent
 					| ExternalTimeLogEvent
-					| (PendingSiteVisitEvent & { _pending?: boolean; _displayDate?: string });
+					| (PendingSiteVisitEvent & {
+							_pending?: boolean;
+							_displayDate?: string;
+					  });
 			};
 			const events: CalendarEventItem[] = [];
 
@@ -846,7 +858,11 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 
 			// Apply job filter (subcontractor only): when selectedJobIds is non-empty, show only events for those jobs
 			let filtered = events;
-			if (viewingAs === "subcontractor" && selectedJobIds && selectedJobIds.length > 0) {
+			if (
+				viewingAs === "subcontractor" &&
+				selectedJobIds &&
+				selectedJobIds.length > 0
+			) {
 				const set = new Set(selectedJobIds);
 				filtered = events.filter((e) => {
 					const jobId =
@@ -857,12 +873,12 @@ export function useCalendar(options: UseCalendarOptions = {}) {
 								: e.type === "job_start"
 									? (e.data as JobStartEvent).id
 									: e.type === "diary"
-										? (e.data as SiteDiaryEntry).job_id ?? null
-									: e.type === "external_job_start"
-										? (e.data as ExternalJobStartEvent).id
-										: e.type === "external_time_log"
-											? (e.data as ExternalTimeLogEvent).external_job_id
-											: null;
+										? ((e.data as SiteDiaryEntry).job_id ?? null)
+										: e.type === "external_job_start"
+											? (e.data as ExternalJobStartEvent).id
+											: e.type === "external_time_log"
+												? (e.data as ExternalTimeLogEvent).external_job_id
+												: null;
 					return jobId !== null && set.has(jobId);
 				});
 			}

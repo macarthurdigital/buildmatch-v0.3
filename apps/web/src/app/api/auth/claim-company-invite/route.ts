@@ -123,7 +123,10 @@ export async function POST(req: NextRequest) {
 				name: fullName,
 			});
 			if (!welcomeResult.success) {
-				console.error("Claim invite welcome email failed:", welcomeResult.error);
+				console.error(
+					"Claim invite welcome email failed:",
+					welcomeResult.error,
+				);
 			}
 		} catch (emailErr) {
 			console.error("Claim invite welcome email error:", emailErr);

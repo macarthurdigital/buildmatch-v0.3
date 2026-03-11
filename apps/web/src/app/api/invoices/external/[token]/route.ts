@@ -71,7 +71,11 @@ export async function GET(
 			.maybeSingle();
 
 		// Issuer (subcontractor) for tax invoice letterhead: ABN + address
-		let issuer: { company_name: string | null; abn: string | null; address: string | null } = {
+		let issuer: {
+			company_name: string | null;
+			abn: string | null;
+			address: string | null;
+		} = {
 			company_name: null,
 			abn: null,
 			address: null,

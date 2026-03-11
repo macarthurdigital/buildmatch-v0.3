@@ -30,12 +30,29 @@ export async function GET(
 			return NextResponse.json({ error: "Job not found" }, { status: 404 });
 		}
 
-		const [timeLogsRes, documentsRes, invoicesRes, diaryRes] = await Promise.all([
-			admin.from("external_time_logs").select("*").eq("external_job_id", id).order("work_date", { ascending: false }),
-			admin.from("external_job_documents").select("*").eq("external_job_id", id).order("created_at", { ascending: false }),
-			admin.from("external_invoices").select("*").eq("external_job_id", id).order("created_at", { ascending: false }),
-			admin.from("external_job_diary_entries").select("*").eq("external_job_id", id).order("entry_date", { ascending: false }),
-		]);
+		const [timeLogsRes, documentsRes, invoicesRes, diaryRes] =
+			await Promise.all([
+				admin
+					.from("external_time_logs")
+					.select("*")
+					.eq("external_job_id", id)
+					.order("work_date", { ascending: false }),
+				admin
+					.from("external_job_documents")
+					.select("*")
+					.eq("external_job_id", id)
+					.order("created_at", { ascending: false }),
+				admin
+					.from("external_invoices")
+					.select("*")
+					.eq("external_job_id", id)
+					.order("created_at", { ascending: false }),
+				admin
+					.from("external_job_diary_entries")
+					.select("*")
+					.eq("external_job_id", id)
+					.order("entry_date", { ascending: false }),
+			]);
 
 		return NextResponse.json({
 			job,
@@ -47,10 +64,7 @@ export async function GET(
 	} catch (e) {
 		if (e instanceof NextResponse) return e;
 		console.error("GET /api/external-jobs/[id] error:", e);
-		return NextResponse.json(
-			{ error: "Failed to load job" },
-			{ status: 500 },
-		);
+		return NextResponse.json({ error: "Failed to load job" }, { status: 500 });
 	}
 }
 
@@ -95,7 +109,10 @@ export async function PATCH(
 			}
 		}
 		if (Object.keys(update).length === 0) {
-			return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "No fields to update" },
+				{ status: 400 },
+			);
 		}
 
 		const { data: job, error } = await admin

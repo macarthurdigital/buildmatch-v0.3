@@ -1,25 +1,23 @@
-/**
- * ProjectBudgetTab – Budget tab for project detail.
- * Uses Next.js API routes only (no direct Supabase for budget data).
- */
-
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
+	ChevronDown,
+	ChevronRight,
+	DollarSign,
+	FolderPlus,
+	History,
+	Link as LinkIcon,
+	Pencil,
+	Plus,
+	Trash2,
+	TrendingDown,
+	TrendingUp,
+} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -28,10 +26,12 @@ import {
 import {
 	Dialog,
 	DialogContent,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	DialogFooter,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import {
 	Select,
 	SelectContent,
@@ -39,30 +39,54 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import {
-	Plus,
-	ChevronRight,
-	ChevronDown,
-	Pencil,
-	Trash2,
-	DollarSign,
-	TrendingUp,
-	TrendingDown,
-	FolderPlus,
-	History,
-	Link as LinkIcon,
-} from "lucide-react";
-import { toast } from "sonner";
-import type {
-	ProjectBudgetCategory,
-	ProjectBudgetItem,
-	ProjectBudgetModification,
-	BudgetActualsResponse,
-	BudgetCostRecord,
-} from "@/lib/types";
-import { useAuthHeaders } from "@/hooks/useAuthHeaders";
-import { budgetKeys, projectKeys } from "@/lib/query-keys";
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+
+interface BudgetCategory {
+	id: string;
+	project_id: string;
+	name: string;
+	sort_order: number;
+}
+
+interface BudgetItem {
+	id: string;
+	category_id: string;
+	project_id: string;
+	cost_code: string;
+	description: string;
+	budgeted_amount: number;
+	notes: string | null;
+	sort_order: number;
+}
+
+interface BudgetModification {
+	id: string;
+	item_id: string;
+	previous_amount: number;
+	new_amount: number;
+	reason: string | null;
+	created_at: string;
+}
+
+interface CostRecord {
+	id: string;
+	source: "invoice" | "milestone" | "timesheet";
+	description: string;
+	amount: number;
+	budget_item_id: string | null;
+	date: string;
+}
 
 interface JobBudgetMapping {
 	id: string;
@@ -73,7 +97,7 @@ interface JobBudgetMapping {
 
 interface Props {
 	projectId: string;
-	jobs: { id: string; title: string; trade_type?: string; default_budget_item_id?: string | null }[];
+	jobs: { id: string; title: string }[];
 	projectBudget?: number | null;
 }
 
@@ -82,118 +106,35 @@ export default function ProjectBudgetTab({
 	jobs,
 	projectBudget,
 }: Props) {
-	const { getHeaders } = useAuthHeaders();
-	const queryClient = useQueryClient();
-	const base = `/api/projects/${projectId}/budget`;
-
-	const categoriesQuery = useQuery({
-		queryKey: budgetKeys.categories(projectId),
-		queryFn: async () => {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/categories`, { headers });
-			if (!res.ok) throw new Error("Failed to load categories");
-			const data = await res.json();
-			return (data.categories ?? []) as ProjectBudgetCategory[];
-		},
-		enabled: !!projectId,
-		staleTime: 60 * 1000,
-	});
-
-	const itemsQuery = useQuery({
-		queryKey: budgetKeys.items(projectId),
-		queryFn: async () => {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/items`, { headers });
-			if (!res.ok) throw new Error("Failed to load items");
-			const data = await res.json();
-			return (data.items ?? []) as ProjectBudgetItem[];
-		},
-		enabled: !!projectId,
-		staleTime: 60 * 1000,
-	});
-
-	const modificationsQuery = useQuery({
-		queryKey: budgetKeys.modifications(projectId),
-		queryFn: async () => {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/modifications`, { headers });
-			if (!res.ok) throw new Error("Failed to load modifications");
-			const data = await res.json();
-			return (data.modifications ?? []) as ProjectBudgetModification[];
-		},
-		enabled: !!projectId,
-		staleTime: 60 * 1000,
-	});
-
-	const actualsQuery = useQuery({
-		queryKey: budgetKeys.actuals(projectId),
-		queryFn: async () => {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/actuals`, { headers });
-			if (!res.ok) throw new Error("Failed to load actuals");
-			const data = await res.json();
-			return data as BudgetActualsResponse;
-		},
-		enabled: !!projectId,
-		staleTime: 60 * 1000,
-	});
-
-	const costRecordsQuery = useQuery({
-		queryKey: budgetKeys.costRecords(projectId),
-		queryFn: async () => {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/cost-records`, { headers });
-			if (!res.ok) throw new Error("Failed to load cost records");
-			const data = await res.json();
-			return (data.costRecords ?? []) as BudgetCostRecord[];
-		},
-		enabled: !!projectId,
-		staleTime: 60 * 1000,
-	});
-
-	const categories = categoriesQuery.data ?? [];
-	const items = itemsQuery.data ?? [];
-	const modifications = modificationsQuery.data ?? [];
-	const actuals = actualsQuery.data ?? null;
-	const costRecords = costRecordsQuery.data ?? [];
-	const loading =
-		categoriesQuery.isLoading ||
-		itemsQuery.isLoading ||
-		modificationsQuery.isLoading ||
-		actualsQuery.isLoading ||
-		costRecordsQuery.isLoading;
-
-	const jobMappings = useMemo(
-		() =>
-			jobs.map((j) => ({
-				id: j.id,
-				title: j.title,
-				trade_type: j.trade_type ?? "",
-				default_budget_item_id: j.default_budget_item_id ?? null,
-			})),
-		[jobs],
+	const { profile } = useAuth();
+	const [categories, setCategories] = useState<BudgetCategory[]>([]);
+	const [items, setItems] = useState<BudgetItem[]>([]);
+	const [modifications, setModifications] = useState<BudgetModification[]>([]);
+	const [costRecords, setCostRecords] = useState<CostRecord[]>([]);
+	const [jobMappings, setJobMappings] = useState<JobBudgetMapping[]>([]);
+	const [rpcActuals, setRpcActuals] = useState<{
+		invoice: number;
+		milestone: number;
+		timesheet: number;
+	} | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
+		new Set(),
 	);
-	const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
 
-	// Expand all categories when data first loads
-	useEffect(() => {
-		if (categories.length > 0 && expandedCategories.size === 0) {
-			setExpandedCategories(new Set(categories.map((c) => c.id)));
-		}
-	}, [categories, expandedCategories.size]);
-
+	// Dialogs
 	const [categoryDialog, setCategoryDialog] = useState<{
 		open: boolean;
-		editing?: ProjectBudgetCategory;
+		editing?: BudgetCategory;
 	}>({ open: false });
 	const [itemDialog, setItemDialog] = useState<{
 		open: boolean;
 		categoryId?: string;
-		editing?: ProjectBudgetItem;
+		editing?: BudgetItem;
 	}>({ open: false });
 	const [modifyDialog, setModifyDialog] = useState<{
 		open: boolean;
-		item?: ProjectBudgetItem;
+		item?: BudgetItem;
 	}>({ open: false });
 	const [historyDialog, setHistoryDialog] = useState<{
 		open: boolean;
@@ -202,10 +143,11 @@ export default function ProjectBudgetTab({
 	}>({ open: false });
 	const [linkDialog, setLinkDialog] = useState<{
 		open: boolean;
-		cost?: BudgetCostRecord;
+		cost?: CostRecord;
 	}>({ open: false });
 	const [showJobMappings, setShowJobMappings] = useState(false);
 
+	// Form state
 	const [categoryName, setCategoryName] = useState("");
 	const [itemForm, setItemForm] = useState({
 		cost_code: "",
@@ -217,33 +159,208 @@ export default function ProjectBudgetTab({
 	const [linkItemId, setLinkItemId] = useState<string>("");
 	const [saving, setSaving] = useState(false);
 
-	const totalAllocated = items.reduce((s, i) => s + Number(i.budgeted_amount), 0);
-	const bySource = actuals?.bySource ?? {
-		invoice: 0,
-		milestone: 0,
-		timesheet: 0,
-	};
-	const totalActuals =
-		bySource.invoice + bySource.milestone + bySource.timesheet;
+	const BATCH_SIZE = 50;
+
+	const fetchData = useCallback(async () => {
+		try {
+			const [catRes, itemRes, modRes] = await Promise.all([
+				supabase
+					.from("project_budget_categories")
+					.select("*")
+					.eq("project_id", projectId)
+					.order("sort_order"),
+				supabase
+					.from("project_budget_items")
+					.select("*")
+					.eq("project_id", projectId)
+					.order("sort_order"),
+				supabase
+					.from("project_budget_modifications")
+					.select("*")
+					.eq("project_id", projectId)
+					.order("created_at", { ascending: false })
+					.limit(5000),
+			]);
+
+			if (catRes.error) throw catRes.error;
+			if (itemRes.error) throw itemRes.error;
+			if (modRes.error) throw modRes.error;
+
+			setCategories(catRes.data as BudgetCategory[]);
+			setItems(itemRes.data as BudgetItem[]);
+			setModifications(modRes.data as BudgetModification[]);
+
+			if (catRes.data.length > 0 && expandedCategories.size === 0) {
+				setExpandedCategories(new Set(catRes.data.map((c: any) => c.id)));
+			}
+
+			// Fetch all cost records from multiple sources
+			const jobIds = jobs.map((j) => j.id);
+			const records: CostRecord[] = [];
+
+			// Invoices (project-scoped, no job batching needed)
+			const { data: invoices, error: invErr } = await supabase
+				.from("project_invoices")
+				.select(
+					"id, description, amount, budget_item_id, invoice_date, file_url",
+				)
+				.eq("project_id", projectId)
+				.limit(5000);
+			if (invErr) logger.error("Error fetching invoices for budget:", invErr);
+			// Filter out auto-generated milestone invoices to avoid double-counting
+			// These are created by the auto_create_project_invoice_on_milestone_paid trigger
+			const manualInvoices = (invoices || []).filter(
+				(inv: any) =>
+					!(
+						inv.description?.startsWith("Milestone: ") &&
+						inv.file_url === "auto-generated"
+					),
+			);
+			manualInvoices.forEach((inv: any) => {
+				records.push({
+					id: inv.id,
+					source: "invoice",
+					description: inv.description,
+					amount: Number(inv.amount),
+					budget_item_id: inv.budget_item_id,
+					date: inv.invoice_date,
+				});
+			});
+
+			if (jobIds.length > 0) {
+				// Batch job IDs into chunks of BATCH_SIZE to avoid query limits
+				const chunks: string[][] = [];
+				for (let i = 0; i < jobIds.length; i += BATCH_SIZE) {
+					chunks.push(jobIds.slice(i, i + BATCH_SIZE));
+				}
+
+				// Milestones — batched
+				const allMilestones: any[] = [];
+				for (const chunk of chunks) {
+					const { data, error } = await supabase
+						.from("job_milestones")
+						.select(
+							"id, title, amount, status, budget_item_id, created_at, job_id",
+						)
+						.in("job_id", chunk)
+						.eq("status", "paid")
+						.limit(5000);
+					if (error) logger.error("Error fetching milestones batch:", error);
+					if (data) allMilestones.push(...data);
+				}
+				allMilestones.forEach((m: any) => {
+					const jobTitle = jobs.find((j) => j.id === m.job_id)?.title || "";
+					records.push({
+						id: m.id,
+						source: "milestone",
+						description: `${jobTitle} – ${m.title}`,
+						amount: Number(m.amount),
+						budget_item_id: m.budget_item_id,
+						date: m.created_at,
+					});
+				});
+
+				// Time logs — batched
+				const allTimeLogs: any[] = [];
+				for (const chunk of chunks) {
+					const { data, error } = await supabase
+						.from("time_logs")
+						.select(
+							"id, total_amount, status, budget_item_id, work_date, job_id",
+						)
+						.in("job_id", chunk)
+						.eq("status", "approved")
+						.limit(5000);
+					if (error) logger.error("Error fetching time logs batch:", error);
+					if (data) allTimeLogs.push(...data);
+				}
+				allTimeLogs.forEach((tl: any) => {
+					const jobTitle = jobs.find((j) => j.id === tl.job_id)?.title || "";
+					records.push({
+						id: tl.id,
+						source: "timesheet",
+						description: `${jobTitle} – Timesheet`,
+						amount: Number(tl.total_amount || 0),
+						budget_item_id: tl.budget_item_id,
+						date: tl.work_date,
+					});
+				});
+			}
+
+			setCostRecords(records);
+
+			// Fetch accurate totals via RPC (bypasses row limits)
+			const { data: rpcData, error: rpcErr } = await supabase.rpc(
+				"get_project_budget_actuals",
+				{ p_project_id: projectId },
+			);
+			if (!rpcErr && rpcData && rpcData.length > 0) {
+				setRpcActuals({
+					invoice: Number(rpcData[0].invoice_total) || 0,
+					milestone: Number(rpcData[0].milestone_total) || 0,
+					timesheet: Number(rpcData[0].timesheet_total) || 0,
+				});
+			}
+
+			// Fetch job-budget mappings — batched
+			if (jobIds.length > 0) {
+				const chunks: string[][] = [];
+				for (let i = 0; i < jobIds.length; i += BATCH_SIZE) {
+					chunks.push(jobIds.slice(i, i + BATCH_SIZE));
+				}
+				const allJobs: any[] = [];
+				for (const chunk of chunks) {
+					const { data, error } = await supabase
+						.from("jobs")
+						.select("id, title, trade_type, default_budget_item_id")
+						.in("id", chunk);
+					if (error) logger.error("Error fetching job mappings batch:", error);
+					if (data) allJobs.push(...data);
+				}
+				setJobMappings(allJobs as unknown as JobBudgetMapping[]);
+			}
+		} catch (err) {
+			logger.error("Error fetching budget data:", err);
+		} finally {
+			setLoading(false);
+		}
+	}, [projectId, jobs]);
+
+	useEffect(() => {
+		fetchData();
+	}, [fetchData]);
+
+	// Computed — use RPC totals for accuracy, fall back to client-side
+	const totalAllocated = items.reduce(
+		(s, i) => s + Number(i.budgeted_amount),
+		0,
+	);
+	const totalActuals = rpcActuals
+		? rpcActuals.invoice + rpcActuals.milestone + rpcActuals.timesheet
+		: costRecords.reduce((s, r) => s + r.amount, 0);
+	const unlinkedCosts = costRecords.filter((r) => !r.budget_item_id);
+	const linkedCosts = costRecords.filter((r) => r.budget_item_id);
+	// Use project-level budget if set, otherwise fall back to line items total
 	const totalBudget =
 		projectBudget != null && projectBudget > 0 ? projectBudget : totalAllocated;
 	const variance = totalBudget - totalActuals;
 	const spentPct =
 		totalBudget > 0 ? Math.min((totalActuals / totalBudget) * 100, 100) : 0;
-	const unlinkedCosts = costRecords.filter((r) => !r.budget_item_id);
 
-	const getItemActual = (itemId: string) => {
-		const row = actuals?.byBudgetItem?.find(
-			(b) => b.budget_item_id === itemId,
-		);
-		return row?.actual_amount ?? 0;
-	};
+	const getItemActual = (itemId: string) =>
+		linkedCosts
+			.filter((c) => c.budget_item_id === itemId)
+			.reduce((s, c) => s + c.amount, 0);
+
 	const getCategoryActual = (catId: string) => {
 		const catItemIds = items
 			.filter((i) => i.category_id === catId)
 			.map((i) => i.id);
-		return catItemIds.reduce((s, id) => s + getItemActual(id), 0);
+		return linkedCosts
+			.filter((c) => catItemIds.includes(c.budget_item_id!))
+			.reduce((s, c) => s + c.amount, 0);
 	};
+
 	const toggleCategory = (id: string) => {
 		setExpandedCategories((prev) => {
 			const next = new Set(prev);
@@ -252,108 +369,103 @@ export default function ProjectBudgetTab({
 		});
 	};
 
+	// CRUD: Category
 	const saveCategory = async () => {
 		if (!categoryName.trim()) return;
 		setSaving(true);
 		try {
-			const headers = (await getHeaders()) as Record<string, string>;
 			if (categoryDialog.editing) {
-				const res = await fetch(
-					`${base}/categories/${categoryDialog.editing.id}`,
-					{
-						method: "PATCH",
-						headers,
-						body: JSON.stringify({
-							name: categoryName.trim(),
-							sort_order: categoryDialog.editing.sort_order,
-						}),
-					},
-				);
-				if (!res.ok) throw new Error((await res.json()).error ?? "Update failed");
+				const { error } = await supabase
+					.from("project_budget_categories")
+					.update({ name: categoryName.trim() })
+					.eq("id", categoryDialog.editing.id);
+				if (error) throw error;
 			} else {
-				const res = await fetch(`${base}/categories`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({
+				const { error } = await supabase
+					.from("project_budget_categories")
+					.insert({
+						project_id: projectId,
 						name: categoryName.trim(),
 						sort_order: categories.length,
-					}),
-				});
-				if (!res.ok) throw new Error((await res.json()).error ?? "Create failed");
+					});
+				if (error) throw error;
 			}
 			setCategoryDialog({ open: false });
 			setCategoryName("");
-			toast.success(categoryDialog.editing ? "Category updated" : "Category added");
-			queryClient.invalidateQueries({ queryKey: budgetKeys.categories(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
-		} catch (e) {
-			toast.error(
-				e instanceof Error ? e.message : "Failed to save category",
+			toast.success(
+				categoryDialog.editing ? "Category updated" : "Category added",
 			);
+			fetchData();
+		} catch {
+			toast.error("Failed to save category");
 		} finally {
 			setSaving(false);
 		}
 	};
 
 	const deleteCategory = async (id: string) => {
-		if (items.some((i) => i.category_id === id)) {
+		const hasItems = items.some((i) => i.category_id === id);
+		if (hasItems) {
 			toast.error("Remove all line items first");
 			return;
 		}
 		try {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/categories/${id}`, {
-				method: "DELETE",
-				headers,
-			});
-			if (!res.ok) throw new Error("Delete failed");
+			const { error } = await supabase
+				.from("project_budget_categories")
+				.delete()
+				.eq("id", id);
+			if (error) throw error;
 			toast.success("Category deleted");
-			queryClient.invalidateQueries({ queryKey: budgetKeys.categories(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
+			fetchData();
 		} catch {
-			toast.error("Failed to delete category");
+			toast.error("Failed to delete");
 		}
 	};
 
+	// CRUD: Item
 	const saveItem = async () => {
 		if (!itemForm.description.trim()) return;
 		setSaving(true);
 		try {
-			const headers = (await getHeaders()) as Record<string, string>;
 			const payload = {
 				cost_code: itemForm.cost_code.trim(),
 				description: itemForm.description.trim(),
-				budgeted_amount: parseFloat(itemForm.budgeted_amount) || 0,
+				budgeted_amount: Number.parseFloat(itemForm.budgeted_amount) || 0,
 				notes: itemForm.notes || null,
 			};
 			if (itemDialog.editing) {
-				const res = await fetch(`${base}/items/${itemDialog.editing.id}`, {
-					method: "PATCH",
-					headers,
-					body: JSON.stringify(payload),
-				});
-				if (!res.ok) throw new Error((await res.json()).error ?? "Update failed");
+				const { error } = await supabase
+					.from("project_budget_items")
+					.update(payload)
+					.eq("id", itemDialog.editing.id);
+				if (error) throw error;
 			} else {
-				const res = await fetch(`${base}/items`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({
+				const catItems = items.filter(
+					(i) => i.category_id === itemDialog.categoryId,
+				);
+				const { error } = await supabase
+					.from("project_budget_items")
+					.insert({
 						...payload,
-						category_id: itemDialog.categoryId,
-						sort_order: items.filter((i) => i.category_id === itemDialog.categoryId).length,
-					}),
-				});
-				if (!res.ok) throw new Error((await res.json()).error ?? "Create failed");
+						project_id: projectId,
+						category_id: itemDialog.categoryId!,
+						sort_order: catItems.length,
+					});
+				if (error) throw error;
 			}
 			setItemDialog({ open: false });
-			setItemForm({ cost_code: "", description: "", budgeted_amount: "", notes: "" });
-			toast.success(itemDialog.editing ? "Line item updated" : "Line item added");
-			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.modifications(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
-		} catch (e) {
-			toast.error(e instanceof Error ? e.message : "Failed to save line item");
+			setItemForm({
+				cost_code: "",
+				description: "",
+				budgeted_amount: "",
+				notes: "",
+			});
+			toast.success(
+				itemDialog.editing ? "Line item updated" : "Line item added",
+			);
+			fetchData();
+		} catch {
+			toast.error("Failed to save line item");
 		} finally {
 			setSaving(false);
 		}
@@ -361,100 +473,86 @@ export default function ProjectBudgetTab({
 
 	const deleteItem = async (id: string) => {
 		try {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/items/${id}`, {
-				method: "DELETE",
-				headers,
-			});
-			if (!res.ok) throw new Error("Delete failed");
+			const { error } = await supabase
+				.from("project_budget_items")
+				.delete()
+				.eq("id", id);
+			if (error) throw error;
 			toast.success("Line item deleted");
-			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.modifications(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
+			fetchData();
 		} catch {
-			toast.error("Failed to delete item");
+			toast.error("Failed to delete");
 		}
 	};
 
+	// Budget modification
 	const saveModification = async () => {
 		if (!modifyDialog.item || !modifyForm.new_amount) return;
 		setSaving(true);
 		try {
-			const newAmt = parseFloat(modifyForm.new_amount);
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(
-				`${base}/items/${modifyDialog.item.id}`,
-				{
-					method: "PATCH",
-					headers,
-					body: JSON.stringify({
-						budgeted_amount: newAmt,
-						modification_reason: modifyForm.reason || null,
-					}),
-				},
-			);
-			if (!res.ok) throw new Error((await res.json()).error ?? "Modify failed");
+			const newAmt = Number.parseFloat(modifyForm.new_amount);
+			await supabase.from("project_budget_modifications").insert({
+				project_id: projectId,
+				item_id: modifyDialog.item.id,
+				previous_amount: modifyDialog.item.budgeted_amount,
+				new_amount: newAmt,
+				reason: modifyForm.reason || null,
+				modified_by: profile!.id,
+			});
+			await supabase
+				.from("project_budget_items")
+				.update({ budgeted_amount: newAmt })
+				.eq("id", modifyDialog.item.id);
 			setModifyDialog({ open: false });
 			setModifyForm({ new_amount: "", reason: "" });
 			toast.success("Budget modified");
-			queryClient.invalidateQueries({ queryKey: budgetKeys.items(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.modifications(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
-		} catch (e) {
-			toast.error(e instanceof Error ? e.message : "Failed to modify budget");
+			fetchData();
+		} catch {
+			toast.error("Failed to modify budget");
 		} finally {
 			setSaving(false);
 		}
 	};
 
+	// Link cost to budget item
 	const saveCostLink = async () => {
 		if (!linkDialog.cost) return;
 		setSaving(true);
 		try {
 			const cost = linkDialog.cost;
-			const budgetItemId =
-				linkItemId === "none" || !linkItemId ? null : linkItemId;
-			const headers = (await getHeaders()) as Record<string, string>;
-			const path =
+			const budgetItemId = linkItemId || null;
+			const table =
 				cost.source === "invoice"
-					? `${base}/link-invoice/${cost.id}`
+					? "project_invoices"
 					: cost.source === "milestone"
-						? `${base}/link-milestone/${cost.id}`
-						: `${base}/link-time-log/${cost.id}`;
-			const res = await fetch(path, {
-				method: "PATCH",
-				headers,
-				body: JSON.stringify({ budget_item_id: budgetItemId }),
-			});
-			if (!res.ok) throw new Error((await res.json()).error ?? "Link failed");
+						? "job_milestones"
+						: "time_logs";
+			const { error } = await supabase
+				.from(table)
+				.update({ budget_item_id: budgetItemId } as any)
+				.eq("id", cost.id);
+			if (error) throw error;
 			setLinkDialog({ open: false });
 			setLinkItemId("");
 			toast.success("Cost linked to budget item");
-			queryClient.invalidateQueries({ queryKey: budgetKeys.actuals(projectId) });
-			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
-		} catch (e) {
-			toast.error(e instanceof Error ? e.message : "Failed to link cost");
+			fetchData();
+		} catch {
+			toast.error("Failed to link cost");
 		} finally {
 			setSaving(false);
 		}
 	};
 
-	const saveJobMapping = async (jobId: string, defaultBudgetItemId: string | null) => {
+	// Save job-level budget item mapping
+	const saveJobMapping = async (jobId: string, budgetItemId: string | null) => {
 		try {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`${base}/jobs/${jobId}`, {
-				method: "PATCH",
-				headers,
-				body: JSON.stringify({
-					default_budget_item_id: defaultBudgetItemId,
-				}),
-			});
-			if (!res.ok) throw new Error("Update failed");
-			toast.success("Job budget mapping updated");
-			queryClient.invalidateQueries({ queryKey: budgetKeys.costRecords(projectId) });
-			queryClient.invalidateQueries({ queryKey: projectKeys.jobs(projectId) });
+			const { error } = await supabase
+				.from("jobs")
+				.update({ default_budget_item_id: budgetItemId } as any)
+				.eq("id", jobId);
+			if (error) throw error;
+			toast.success("Job budget mapping updated — future costs will auto-link");
+			fetchData();
 		} catch {
 			toast.error("Failed to update job mapping");
 		}
@@ -479,26 +577,32 @@ export default function ProjectBudgetTab({
 		s === "invoice" ? "default" : s === "milestone" ? "secondary" : "outline";
 
 	return (
-		<div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
-			{/* Summary cards */}
+		<div className="space-y-6">
+			{/* Summary Cards */}
 			<div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-				<Card className="bg-linear-to-br from-sky-100/80 to-sky-50/40 dark:from-sky-500/10 dark:to-sky-500/5">
+				<Card className="bg-gradient-to-br from-sky-100/80 to-sky-50/40 dark:from-sky-500/10 dark:to-sky-500/5">
 					<CardContent className="pt-6">
 						<div className="mb-1 flex items-center gap-2">
 							<DollarSign className="h-4 w-4 text-muted-foreground" />
-							<span className="text-muted-foreground text-sm">Total Budget</span>
+							<span className="text-muted-foreground text-sm">
+								Total Budget
+							</span>
 						</div>
 						<div className="font-bold text-2xl">
 							${totalBudget.toLocaleString()}
 						</div>
+						{projectBudget != null &&
+							projectBudget > 0 &&
+							totalAllocated > 0 &&
+							totalAllocated !== projectBudget && (
+								<span className="text-muted-foreground text-xs">
+									Allocated: ${totalAllocated.toLocaleString()}
+								</span>
+							)}
 					</CardContent>
 				</Card>
 				<Card
-					className={
-						variance < 0
-							? "bg-linear-to-br from-red-100/80 to-red-50/40 dark:from-red-500/10 dark:to-red-500/5"
-							: "bg-linear-to-br from-emerald-100/80 to-emerald-50/40 dark:from-emerald-500/10 dark:to-emerald-500/5"
-					}
+					className={`bg-gradient-to-br ${variance < 0 ? "from-red-100/80 to-red-50/40 dark:from-red-500/10 dark:to-red-500/5" : "from-emerald-100/80 to-emerald-50/40 dark:from-emerald-500/10 dark:to-emerald-500/5"}`}
 				>
 					<CardContent className="pt-6">
 						<div className="mb-1 flex items-center gap-2">
@@ -512,16 +616,17 @@ export default function ProjectBudgetTab({
 						<div
 							className={`font-bold text-2xl ${variance < 0 ? "text-destructive" : ""}`}
 						>
-							{variance < 0 ? "-" : ""}$
-							{Math.abs(variance).toLocaleString()}
+							{variance < 0 ? "-" : ""}${Math.abs(variance).toLocaleString()}
 						</div>
 					</CardContent>
 				</Card>
-				<Card className="bg-linear-to-br from-amber-100/80 to-amber-50/40 dark:from-amber-500/10 dark:to-amber-500/5">
+				<Card className="bg-gradient-to-br from-amber-100/80 to-amber-50/40 dark:from-amber-500/10 dark:to-amber-500/5">
 					<CardContent className="pt-6">
 						<div className="mb-1 flex items-center gap-2">
 							<DollarSign className="h-4 w-4 text-muted-foreground" />
-							<span className="text-muted-foreground text-sm">Actual Spend</span>
+							<span className="text-muted-foreground text-sm">
+								Actual Spend
+							</span>
 						</div>
 						<div className="font-bold text-2xl">
 							${totalActuals.toLocaleString()}
@@ -532,18 +637,17 @@ export default function ProjectBudgetTab({
 						</span>
 					</CardContent>
 				</Card>
-				<Card className="bg-linear-to-br from-violet-100/80 to-violet-50/40 dark:from-violet-500/10 dark:to-violet-500/5">
+				<Card className="bg-gradient-to-br from-violet-100/80 to-violet-50/40 dark:from-violet-500/10 dark:to-violet-500/5">
 					<CardContent className="pt-6">
-						<div className="text-muted-foreground mb-2 text-sm">
-							Cost breakdown
+						<div className="mb-2 text-muted-foreground text-sm">
+							Cost Breakdown
 						</div>
 						<div className="space-y-1 text-sm">
 							<div className="flex justify-between">
 								<span className="text-muted-foreground">Linked</span>
 								<span className="font-medium">
 									$
-									{costRecords
-										.filter((c) => c.budget_item_id)
+									{linkedCosts
 										.reduce((s, c) => s + c.amount, 0)
 										.toLocaleString()}
 								</span>
@@ -557,32 +661,35 @@ export default function ProjectBudgetTab({
 										.toLocaleString()}
 								</span>
 							</div>
+							<div className="flex justify-between">
+								<span className="text-muted-foreground">Total costs</span>
+								<span className="font-medium">{costRecords.length}</span>
+							</div>
 						</div>
 					</CardContent>
 				</Card>
 			</div>
 
-			{/* Budget table */}
-			<Card className="min-w-0">
-				<CardHeader className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
-					<CardTitle className="text-lg min-w-0">Budget line items</CardTitle>
+			{/* Budget Table */}
+			<Card>
+				<CardHeader className="flex flex-row items-center justify-between pb-4">
+					<CardTitle className="text-lg">Budget Line Items</CardTitle>
 					<Button
 						size="sm"
-						className="shrink-0 w-full sm:w-auto"
 						onClick={() => {
 							setCategoryName("");
 							setCategoryDialog({ open: true });
 						}}
 					>
 						<FolderPlus className="mr-1.5 h-4 w-4" />
-						Add category
+						Add Category
 					</Button>
 				</CardHeader>
 				<CardContent>
 					{categories.length === 0 ? (
 						<div className="py-12 text-center">
-							<DollarSign className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-							<p className="text-muted-foreground mb-4">
+							<DollarSign className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+							<p className="mb-4 text-muted-foreground">
 								No budget categories yet. Create your first category to start
 								tracking costs.
 							</p>
@@ -593,7 +700,7 @@ export default function ProjectBudgetTab({
 								}}
 							>
 								<FolderPlus className="mr-2 h-4 w-4" />
-								Add category
+								Add Category
 							</Button>
 						</div>
 					) : (
@@ -606,6 +713,7 @@ export default function ProjectBudgetTab({
 								);
 								const catActual = getCategoryActual(cat.id);
 								const isOpen = expandedCategories.has(cat.id);
+
 								return (
 									<Collapsible
 										key={cat.id}
@@ -614,27 +722,24 @@ export default function ProjectBudgetTab({
 									>
 										<div className="rounded-lg border">
 											<CollapsibleTrigger asChild>
-												<div className="flex min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-muted/50">
-													<div className="flex min-w-0 items-center gap-2">
+												<div className="flex cursor-pointer items-center justify-between px-4 py-3 transition-colors hover:bg-muted/50">
+													<div className="flex items-center gap-2">
 														{isOpen ? (
-															<ChevronDown className="h-4 w-4 shrink-0" />
+															<ChevronDown className="h-4 w-4" />
 														) : (
-															<ChevronRight className="h-4 w-4 shrink-0" />
+															<ChevronRight className="h-4 w-4" />
 														)}
-														<span className="min-w-0 truncate font-semibold">{cat.name}</span>
-														<Badge
-															variant="secondary"
-															className="text-xs shrink-0"
-														>
+														<span className="font-semibold">{cat.name}</span>
+														<Badge variant="secondary" className="text-xs">
 															{catItems.length} items
 														</Badge>
 													</div>
-													<div className="flex shrink-0 items-center gap-2 sm:gap-4">
+													<div className="flex items-center gap-4">
 														<div className="text-right text-sm">
 															<span className="font-semibold">
 																${catBudget.toLocaleString()}
 															</span>
-															<span className="text-muted-foreground mx-1">
+															<span className="mx-1 text-muted-foreground">
 																/
 															</span>
 															<span
@@ -654,10 +759,7 @@ export default function ProjectBudgetTab({
 															onClick={(e) => {
 																e.stopPropagation();
 																setCategoryName(cat.name);
-																setCategoryDialog({
-																	open: true,
-																	editing: cat,
-																});
+																setCategoryDialog({ open: true, editing: cat });
 															}}
 														>
 															<Pencil className="h-3.5 w-3.5" />
@@ -665,7 +767,7 @@ export default function ProjectBudgetTab({
 														<Button
 															size="sm"
 															variant="ghost"
-															className="text-destructive h-7 w-7 p-0"
+															className="h-7 w-7 p-0 text-destructive"
 															onClick={(e) => {
 																e.stopPropagation();
 																deleteCategory(cat.id);
@@ -678,292 +780,161 @@ export default function ProjectBudgetTab({
 											</CollapsibleTrigger>
 											<CollapsibleContent>
 												<div className="border-t">
-													{/* Mobile: card list */}
-													<div className="space-y-2 px-3 py-3 md:hidden">
-														{catItems.length === 0 ? (
-															<p className="text-muted-foreground py-6 text-center text-sm">
-																No line items yet
-															</p>
-														) : (
-															catItems.map((item) => {
-																const mods = itemModifications(item.id);
-																const itemActual = getItemActual(item.id);
-																const itemVariance =
-																	Number(item.budgeted_amount) - itemActual;
-																const itemPct =
-																	Number(item.budgeted_amount) > 0
-																		? (itemActual /
-																				Number(item.budgeted_amount)) *
-																			100
-																		: 0;
-																return (
-																	<div
-																		key={item.id}
-																		className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3"
+													<Table>
+														<TableHeader>
+															<TableRow>
+																<TableHead className="w-[100px]">
+																	Code
+																</TableHead>
+																<TableHead>Description</TableHead>
+																<TableHead className="w-[120px] text-right">
+																	Budgeted
+																</TableHead>
+																<TableHead className="w-[120px] text-right">
+																	Actual
+																</TableHead>
+																<TableHead className="w-[120px] text-right">
+																	Variance
+																</TableHead>
+																<TableHead className="w-[80px] text-right">
+																	Actions
+																</TableHead>
+															</TableRow>
+														</TableHeader>
+														<TableBody>
+															{catItems.length === 0 ? (
+																<TableRow>
+																	<TableCell
+																		colSpan={6}
+																		className="py-6 text-center text-muted-foreground"
 																	>
-																		<div className="flex flex-wrap items-center justify-between gap-2">
-																			<span className="font-mono text-sm">
+																		No line items yet
+																	</TableCell>
+																</TableRow>
+															) : (
+																catItems.map((item) => {
+																	const mods = itemModifications(item.id);
+																	const itemActual = getItemActual(item.id);
+																	const itemVariance =
+																		Number(item.budgeted_amount) - itemActual;
+																	const itemPct =
+																		Number(item.budgeted_amount) > 0
+																			? (itemActual /
+																					Number(item.budgeted_amount)) *
+																				100
+																			: 0;
+																	return (
+																		<TableRow key={item.id}>
+																			<TableCell className="font-mono text-sm">
 																				{item.cost_code || "—"}
-																			</span>
-																			<div className="flex items-center gap-1">
-																				<Button
-																					size="sm"
-																					variant="ghost"
-																					className="h-7 w-7 p-0"
-																					title="Modify budget"
-																					onClick={() => {
-																						setModifyForm({
-																							new_amount: item.budgeted_amount.toString(),
-																							reason: "",
-																						});
-																						setModifyDialog({
-																							open: true,
-																							item,
-																						});
-																					}}
-																				>
-																					<DollarSign className="h-3.5 w-3.5" />
-																				</Button>
-																				<Button
-																					size="sm"
-																					variant="ghost"
-																					className="h-7 w-7 p-0"
-																					onClick={() => {
-																						setItemForm({
-																							cost_code: item.cost_code,
-																							description: item.description,
-																							budgeted_amount:
-																								item.budgeted_amount.toString(),
-																							notes: item.notes || "",
-																						});
-																						setItemDialog({
-																							open: true,
-																							categoryId: item.category_id,
-																							editing: item,
-																						});
-																					}}
-																				>
-																					<Pencil className="h-3.5 w-3.5" />
-																				</Button>
-																				<Button
-																					size="sm"
-																					variant="ghost"
-																					className="text-destructive h-7 w-7 p-0"
-																					onClick={() => deleteItem(item.id)}
-																				>
-																					<Trash2 className="h-3.5 w-3.5" />
-																				</Button>
-																			</div>
-																		</div>
-																		<div className="min-w-0">
-																			<div className="font-medium">{item.description}</div>
-																			{item.notes && (
-																				<div className="text-muted-foreground mt-0.5 text-xs">
-																					{item.notes}
+																			</TableCell>
+																			<TableCell>
+																				<div>{item.description}</div>
+																				{item.notes && (
+																					<div className="mt-0.5 text-muted-foreground text-xs">
+																						{item.notes}
+																					</div>
+																				)}
+																				{Number(item.budgeted_amount) > 0 && (
+																					<Progress
+																						value={Math.min(itemPct, 100)}
+																						className="mt-1.5 h-1.5"
+																					/>
+																				)}
+																			</TableCell>
+																			<TableCell className="text-right font-medium">
+																				<div className="flex items-center justify-end gap-1">
+																					$
+																					{Number(
+																						item.budgeted_amount,
+																					).toLocaleString()}
+																					{mods.length > 0 && (
+																						<Button
+																							size="sm"
+																							variant="ghost"
+																							className="h-5 w-5 p-0"
+																							onClick={() =>
+																								setHistoryDialog({
+																									open: true,
+																									itemId: item.id,
+																									itemDesc: item.description,
+																								})
+																							}
+																						>
+																							<History className="h-3 w-3 text-muted-foreground" />
+																						</Button>
+																					)}
 																				</div>
-																			)}
-																			{Number(item.budgeted_amount) > 0 && (
-																				<Progress
-																					value={Math.min(itemPct, 100)}
-																					className="mt-1.5 h-1.5"
-																				/>
-																			)}
-																		</div>
-																		<div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-																			<span>
-																				Budgeted: $
-																				{Number(item.budgeted_amount).toLocaleString()}
-																				{mods.length > 0 && (
+																			</TableCell>
+																			<TableCell className="text-right">
+																				${itemActual.toLocaleString()}
+																			</TableCell>
+																			<TableCell
+																				className={`text-right font-medium ${itemVariance < 0 ? "text-destructive" : ""}`}
+																			>
+																				{itemVariance < 0 ? "-" : ""}$
+																				{Math.abs(
+																					itemVariance,
+																				).toLocaleString()}
+																			</TableCell>
+																			<TableCell className="text-right">
+																				<div className="flex items-center justify-end gap-0.5">
 																					<Button
 																						size="sm"
 																						variant="ghost"
-																						className="ml-1 h-5 w-5 p-0"
-																						onClick={() =>
-																							setHistoryDialog({
+																						className="h-7 w-7 p-0"
+																						title="Modify budget"
+																						onClick={() => {
+																							setModifyForm({
+																								new_amount:
+																									item.budgeted_amount.toString(),
+																								reason: "",
+																							});
+																							setModifyDialog({
 																								open: true,
-																								itemId: item.id,
-																								itemDesc: item.description,
-																							})
-																						}
+																								item,
+																							});
+																						}}
 																					>
-																						<History className="text-muted-foreground h-3 w-3" />
+																						<DollarSign className="h-3.5 w-3.5" />
 																					</Button>
-																				)}
-																			</span>
-																			<span>Actual: ${itemActual.toLocaleString()}</span>
-																			<span
-																				className={
-																					itemVariance < 0 ? "font-medium text-destructive" : ""
-																				}
-																			>
-																				Variance: {itemVariance < 0 ? "-" : ""}$
-																				{Math.abs(itemVariance).toLocaleString()}
-																			</span>
-																		</div>
-																	</div>
-																);
-															})
-														)}
-													</div>
-
-													{/* Desktop: table */}
-													<div className="hidden md:block">
-														<Table>
-															<TableHeader>
-																<TableRow>
-																	<TableHead className="w-[100px]">
-																		Code
-																	</TableHead>
-																	<TableHead>Description</TableHead>
-																	<TableHead className="text-right w-[120px]">
-																		Budgeted
-																	</TableHead>
-																	<TableHead className="text-right w-[120px]">
-																		Actual
-																	</TableHead>
-																	<TableHead className="text-right w-[120px]">
-																		Variance
-																	</TableHead>
-																	<TableHead className="text-right w-[80px]">
-																		Actions
-																	</TableHead>
-																</TableRow>
-															</TableHeader>
-															<TableBody>
-																{catItems.length === 0 ? (
-																	<TableRow>
-																		<TableCell
-																			colSpan={6}
-																			className="text-muted-foreground py-6 text-center"
-																		>
-																			No line items yet
-																		</TableCell>
-																	</TableRow>
-																) : (
-																	catItems.map((item) => {
-																		const mods = itemModifications(item.id);
-																		const itemActual = getItemActual(item.id);
-																		const itemVariance =
-																			Number(item.budgeted_amount) - itemActual;
-																		const itemPct =
-																			Number(item.budgeted_amount) > 0
-																				? (itemActual /
-																						Number(item.budgeted_amount)) *
-																					100
-																				: 0;
-																		return (
-																			<TableRow key={item.id}>
-																				<TableCell className="font-mono text-sm">
-																					{item.cost_code || "—"}
-																				</TableCell>
-																				<TableCell>
-																					<div>{item.description}</div>
-																					{item.notes && (
-																						<div className="text-muted-foreground mt-0.5 text-xs">
-																							{item.notes}
-																						</div>
-																					)}
-																					{Number(item.budgeted_amount) > 0 && (
-																						<Progress
-																							value={Math.min(itemPct, 100)}
-																							className="mt-1.5 h-1.5"
-																						/>
-																					)}
-																				</TableCell>
-																				<TableCell className="text-right font-medium">
-																					<div className="flex items-center justify-end gap-1">
-																						$
-																						{Number(
-																							item.budgeted_amount,
-																						).toLocaleString()}
-																						{mods.length > 0 && (
-																							<Button
-																								size="sm"
-																								variant="ghost"
-																								className="h-5 w-5 p-0"
-																								onClick={() =>
-																									setHistoryDialog({
-																										open: true,
-																										itemId: item.id,
-																										itemDesc: item.description,
-																									})
-																								}
-																							>
-																								<History className="text-muted-foreground h-3 w-3" />
-																							</Button>
-																						)}
-																					</div>
-																				</TableCell>
-																				<TableCell className="text-right">
-																					$
-																					{itemActual.toLocaleString()}
-																				</TableCell>
-																				<TableCell
-																					className={`text-right font-medium ${itemVariance < 0 ? "text-destructive" : ""}`}
-																				>
-																					{itemVariance < 0 ? "-" : ""}$
-																					{Math.abs(
-																						itemVariance,
-																					).toLocaleString()}
-																				</TableCell>
-																				<TableCell className="text-right">
-																					<div className="flex items-center justify-end gap-0.5">
-																						<Button
-																							size="sm"
-																							variant="ghost"
-																							className="h-7 w-7 p-0"
-																							title="Modify budget"
-																							onClick={() => {
-																								setModifyForm({
-																									new_amount: item.budgeted_amount.toString(),
-																									reason: "",
-																								});
-																								setModifyDialog({
-																									open: true,
-																									item,
-																								});
-																							}}
-																						>
-																							<DollarSign className="h-3.5 w-3.5" />
-																						</Button>
-																						<Button
-																							size="sm"
-																							variant="ghost"
-																							className="h-7 w-7 p-0"
-																							onClick={() => {
-																								setItemForm({
-																									cost_code: item.cost_code,
-																									description: item.description,
-																									budgeted_amount:
-																										item.budgeted_amount.toString(),
-																									notes: item.notes || "",
-																								});
-																								setItemDialog({
-																									open: true,
-																									categoryId: item.category_id,
-																									editing: item,
-																								});
-																							}}
-																						>
-																							<Pencil className="h-3.5 w-3.5" />
-																						</Button>
-																						<Button
-																							size="sm"
-																							variant="ghost"
-																							className="text-destructive h-7 w-7 p-0"
-																							onClick={() => deleteItem(item.id)}
-																						>
-																							<Trash2 className="h-3.5 w-3.5" />
-																						</Button>
-																					</div>
-																				</TableCell>
-																			</TableRow>
-																		);
-																	})
-																)}
-															</TableBody>
-														</Table>
-													</div>
+																					<Button
+																						size="sm"
+																						variant="ghost"
+																						className="h-7 w-7 p-0"
+																						onClick={() => {
+																							setItemForm({
+																								cost_code: item.cost_code,
+																								description: item.description,
+																								budgeted_amount:
+																									item.budgeted_amount.toString(),
+																								notes: item.notes || "",
+																							});
+																							setItemDialog({
+																								open: true,
+																								categoryId: item.category_id,
+																								editing: item,
+																							});
+																						}}
+																					>
+																						<Pencil className="h-3.5 w-3.5" />
+																					</Button>
+																					<Button
+																						size="sm"
+																						variant="ghost"
+																						className="h-7 w-7 p-0 text-destructive"
+																						onClick={() => deleteItem(item.id)}
+																					>
+																						<Trash2 className="h-3.5 w-3.5" />
+																					</Button>
+																				</div>
+																			</TableCell>
+																		</TableRow>
+																	);
+																})
+															)}
+														</TableBody>
+													</Table>
 													<div className="border-t px-4 py-2">
 														<Button
 															size="sm"
@@ -982,7 +953,7 @@ export default function ProjectBudgetTab({
 															}}
 														>
 															<Plus className="mr-1 h-3.5 w-3.5" />
-															Add line item
+															Add Line Item
 														</Button>
 													</div>
 												</div>
@@ -996,102 +967,66 @@ export default function ProjectBudgetTab({
 				</CardContent>
 			</Card>
 
-			{/* Unlinked costs */}
+			{/* Unlinked Costs */}
 			{unlinkedCosts.length > 0 && items.length > 0 && (
-				<Card className="min-w-0">
+				<Card>
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2 text-lg">
 							<LinkIcon className="h-5 w-5" />
-							Unlinked costs ({unlinkedCosts.length})
+							Unlinked Costs ({unlinkedCosts.length})
 						</CardTitle>
 						<p className="text-muted-foreground text-sm">
-							Link these costs to a budget line item for accurate tracking.
+							These costs are not linked to any budget line item. Link them for
+							accurate per-item tracking.
 						</p>
 					</CardHeader>
 					<CardContent>
-						{/* Mobile: card list */}
-						<div className="space-y-2 md:hidden">
-							{unlinkedCosts.slice(0, 20).map((cost) => (
-								<div
-									key={`${cost.source}-${cost.id}`}
-									className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between"
-								>
-									<div className="min-w-0 flex-1">
-										<Badge
-											variant={sourceBadgeVariant(cost.source)}
-											className="text-xs"
-										>
-											{sourceLabel(cost.source)}
-										</Badge>
-										<p className="mt-1 text-sm">{cost.description}</p>
-										<p className="font-medium">${cost.amount.toLocaleString()}</p>
-									</div>
-									<Button
-										size="sm"
-										variant="outline"
-										className="h-7 shrink-0 text-xs"
-										onClick={() => {
-											setLinkItemId(cost.budget_item_id ?? "none");
-											setLinkDialog({ open: true, cost });
-										}}
-									>
-										<LinkIcon className="mr-1 h-3 w-3" />
-										Link
-									</Button>
-								</div>
-							))}
-						</div>
-						{/* Desktop: table */}
-						<div className="hidden md:block">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Source</TableHead>
-										<TableHead>Description</TableHead>
-										<TableHead className="text-right">Amount</TableHead>
-										<TableHead className="w-[80px] text-right">Action</TableHead>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Source</TableHead>
+									<TableHead>Description</TableHead>
+									<TableHead className="text-right">Amount</TableHead>
+									<TableHead className="w-[80px] text-right">Action</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{unlinkedCosts.slice(0, 20).map((cost) => (
+									<TableRow key={`${cost.source}-${cost.id}`}>
+										<TableCell>
+											<Badge
+												variant={sourceBadgeVariant(cost.source)}
+												className="text-xs"
+											>
+												{sourceLabel(cost.source)}
+											</Badge>
+										</TableCell>
+										<TableCell className="text-sm">
+											{cost.description}
+										</TableCell>
+										<TableCell className="text-right font-medium">
+											${cost.amount.toLocaleString()}
+										</TableCell>
+										<TableCell className="text-right">
+											<Button
+												size="sm"
+												variant="outline"
+												className="h-7 text-xs"
+												onClick={() => {
+													setLinkItemId("");
+													setLinkDialog({ open: true, cost });
+												}}
+											>
+												<LinkIcon className="mr-1 h-3 w-3" />
+												Link
+											</Button>
+										</TableCell>
 									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{unlinkedCosts.slice(0, 20).map((cost) => (
-										<TableRow key={`${cost.source}-${cost.id}`}>
-											<TableCell>
-												<Badge
-													variant={sourceBadgeVariant(cost.source)}
-													className="text-xs"
-												>
-													{sourceLabel(cost.source)}
-												</Badge>
-											</TableCell>
-											<TableCell className="text-sm">
-												{cost.description}
-											</TableCell>
-											<TableCell className="text-right font-medium">
-												${cost.amount.toLocaleString()}
-											</TableCell>
-											<TableCell className="text-right">
-												<Button
-													size="sm"
-													variant="outline"
-													className="h-7 text-xs"
-													onClick={() => {
-														setLinkItemId(
-															cost.budget_item_id ?? "none",
-														);
-														setLinkDialog({ open: true, cost });
-													}}
-												>
-													<LinkIcon className="mr-1 h-3 w-3" />
-													Link
-												</Button>
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</div>
+								))}
+							</TableBody>
+						</Table>
 						{unlinkedCosts.length > 20 && (
-							<p className="text-muted-foreground mt-2 text-center text-sm">
+							<p className="mt-2 text-center text-muted-foreground text-sm">
 								Showing 20 of {unlinkedCosts.length} unlinked costs
 							</p>
 						)}
@@ -1099,9 +1034,9 @@ export default function ProjectBudgetTab({
 				</Card>
 			)}
 
-			{/* Job → budget item mappings */}
+			{/* Job → Budget Item Mappings */}
 			{items.length > 0 && jobMappings.length > 0 && (
-				<Card className="min-w-0">
+				<Card>
 					<CardHeader
 						className="cursor-pointer"
 						onClick={() => setShowJobMappings((p) => !p)}
@@ -1112,124 +1047,69 @@ export default function ProjectBudgetTab({
 							) : (
 								<ChevronRight className="h-5 w-5" />
 							)}
-							Job default budget item (
+							Auto-Link: Job → Budget Item (
 							{jobMappings.filter((j) => j.default_budget_item_id).length}/
 							{jobMappings.length} mapped)
 						</CardTitle>
 						<p className="text-muted-foreground text-sm">
-							Assign a default budget line item to each job.
+							Assign a default budget line item to each job. Future milestones
+							and timesheets will auto-link.
 						</p>
 					</CardHeader>
 					{showJobMappings && (
 						<CardContent>
-							{/* Mobile: card list */}
-							<div className="space-y-3 md:hidden">
-								{jobMappings.map((job) => (
-									<div
-										key={job.id}
-										className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3"
-									>
-										<div className="font-medium">{job.title}</div>
-										<p className="text-muted-foreground text-sm">
-											{job.trade_type?.replace(/_/g, " ") || "—"}
-										</p>
-										<Select
-											value={job.default_budget_item_id || "none"}
-											onValueChange={(v) =>
-												saveJobMapping(job.id, v === "none" ? null : v)
-											}
-										>
-											<SelectTrigger className="w-full">
-												<SelectValue placeholder="Not mapped" />
-											</SelectTrigger>
-											<SelectContent>
-												<SelectItem value="none">Not mapped</SelectItem>
-												{categories.map((cat) => {
-													const catItems = items.filter(
-														(i) => i.category_id === cat.id,
-													);
-													return catItems.map((item) => (
-														<SelectItem key={item.id} value={item.id}>
-															{cat.name} →{" "}
-															{item.cost_code ? `[${item.cost_code}] ` : ""}
-															{item.description}
-														</SelectItem>
-													));
-												})}
-											</SelectContent>
-										</Select>
-									</div>
-								))}
-							</div>
-							{/* Desktop: table */}
-							<div className="hidden md:block">
-								<Table>
-									<TableHeader>
-										<TableRow>
-											<TableHead>Job</TableHead>
-											<TableHead>Trade</TableHead>
-											<TableHead>Default budget item</TableHead>
+							<Table>
+								<TableHeader>
+									<TableRow>
+										<TableHead>Job</TableHead>
+										<TableHead>Trade</TableHead>
+										<TableHead>Default Budget Item</TableHead>
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{jobMappings.map((job) => (
+										<TableRow key={job.id}>
+											<TableCell className="font-medium">{job.title}</TableCell>
+											<TableCell className="text-muted-foreground text-sm">
+												{job.trade_type?.replace(/_/g, " ") || "—"}
+											</TableCell>
+											<TableCell>
+												<Select
+													value={job.default_budget_item_id || "none"}
+													onValueChange={(v) =>
+														saveJobMapping(job.id, v === "none" ? null : v)
+													}
+												>
+													<SelectTrigger className="w-full max-w-xs">
+														<SelectValue placeholder="Not mapped" />
+													</SelectTrigger>
+													<SelectContent>
+														<SelectItem value="none">Not mapped</SelectItem>
+														{categories.map((cat) => {
+															const catItems = items.filter(
+																(i) => i.category_id === cat.id,
+															);
+															return catItems.map((item) => (
+																<SelectItem key={item.id} value={item.id}>
+																	{cat.name} →{" "}
+																	{item.cost_code ? `[${item.cost_code}] ` : ""}
+																	{item.description}
+																</SelectItem>
+															));
+														})}
+													</SelectContent>
+												</Select>
+											</TableCell>
 										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{jobMappings.map((job) => (
-											<TableRow key={job.id}>
-												<TableCell className="font-medium">
-													{job.title}
-												</TableCell>
-												<TableCell className="text-muted-foreground text-sm">
-													{job.trade_type?.replace(/_/g, " ") || "—"}
-												</TableCell>
-												<TableCell>
-													<Select
-														value={
-															job.default_budget_item_id || "none"
-														}
-														onValueChange={(v) =>
-															saveJobMapping(
-																job.id,
-																v === "none" ? null : v,
-															)
-														}
-													>
-														<SelectTrigger className="max-w-xs w-full">
-															<SelectValue placeholder="Not mapped" />
-														</SelectTrigger>
-														<SelectContent>
-															<SelectItem value="none">
-																Not mapped
-															</SelectItem>
-															{categories.map((cat) => {
-																const catItems = items.filter(
-																	(i) => i.category_id === cat.id,
-																);
-																return catItems.map((item) => (
-																	<SelectItem
-																		key={item.id}
-																		value={item.id}
-																	>
-																		{cat.name} →{" "}
-																		{item.cost_code
-																			? `[${item.cost_code}] `
-																			: ""}
-																		{item.description}
-																	</SelectItem>
-																));
-															})}
-														</SelectContent>
-													</Select>
-												</TableCell>
-											</TableRow>
-										))}
-									</TableBody>
-								</Table>
-							</div>
+									))}
+								</TableBody>
+							</Table>
 						</CardContent>
 					)}
 				</Card>
 			)}
 
-			{/* Category dialog */}
+			{/* Category Dialog */}
 			<Dialog
 				open={categoryDialog.open}
 				onOpenChange={(o) => setCategoryDialog({ open: o })}
@@ -1237,9 +1117,7 @@ export default function ProjectBudgetTab({
 				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>
-							{categoryDialog.editing
-								? "Edit category"
-								: "Add budget category"}
+							{categoryDialog.editing ? "Edit Category" : "Add Budget Category"}
 						</DialogTitle>
 					</DialogHeader>
 					<Input
@@ -1267,7 +1145,7 @@ export default function ProjectBudgetTab({
 				</DialogContent>
 			</Dialog>
 
-			{/* Item dialog */}
+			{/* Item Dialog */}
 			<Dialog
 				open={itemDialog.open}
 				onOpenChange={(o) => setItemDialog({ open: o })}
@@ -1275,14 +1153,12 @@ export default function ProjectBudgetTab({
 				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>
-							{itemDialog.editing
-								? "Edit line item"
-								: "Add line item"}
+							{itemDialog.editing ? "Edit Line Item" : "Add Line Item"}
 						</DialogTitle>
 					</DialogHeader>
 					<div className="space-y-3">
 						<div>
-							<label className="font-medium text-sm">Cost code</label>
+							<label className="font-medium text-sm">Cost Code</label>
 							<Input
 								placeholder="e.g. 03-100"
 								value={itemForm.cost_code}
@@ -1302,9 +1178,7 @@ export default function ProjectBudgetTab({
 							/>
 						</div>
 						<div>
-							<label className="font-medium text-sm">
-								Budgeted amount ($)
-							</label>
+							<label className="font-medium text-sm">Budgeted Amount ($)</label>
 							<Input
 								type="number"
 								placeholder="0"
@@ -1345,14 +1219,14 @@ export default function ProjectBudgetTab({
 				</DialogContent>
 			</Dialog>
 
-			{/* Modify budget dialog */}
+			{/* Modify Budget Dialog */}
 			<Dialog
 				open={modifyDialog.open}
 				onOpenChange={(o) => setModifyDialog({ open: o })}
 			>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Modify budget</DialogTitle>
+						<DialogTitle>Modify Budget</DialogTitle>
 					</DialogHeader>
 					{modifyDialog.item && (
 						<div className="space-y-3">
@@ -1363,37 +1237,26 @@ export default function ProjectBudgetTab({
 							<div className="flex items-center gap-2 text-sm">
 								<span className="text-muted-foreground">Current:</span>
 								<span className="font-medium">
-									$
-									{Number(
-										modifyDialog.item.budgeted_amount,
-									).toLocaleString()}
+									${Number(modifyDialog.item.budgeted_amount).toLocaleString()}
 								</span>
 							</div>
 							<div>
-								<label className="font-medium text-sm">New amount ($)</label>
+								<label className="font-medium text-sm">New Amount ($)</label>
 								<Input
 									type="number"
 									value={modifyForm.new_amount}
 									onChange={(e) =>
-										setModifyForm((p) => ({
-											...p,
-											new_amount: e.target.value,
-										}))
+										setModifyForm((p) => ({ ...p, new_amount: e.target.value }))
 									}
 								/>
 							</div>
 							<div>
-								<label className="font-medium text-sm">
-									Reason for change
-								</label>
+								<label className="font-medium text-sm">Reason for Change</label>
 								<Textarea
 									placeholder="Why is this budget being modified?"
 									value={modifyForm.reason}
 									onChange={(e) =>
-										setModifyForm((p) => ({
-											...p,
-											reason: e.target.value,
-										}))
+										setModifyForm((p) => ({ ...p, reason: e.target.value }))
 									}
 								/>
 							</div>
@@ -1410,20 +1273,20 @@ export default function ProjectBudgetTab({
 							onClick={saveModification}
 							disabled={saving || !modifyForm.new_amount}
 						>
-							Modify budget
+							Modify Budget
 						</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
 
-			{/* Link cost dialog */}
+			{/* Link Cost Dialog */}
 			<Dialog
 				open={linkDialog.open}
 				onOpenChange={(o) => setLinkDialog({ open: o })}
 			>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Link cost to budget item</DialogTitle>
+						<DialogTitle>Link Cost to Budget Item</DialogTitle>
 					</DialogHeader>
 					{linkDialog.cost && (
 						<div className="space-y-3">
@@ -1436,40 +1299,30 @@ export default function ProjectBudgetTab({
 										{sourceLabel(linkDialog.cost.source)}
 									</Badge>
 									<span className="font-semibold">
-										$
-										{linkDialog.cost.amount.toLocaleString()}
+										${linkDialog.cost.amount.toLocaleString()}
 									</span>
 								</div>
-								<p className="text-muted-foreground mt-1">
+								<p className="mt-1 text-muted-foreground">
 									{linkDialog.cost.description}
 								</p>
 							</div>
 							<div>
 								<label className="font-medium text-sm">
-									Assign to budget item
+									Assign to Budget Item
 								</label>
-								<Select
-									value={linkItemId || "none"}
-									onValueChange={setLinkItemId}
-								>
+								<Select value={linkItemId} onValueChange={setLinkItemId}>
 									<SelectTrigger>
 										<SelectValue placeholder="Select a budget item..." />
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem value="none">Not linked</SelectItem>
 										{categories.map((cat) => {
 											const catItems = items.filter(
 												(i) => i.category_id === cat.id,
 											);
 											return catItems.map((item) => (
-												<SelectItem
-													key={item.id}
-													value={item.id}
-												>
+												<SelectItem key={item.id} value={item.id}>
 													{cat.name} →{" "}
-													{item.cost_code
-														? `[${item.cost_code}] `
-														: ""}
+													{item.cost_code ? `[${item.cost_code}] ` : ""}
 													{item.description}
 												</SelectItem>
 											));
@@ -1486,37 +1339,32 @@ export default function ProjectBudgetTab({
 						>
 							Cancel
 						</Button>
-						<Button onClick={saveCostLink} disabled={saving}>
+						<Button onClick={saveCostLink} disabled={saving || !linkItemId}>
 							Link
 						</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
 
-			{/* History dialog */}
+			{/* History Dialog */}
 			<Dialog
 				open={historyDialog.open}
 				onOpenChange={(o) => setHistoryDialog({ open: o })}
 			>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Modification history</DialogTitle>
+						<DialogTitle>Modification History</DialogTitle>
 					</DialogHeader>
 					{historyDialog.itemId && (
 						<div className="space-y-2">
-							<p className="text-muted-foreground mb-3 text-sm">
+							<p className="mb-3 text-muted-foreground text-sm">
 								{historyDialog.itemDesc}
 							</p>
 							{itemModifications(historyDialog.itemId).map((m) => (
-								<div
-									key={m.id}
-									className="rounded border p-3 text-sm"
-								>
+								<div key={m.id} className="rounded border p-3 text-sm">
 									<div className="flex justify-between">
 										<span>
-											$
-											{Number(m.previous_amount).toLocaleString()}{" "}
-											→ $
+											${Number(m.previous_amount).toLocaleString()} → $
 											{Number(m.new_amount).toLocaleString()}
 										</span>
 										<span className="text-muted-foreground text-xs">
@@ -1524,12 +1372,12 @@ export default function ProjectBudgetTab({
 										</span>
 									</div>
 									{m.reason && (
-										<p className="text-muted-foreground mt-1">{m.reason}</p>
+										<p className="mt-1 text-muted-foreground">{m.reason}</p>
 									)}
 								</div>
 							))}
 							{itemModifications(historyDialog.itemId).length === 0 && (
-								<p className="text-muted-foreground py-4 text-center">
+								<p className="py-4 text-center text-muted-foreground">
 									No modifications recorded
 								</p>
 							)}

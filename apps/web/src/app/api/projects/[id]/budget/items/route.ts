@@ -5,8 +5,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 import type { ProjectBudgetItem } from "@/lib/types";
+import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 
 export async function GET(
 	req: NextRequest,
@@ -87,11 +87,11 @@ export async function POST(
 		const description =
 			typeof body.description === "string" ? body.description : "";
 		const budgeted_amount =
-			typeof body.budgeted_amount === "number" && Number.isFinite(body.budgeted_amount)
+			typeof body.budgeted_amount === "number" &&
+			Number.isFinite(body.budgeted_amount)
 				? body.budgeted_amount
 				: 0;
-		const notes =
-			typeof body.notes === "string" ? body.notes : null;
+		const notes = typeof body.notes === "string" ? body.notes : null;
 		const sort_order =
 			typeof body.sort_order === "number" && Number.isFinite(body.sort_order)
 				? body.sort_order

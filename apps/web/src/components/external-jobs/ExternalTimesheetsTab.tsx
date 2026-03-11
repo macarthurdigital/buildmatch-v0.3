@@ -1,28 +1,39 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
 import { format } from "date-fns";
 import {
 	Calendar as CalendarIcon,
 	CheckCircle2,
 	ChevronDown,
 	ChevronUp,
-	Download,
-	ExternalLink,
+	Clock,
 	FileText,
+	Package,
 	Plus,
 	Trash2,
 	Upload,
 	X,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
 	Dialog,
 	DialogContent,
+	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -30,42 +41,24 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar } from "@/components/ui/calendar";
+import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
-import { getSignedUrlForPath } from "@/hooks/useSignedUrlCached";
-import { validateFile } from "@/lib/fileValidation";
 import {
-	type MaterialItem,
-	calculateLabourTotal,
-	calculateMaterialSubtotal,
-	calculateMaterialsMarginAmount,
-	calculateTimeLogTotal,
-	calculateWorkerHours,
-	parseMaterialItems,
-	parseWorkerDetails,
-	sanitizeMarginPercent,
-} from "@/lib/time-log-types";
-import type { ExternalTimeLog } from "@/lib/types";
-import {
-	externalJobsKeys,
 	useCreateExternalTimeLog,
-	useUpdateExternalTimeLog,
 	useDeleteExternalTimeLog,
+	useExternalJob,
 } from "@/hooks/useExternalJobs";
-import { MaterialItemsField } from "@/components/time-tracking/MaterialItemsField";
-import { ReceiptUploadField } from "@/components/time-tracking/ReceiptUploadField";
-import { TimesheetExportDialog } from "@/components/time-tracking/TimesheetExportDialog";
-import { usePdfDownload } from "@/hooks/usePdfDownload";
-import { useAuthHeaders } from "@/hooks/useAuthHeaders";
-import { pdfExportStyles } from "@/lib/pdfExport";
-import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { validateFile } from "@/lib/fileValidation";
+import type { ExternalTimeLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const BUCKET = "external-job-files";
 
 interface WorkerEntry {
 	id: string;
@@ -74,411 +67,253 @@ interface WorkerEntry {
 	hours: string;
 }
 
-interface UploadedReceiptFile {
-	file: File;
-	path: string;
-}
-
-function StoragePathLink({
-	path,
-	getSignedUrl,
-	label,
-}: {
-	path: string;
-	getSignedUrl: (path: string) => Promise<string>;
-	label: string;
-}) {
-	const [href, setHref] = useState("#");
-	useEffect(() => {
-		let cancelled = false;
-		getSignedUrl(path).then((url) => {
-			if (!cancelled) setHref(url);
-		});
-		return () => {
-			cancelled = true;
-		};
-	}, [path, getSignedUrl]);
-	return (
-		<a
-			href={href}
-			target="_blank"
-			rel="noopener noreferrer"
-			className="inline-flex items-center gap-1 text-primary hover:underline text-sm"
-		>
-			{label}
-			<ExternalLink className="h-3 w-3" />
-		</a>
-	);
+interface MaterialLineItem {
+	id: string;
+	description: string;
+	amount: string;
+	receipt?: File | null;
 }
 
 interface ExternalTimesheetsTabProps {
-	jobId: string;
-	timeLogs: ExternalTimeLog[];
-	hourlyRate?: number;
-	jobTitle?: string;
-	clientName?: string | null;
+	externalJobId: string;
+	hourlyRate: number;
 }
 
-export function ExternalTimesheetsTab({
-	jobId,
-	timeLogs,
-	hourlyRate = 0,
-	jobTitle = "External Job",
-	clientName,
+export default function ExternalTimesheetsTab({
+	externalJobId,
+	hourlyRate,
 }: ExternalTimesheetsTabProps) {
 	const { profile } = useAuth();
-	const queryClient = useQueryClient();
-	const { getHeaders } = useAuthHeaders();
-	const { downloadPdf, generating } = usePdfDownload();
-	const [exportDialogOpen, setExportDialogOpen] = useState(false);
-	const [dialogOpen, setDialogOpen] = useState(false);
-	const [editingLog, setEditingLog] = useState<ExternalTimeLog | null>(null);
+	const { toast } = useToast();
+	const { data, isLoading } = useExternalJob(externalJobId);
+	const createLog = useCreateExternalTimeLog(externalJobId, {
+		onSuccess: () => {
+			toast({ title: "Time log saved!" });
+			resetForm();
+			setOpen(false);
+		},
+		onError: (err) => {
+			toast({
+				title: "Error",
+				description: err.message,
+				variant: "destructive",
+			});
+		},
+	});
+	const deleteLogMutation = useDeleteExternalTimeLog(externalJobId, {
+		onSuccess: () => toast({ title: "Time log deleted" }),
+		onError: (err) =>
+			toast({
+				title: "Error",
+				description: err.message,
+				variant: "destructive",
+			}),
+	});
+
+	const logs: ExternalTimeLog[] = data?.time_logs ?? [];
 	const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
+	const [open, setOpen] = useState(false);
 	const [entryMode, setEntryMode] = useState<"detailed" | "total">("detailed");
 	const [workerEntries, setWorkerEntries] = useState<WorkerEntry[]>([
-		{ id: "1", name: "", rate: String(hourlyRate || 0), hours: "" },
+		{ id: "1", name: "", rate: hourlyRate.toString(), hours: "" },
 	]);
+	const [materialItems, setMaterialItems] = useState<MaterialLineItem[]>([]);
+	const [totalAmount, setTotalAmount] = useState("");
 	const [workDate, setWorkDate] = useState<Date>(new Date());
-	const [totalAmountOnly, setTotalAmountOnly] = useState("");
 	const [description, setDescription] = useState("");
-	const [materialItems, setMaterialItems] = useState<MaterialItem[]>([]);
-	const [materialsMarginApplied, setMaterialsMarginApplied] = useState("");
-	const [timesheetFile, setTimesheetFile] = useState<File | null>(null);
-	const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
-	const [uploading, setUploading] = useState(false);
 	const [calendarOpen, setCalendarOpen] = useState(false);
+	const [timesheetFile, setTimesheetFile] = useState<File | null>(null);
 
-	const parsedWorkerEntries = workerEntries.map((worker) => ({
-		id: worker.id,
-		name: worker.name.trim(),
-		rate: parseFloat(worker.rate) || 0,
-		hours: parseFloat(worker.hours) || 0,
-	}));
-	const labourTotal = calculateLabourTotal(parsedWorkerEntries);
-	const materialsMarginPercent = sanitizeMarginPercent(materialsMarginApplied);
-	const materialsSubtotal = calculateMaterialSubtotal(materialItems);
-	const materialsMarginAmount = calculateMaterialsMarginAmount(
-		materialsSubtotal,
-		materialsMarginPercent,
-	);
-	const detailedTotal = calculateTimeLogTotal({
-		labourTotal,
-		materialItems,
-		materialsMarginApplied: materialsMarginPercent,
-	});
-
-	function getDisplayLogAmount(log: ExternalTimeLog): number {
-		const workers = parseWorkerDetails(log.worker_details);
-		const materials = parseMaterialItems(log.material_items);
-		if (workers.length > 0 || materials.length > 0) {
-			return calculateTimeLogTotal({
-				labourTotal: calculateLabourTotal(workers),
-				materialItems: materials,
-				materialsMarginApplied: sanitizeMarginPercent(log.materials_margin_applied),
-			});
-		}
-		return typeof log.total_amount === "number" && Number.isFinite(log.total_amount)
-			? log.total_amount
-			: 0;
-	}
-
-	const getSignedUrl = useCallback(
-		async (path: string): Promise<string> => {
-			return getSignedUrlForPath(queryClient, BUCKET, path, 3600);
-		},
-		[queryClient],
-	);
-
-	const createLog = useCreateExternalTimeLog(jobId);
-	const updateLog = useUpdateExternalTimeLog(jobId, editingLog?.id ?? "");
-	const deleteLog = useDeleteExternalTimeLog(jobId, {
-		onSuccess: () => toast.success("Time log deleted"),
-		onError: (e) => toast.error(e.message),
-	});
-
-	const handleExportForClient = useCallback(
-		async (dateFrom: string, dateTo: string) => {
-			const headers = (await getHeaders()) as Record<string, string>;
-			const res = await fetch(`/api/external-jobs/${jobId}/timesheet-export`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json", ...headers },
-				body: JSON.stringify({ dateFrom, dateTo }),
-			});
-			if (!res.ok) {
-				const data = await res.json().catch(() => ({}));
-				throw new Error(data?.error ?? "Export failed");
-			}
-			return res.json() as Promise<{ pdfUrl: string; pdfName: string }>;
-		},
-		[jobId, getHeaders]
-	);
-
-	function getDefaultDateRange(): { from: string; to: string } {
-		if (timeLogs.length === 0) {
-			const t = new Date();
-			const to = format(t, "yyyy-MM-dd");
-			t.setDate(t.getDate() - 30);
-			return { from: format(t, "yyyy-MM-dd"), to };
-		}
-		const dates = timeLogs.map((l) => l.work_date);
-		return {
-			from: dates.reduce((a, b) => (a < b ? a : b)),
-			to: dates.reduce((a, b) => (a > b ? a : b)),
-		};
-	}
-
-	function resetForm() {
-		setEntryMode("detailed");
+	const resetForm = () => {
 		setWorkerEntries([
-			{ id: String(Date.now()), name: "", rate: String(hourlyRate || 0), hours: "" },
+			{ id: "1", name: "", rate: hourlyRate.toString(), hours: "" },
 		]);
-		setWorkDate(new Date());
-		setTotalAmountOnly("");
-		setDescription("");
 		setMaterialItems([]);
-		setMaterialsMarginApplied("");
+		setTotalAmount("");
+		setWorkDate(new Date());
+		setDescription("");
 		setTimesheetFile(null);
-		setReceiptFiles([]);
-	}
-
-	function openEdit(log: ExternalTimeLog) {
-		setEditingLog(log);
 		setEntryMode("detailed");
-		setWorkDate(new Date(log.work_date));
-		setWorkerEntries(
-			Array.isArray(log.worker_details) && log.worker_details.length > 0
-				? (log.worker_details as { id?: string; name?: string; rate?: number; hours?: number }[]).map(
-						(w, i) => ({
-							id: w.id ?? String(i),
-							name: String(w.name ?? ""),
-							rate: String(w.rate ?? hourlyRate),
-							hours: String(w.hours ?? ""),
-						}),
-					)
-				: [{ id: String(Date.now()), name: "", rate: String(hourlyRate || 0), hours: "" }],
-		);
-		setTotalAmountOnly("");
-		setDescription(log.description ?? "");
-		setMaterialItems(parseMaterialItems(log.material_items));
-		setMaterialsMarginApplied(
-			log.materials_margin_applied != null ? String(log.materials_margin_applied) : "",
-		);
-		setTimesheetFile(null);
-		setReceiptFiles([]);
-		setDialogOpen(true);
-	}
+	};
 
-	function addWorker() {
-		if (workerEntries.length >= 10) return;
-		setWorkerEntries([
-			...workerEntries,
-			{
-				id: String(Date.now()),
-				name: "",
-				rate: String(hourlyRate || 0),
-				hours: "",
-			},
-		]);
-	}
-	function removeWorker(id: string) {
-		if (workerEntries.length > 1) setWorkerEntries(workerEntries.filter((w) => w.id !== id));
-	}
-	function updateWorker(id: string, field: keyof WorkerEntry, value: string) {
+	const addWorker = () => {
+		if (workerEntries.length < 10) {
+			setWorkerEntries([
+				...workerEntries,
+				{
+					id: Date.now().toString(),
+					name: "",
+					rate: hourlyRate.toString(),
+					hours: "",
+				},
+			]);
+		}
+	};
+	const removeWorker = (id: string) => {
+		if (workerEntries.length > 1)
+			setWorkerEntries(workerEntries.filter((w) => w.id !== id));
+	};
+	const updateWorker = (
+		id: string,
+		field: "name" | "rate" | "hours",
+		value: string,
+	) => {
 		setWorkerEntries(
 			workerEntries.map((w) => (w.id === id ? { ...w, [field]: value } : w)),
 		);
-	}
+	};
+	const addMaterialItem = () => {
+		setMaterialItems([
+			...materialItems,
+			{ id: Date.now().toString(), description: "", amount: "", receipt: null },
+		]);
+	};
+	const removeMaterialItem = (id: string) => {
+		setMaterialItems(materialItems.filter((m) => m.id !== id));
+	};
+	const updateMaterialItem = (
+		id: string,
+		field: "description" | "amount",
+		value: string,
+	) => {
+		setMaterialItems(
+			materialItems.map((m) => (m.id === id ? { ...m, [field]: value } : m)),
+		);
+	};
 
+	const calcLabourTotal = () =>
+		workerEntries.reduce(
+			(s, w) =>
+				s +
+				(Number.parseFloat(w.rate) || 0) * (Number.parseFloat(w.hours) || 0),
+			0,
+		);
+	const calcMaterialsTotal = () =>
+		materialItems.reduce((s, m) => s + (Number.parseFloat(m.amount) || 0), 0);
+	const calcTotalHours = () =>
+		workerEntries.reduce((s, w) => s + (Number.parseFloat(w.hours) || 0), 0);
 	const isDetailedValid = () =>
 		workerEntries.every(
-			(w) => (parseFloat(w.rate) || 0) > 0 && (parseFloat(w.hours) || 0) > 0,
+			(w) =>
+				(Number.parseFloat(w.rate) || 0) > 0 &&
+				(Number.parseFloat(w.hours) || 0) > 0,
 		);
 
-	async function createLinkedReceiptDocuments(
-		timeLog: ExternalTimeLog,
-		uploadedReceipts: UploadedReceiptFile[],
-	) {
-		if (uploadedReceipts.length === 0) return;
-
-		const headers = (await getHeaders()) as Record<string, string>;
-		const baseName = timeLog.description?.trim()
-			? timeLog.description.trim()
-			: `Timesheet ${format(new Date(`${timeLog.work_date}T00:00:00`), "dd MMM yyyy")}`;
-
-		try {
-			await Promise.all(
-				uploadedReceipts.map(async ({ file, path }, index) => {
-					const ext = file.name.split(".").pop();
-					const res = await fetch(`/api/external-jobs/${jobId}/documents`, {
-						method: "POST",
-						headers: { "Content-Type": "application/json", ...headers },
-						body: JSON.stringify({
-							name: `${baseName} - Receipt ${index + 1}${ext ? `.${ext}` : ""}`,
-							url: path,
-							file_size: file.size,
-							file_type: file.type || ext || undefined,
-							category: "receipt",
-							external_time_log_id: timeLog.id,
-						}),
-					});
-					if (!res.ok) {
-						const data = await res.json().catch(() => ({}));
-						throw new Error(data?.error ?? "Failed to link receipt");
-					}
-				}),
-			);
-		} finally {
-			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: externalJobsKeys.detail(jobId) }),
-				queryClient.invalidateQueries({ queryKey: externalJobsKeys.documents(jobId) }),
-			]);
+	const uploadFile = async (
+		file: File,
+		prefix: string,
+	): Promise<string | null> => {
+		if (!profile?.id) return null;
+		const path = `${profile.id}/${externalJobId}/${prefix}-${Date.now()}-${file.name}`;
+		const { error } = await supabase.storage
+			.from("external-job-files")
+			.upload(path, file);
+		if (error) {
+			console.error("Upload error:", error);
+			return null;
 		}
-	}
+		const { data: urlData } = supabase.storage
+			.from("external-job-files")
+			.getPublicUrl(path);
+		return urlData.publicUrl;
+	};
 
-	async function handleSubmit(e: React.FormEvent) {
-		e.preventDefault();
-		if (!profile?.id) {
-			toast.error("You must be signed in to add time logs");
+	const handleSubmit = async () => {
+		if (createLog.isPending) return;
+		if (entryMode === "detailed" && !isDetailedValid()) return;
+		if (entryMode === "total" && (Number.parseFloat(totalAmount) || 0) <= 0)
 			return;
-		}
-		if (entryMode === "detailed" && !isDetailedValid()) {
-			toast.error("Enter rate and hours for each worker");
-			return;
-		}
-		if (entryMode === "total" && (parseFloat(totalAmountOnly) || 0) <= 0) {
-			toast.error("Enter a total amount");
-			return;
+
+		let timesheetUrl: string | null = null;
+		if (timesheetFile) {
+			timesheetUrl = await uploadFile(timesheetFile, "timesheet");
 		}
 
-		setUploading(true);
-		try {
-			let timesheetUrl: string | null = editingLog?.timesheet_url ?? null;
-			if (timesheetFile) {
-				const safeName = `${Date.now()}-${timesheetFile.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-				const path = `${profile.id}/${jobId}/timesheets/${safeName}`;
-				const { error: uploadError } = await supabase.storage
-					.from(BUCKET)
-					.upload(path, timesheetFile, { upsert: false });
-				if (uploadError) throw uploadError;
-				timesheetUrl = path;
+		const materialData: {
+			id: string;
+			description: string;
+			amount: number;
+			receipt_url?: string;
+		}[] = [];
+		for (const item of materialItems) {
+			let receiptUrl: string | undefined;
+			if (item.receipt) {
+				receiptUrl = (await uploadFile(item.receipt, "receipt")) || undefined;
 			}
+			materialData.push({
+				id: item.id,
+				description: item.description,
+				amount: Number.parseFloat(item.amount) || 0,
+				receipt_url: receiptUrl,
+			});
+		}
 
-			const uploadedReceipts: UploadedReceiptFile[] = [];
-			const receiptPaths: string[] = [...(editingLog?.attachment_urls ?? [])];
-			for (const file of receiptFiles) {
-				const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-				const path = `${profile.id}/${jobId}/receipts/${safeName}`;
-				const { error: uploadError } = await supabase.storage
-					.from(BUCKET)
-					.upload(path, file, { upsert: false });
-				if (uploadError) throw uploadError;
-				receiptPaths.push(path);
-				uploadedReceipts.push({ file, path });
-			}
+		const hoursWorked =
+			entryMode === "detailed"
+				? calcTotalHours()
+				: (Number.parseFloat(totalAmount) || 0) / hourlyRate;
+		const total =
+			entryMode === "detailed"
+				? calcLabourTotal() + calcMaterialsTotal()
+				: Number.parseFloat(totalAmount) || 0;
 
-			const materialsFiltered = materialItems.filter(
-				(m) => m.description.trim() !== "" || m.amount > 0,
-			);
-			const marginNum =
-				materialsMarginApplied.trim() !== ""
-					? sanitizeMarginPercent(materialsMarginApplied)
-					: undefined;
-
-			const hoursWorked =
+		createLog.mutate({
+			work_date: format(workDate, "yyyy-MM-dd"),
+			hours_worked: hoursWorked,
+			workers_count: entryMode === "detailed" ? workerEntries.length : 1,
+			total_amount: total,
+			description: description.trim() || undefined,
+			worker_details:
 				entryMode === "detailed"
-					? calculateWorkerHours(parsedWorkerEntries)
-					: (parseFloat(totalAmountOnly) || 0) / (hourlyRate || 1) || 0;
-			const total =
-				entryMode === "detailed"
-					? calculateTimeLogTotal({
-							labourTotal,
-							materialItems: materialsFiltered,
-							materialsMarginApplied: marginNum ?? 0,
-						})
-					: parseFloat(totalAmountOnly) || 0;
+					? workerEntries.map((w) => ({
+							id: w.id,
+							name: w.name,
+							rate: Number.parseFloat(w.rate) || 0,
+							hours: Number.parseFloat(w.hours) || 0,
+						}))
+					: [],
+			material_items: materialData.length > 0 ? materialData : [],
+			materials_margin_applied: 0,
+			timesheet_url: timesheetUrl ?? undefined,
+		});
+	};
 
-			const payload = {
-				work_date: format(workDate, "yyyy-MM-dd"),
-				hours_worked: hoursWorked,
-				workers_count: entryMode === "detailed" ? workerEntries.length : 1,
-				total_amount: total,
-				description: description.trim() || undefined,
-				worker_details:
-					entryMode === "detailed"
-						? parsedWorkerEntries
-						: [],
-				material_items: materialsFiltered.length > 0 ? materialsFiltered : undefined,
-				materials_margin_applied: marginNum,
-				timesheet_url: timesheetUrl ?? undefined,
-				attachment_urls: receiptPaths.length > 0 ? receiptPaths : undefined,
-			};
+	const deleteLog = (logId: string) => {
+		deleteLogMutation.mutate(logId);
+	};
 
-			const savedLog = editingLog
-				? await updateLog.mutateAsync(payload)
-				: await createLog.mutateAsync(payload);
-			let receiptLinkError: Error | null = null;
-			try {
-				await createLinkedReceiptDocuments(savedLog, uploadedReceipts);
-			} catch (err) {
-				receiptLinkError =
-					err instanceof Error ? err : new Error("Failed to link receipts");
-			}
+	const totalApproved = logs.reduce((s, l) => s + (l.total_amount ?? 0), 0);
+	const totalHours = logs.reduce((s, l) => s + l.hours_worked, 0);
+	const saving = createLog.isPending;
 
-			if (editingLog) {
-				toast.success("Time log updated");
-			} else {
-				toast.success("Time log added");
-			}
-			if (receiptLinkError) {
-				toast.error(
-					`Time log saved, but receipts could not be linked in Documents: ${receiptLinkError.message}`,
-				);
-			}
-			setEditingLog(null);
-			setDialogOpen(false);
-			resetForm();
-		} catch (err) {
-			toast.error(err instanceof Error ? err.message : "Upload failed");
-		} finally {
-			setUploading(false);
-		}
+	if (isLoading) {
+		return (
+			<div className="space-y-4">
+				<div className="h-10 w-full animate-pulse rounded bg-muted" />
+				<div className="h-64 animate-pulse rounded bg-muted" />
+			</div>
+		);
 	}
-
-	const totalApproved = timeLogs.reduce((sum, log) => sum + getDisplayLogAmount(log), 0);
-	const totalHours = timeLogs.reduce((s, l) => s + l.hours_worked, 0);
-	const subcontractorDisplayName = profile?.company_name || profile?.full_name || null;
 
 	return (
 		<div className="space-y-4">
-			<div className="flex flex-wrap items-center gap-2">
-				<Dialog
-				open={dialogOpen || !!editingLog}
-				onOpenChange={(open) => {
-					setDialogOpen(open);
-					if (!open) {
-						setEditingLog(null);
-						resetForm();
-					}
-				}}
-			>
+			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogTrigger asChild>
-					<Button variant="outline" className="w-full gap-2">
-						<Plus className="h-4 w-4" />
+					<Button variant="outline" className="w-full">
+						<Plus className="mr-2 h-4 w-4" />
 						Log Time
 					</Button>
 				</DialogTrigger>
-				<DialogContent className="sm:max-w-[520px] max-h-[85vh] overflow-y-auto">
+				<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[520px]">
 					<DialogHeader>
-						<DialogTitle>
-							{editingLog ? "Edit time log" : "Log Time Worked"}
-						</DialogTitle>
-						<p className="text-sm text-muted-foreground">
-							Default rate: ${hourlyRate}/hr
-						</p>
+						<DialogTitle>Log Time Worked</DialogTitle>
+						<DialogDescription>
+							Enter timesheet details. Default rate: ${hourlyRate}/hr
+						</DialogDescription>
 					</DialogHeader>
 
-					<form onSubmit={handleSubmit} className="space-y-4 py-4">
+					<div className="space-y-4 py-4">
 						<div className="space-y-2">
 							<Label>Entry Method</Label>
 							<RadioGroup
@@ -488,7 +323,10 @@ export function ExternalTimesheetsTab({
 							>
 								<div className="flex items-center space-x-2">
 									<RadioGroupItem value="detailed" id="ext-detailed" />
-									<Label htmlFor="ext-detailed" className="cursor-pointer text-sm">
+									<Label
+										htmlFor="ext-detailed"
+										className="cursor-pointer text-sm"
+									>
 										Detailed breakdown
 									</Label>
 								</div>
@@ -513,7 +351,9 @@ export function ExternalTimesheetsTab({
 										)}
 									>
 										<CalendarIcon className="mr-2 h-4 w-4" />
-										{workDate ? format(workDate, "EEE, MMM d, yyyy") : "Pick a date"}
+										{workDate
+											? format(workDate, "EEE, MMM d, yyyy")
+											: "Pick a date"}
 									</Button>
 								</PopoverTrigger>
 								<PopoverContent className="w-auto p-0" align="start">
@@ -545,13 +385,13 @@ export function ExternalTimesheetsTab({
 											disabled={workerEntries.length >= 10}
 											className="text-xs"
 										>
-											<Plus className="h-3 w-3 mr-1" /> Add Worker
+											<Plus className="mr-1 h-3 w-3" /> Add Worker
 										</Button>
 									</div>
 									{workerEntries.map((worker, i) => (
 										<div
 											key={worker.id}
-											className="p-2 bg-secondary/30 rounded-lg space-y-2"
+											className="space-y-2 rounded-lg bg-secondary/30 p-2"
 										>
 											<div className="flex items-center gap-2">
 												<Input
@@ -560,7 +400,7 @@ export function ExternalTimesheetsTab({
 													onChange={(e) =>
 														updateWorker(worker.id, "name", e.target.value)
 													}
-													className="h-8 text-sm flex-1"
+													className="h-8 flex-1 text-sm"
 												/>
 												{workerEntries.length > 1 && (
 													<Button
@@ -601,54 +441,157 @@ export function ExternalTimesheetsTab({
 									))}
 								</div>
 
-								<MaterialItemsField
-									value={materialItems}
-									onChange={setMaterialItems}
-									disabled={uploading}
-								/>
-								<div className="space-y-2">
-									<Label htmlFor="materials_margin">Materials margin (%)</Label>
-									<Input
-										id="materials_margin"
-										type="number"
-										min={0}
-										step={0.5}
-										value={materialsMarginApplied}
-										onChange={(e) => setMaterialsMarginApplied(e.target.value)}
-										placeholder="Optional"
-										className="h-8 text-sm"
-									/>
+								<div className="space-y-3">
+									<div className="flex items-center justify-between">
+										<div className="flex items-center gap-2">
+											<Package className="h-4 w-4 text-muted-foreground" />
+											<Label>Materials & Costs</Label>
+											<span className="text-muted-foreground text-xs">
+												(optional)
+											</span>
+										</div>
+										<Button
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={addMaterialItem}
+											className="text-xs"
+										>
+											<Plus className="mr-1 h-3 w-3" /> Add Item
+										</Button>
+									</div>
+									{materialItems.map((item) => (
+										<div
+											key={item.id}
+											className="space-y-2 rounded-lg border bg-muted/50 p-3"
+										>
+											<div className="flex items-center gap-2">
+												<Input
+													placeholder="e.g. Concrete mix"
+													value={item.description}
+													onChange={(e) =>
+														updateMaterialItem(
+															item.id,
+															"description",
+															e.target.value,
+														)
+													}
+													className="h-8 flex-1 text-sm"
+												/>
+												<Button
+													type="button"
+													variant="ghost"
+													size="sm"
+													onClick={() => removeMaterialItem(item.id)}
+													className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+												>
+													<Trash2 className="h-4 w-4" />
+												</Button>
+											</div>
+											<div className="grid grid-cols-2 gap-2">
+												<Input
+													type="number"
+													placeholder="Amount ($)"
+													value={item.amount}
+													onChange={(e) =>
+														updateMaterialItem(
+															item.id,
+															"amount",
+															e.target.value,
+														)
+													}
+													className="h-8 text-sm"
+													min={0.01}
+													step={0.01}
+												/>
+												<div>
+													{item.receipt ? (
+														<div className="flex h-8 items-center gap-1 rounded border bg-secondary/50 px-2 text-xs">
+															<FileText className="h-3 w-3 shrink-0 text-primary" />
+															<span className="flex-1 truncate">
+																{item.receipt.name}
+															</span>
+															<button
+																type="button"
+																onClick={() =>
+																	setMaterialItems(
+																		materialItems.map((m) =>
+																			m.id === item.id
+																				? { ...m, receipt: null }
+																				: m,
+																		),
+																	)
+																}
+																className="text-muted-foreground hover:text-destructive"
+															>
+																<X className="h-3 w-3" />
+															</button>
+														</div>
+													) : (
+														<label className="flex h-8 cursor-pointer items-center gap-1 rounded border border-dashed px-2 text-muted-foreground text-xs transition-colors hover:border-primary hover:text-primary">
+															<Upload className="h-3 w-3" />
+															<span>Receipt</span>
+															<input
+																type="file"
+																className="hidden"
+																accept=".pdf,.jpg,.jpeg,.png"
+																onChange={(e) => {
+																	const file = e.target.files?.[0];
+																	if (file) {
+																		const result = validateFile(
+																			file,
+																			"documents",
+																		);
+																		if (result.valid)
+																			setMaterialItems(
+																				materialItems.map((m) =>
+																					m.id === item.id
+																						? { ...m, receipt: file }
+																						: m,
+																				),
+																			);
+																		else
+																			toast({
+																				title: "Invalid file",
+																				description: result.error,
+																				variant: "destructive",
+																			});
+																	}
+																	e.target.value = "";
+																}}
+															/>
+														</label>
+													)}
+												</div>
+											</div>
+										</div>
+									))}
 								</div>
 
 								{isDetailedValid() && (
-									<div className="p-3 bg-primary/10 rounded-lg border border-primary/20 text-sm">
+									<div className="rounded-lg border border-primary/20 bg-primary/10 p-3 text-sm">
 										<div className="flex justify-between">
 											<span>Labour:</span>
 											<span className="font-medium">
-												${labourTotal.toLocaleString()}
+												${calcLabourTotal().toLocaleString()}
 											</span>
 										</div>
-										{materialsSubtotal > 0 && (
-											<>
-												<div className="flex justify-between">
-													<span>Materials:</span>
-													<span className="font-medium">
-														${materialsSubtotal.toLocaleString()}
-													</span>
-												</div>
-												{materialsMarginAmount > 0 && (
-													<div className="flex justify-between">
-														<span>Margin ({materialsMarginPercent}%):</span>
-														<span className="font-medium">
-															${materialsMarginAmount.toLocaleString()}
-														</span>
-													</div>
-												)}
-											</>
+										{calcMaterialsTotal() > 0 && (
+											<div className="flex justify-between">
+												<span>Materials:</span>
+												<span className="font-medium">
+													${calcMaterialsTotal().toLocaleString()}
+												</span>
+											</div>
 										)}
-										<div className="flex justify-between font-bold border-t mt-1 pt-1">
+										<div className="mt-1 flex justify-between border-t pt-1 font-bold">
 											<span>Total:</span>
-											<span>${detailedTotal.toLocaleString()}</span>
+											<span>
+												$
+												{(
+													calcLabourTotal() + calcMaterialsTotal()
+												).toLocaleString()}
+											</span>
 										</div>
 									</div>
 								)}
@@ -658,8 +601,8 @@ export function ExternalTimesheetsTab({
 								<Label>Total Amount ($)</Label>
 								<Input
 									type="number"
-									value={totalAmountOnly}
-									onChange={(e) => setTotalAmountOnly(e.target.value)}
+									value={totalAmount}
+									onChange={(e) => setTotalAmount(e.target.value)}
 									placeholder="0.00"
 									min={0.01}
 									step={0.01}
@@ -672,7 +615,7 @@ export function ExternalTimesheetsTab({
 							<Textarea
 								value={description}
 								onChange={(e) => setDescription(e.target.value)}
-								placeholder="Work performed…"
+								placeholder="Work performed..."
 								rows={2}
 							/>
 						</div>
@@ -680,9 +623,9 @@ export function ExternalTimesheetsTab({
 						<div className="space-y-2">
 							<Label>Timesheet / Supporting Doc</Label>
 							{timesheetFile ? (
-								<div className="flex items-center gap-2 p-2 bg-secondary/50 rounded border text-sm">
+								<div className="flex items-center gap-2 rounded border bg-secondary/50 p-2 text-sm">
 									<FileText className="h-4 w-4 text-primary" />
-									<span className="truncate flex-1">{timesheetFile.name}</span>
+									<span className="flex-1 truncate">{timesheetFile.name}</span>
 									<button
 										type="button"
 										onClick={() => setTimesheetFile(null)}
@@ -692,7 +635,7 @@ export function ExternalTimesheetsTab({
 									</button>
 								</div>
 							) : (
-								<label className="flex items-center gap-2 p-3 border border-dashed rounded-lg cursor-pointer text-sm text-muted-foreground hover:border-primary transition-colors">
+								<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed p-3 text-muted-foreground text-sm transition-colors hover:border-primary">
 									<Upload className="h-4 w-4" />
 									<span>Upload timesheet (optional)</span>
 									<input
@@ -704,7 +647,12 @@ export function ExternalTimesheetsTab({
 											if (file) {
 												const result = validateFile(file, "documents");
 												if (result.valid) setTimesheetFile(file);
-												else toast.error(result.error);
+												else
+													toast({
+														title: "Invalid file",
+														description: result.error,
+														variant: "destructive",
+													});
 											}
 											e.target.value = "";
 										}}
@@ -712,284 +660,82 @@ export function ExternalTimesheetsTab({
 								</label>
 							)}
 						</div>
+					</div>
 
-						<ReceiptUploadField
-							files={receiptFiles}
-							onFilesChange={setReceiptFiles}
-							validationCategory="documents"
-							disabled={uploading}
-							label="Receipts (optional)"
-						/>
-
-						<DialogFooter>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => {
-									setDialogOpen(false);
-									setEditingLog(null);
-									resetForm();
-								}}
-							>
-								Cancel
-							</Button>
-							<Button
-								type="submit"
-								disabled={
-									uploading ||
-									createLog.isPending ||
-									updateLog.isPending ||
-									(entryMode === "detailed"
-										? !isDetailedValid()
-										: (parseFloat(totalAmountOnly) || 0) <= 0)
-								}
-							>
-								{editingLog
-									? updateLog.isPending || uploading
-										? "Saving…"
-										: "Save"
-									: createLog.isPending || uploading
-										? "Saving…"
-										: "Save Time Log"}
-							</Button>
-						</DialogFooter>
-					</form>
+					<DialogFooter>
+						<Button variant="outline" onClick={() => setOpen(false)}>
+							Cancel
+						</Button>
+						<Button
+							onClick={handleSubmit}
+							disabled={
+								saving ||
+								(entryMode === "detailed"
+									? !isDetailedValid()
+									: (Number.parseFloat(totalAmount) || 0) <= 0)
+							}
+						>
+							{saving ? "Saving..." : "Save Time Log"}
+						</Button>
+					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-				<Button
-					variant="outline"
-					className="gap-2"
-					onClick={() =>
-						downloadPdf("external-timesheet-pdf", {
-							filename: `Timesheet-${(jobTitle || "External-Job").replace(/[^a-zA-Z0-9-]/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
-						})
-					}
-					disabled={generating || timeLogs.length === 0}
-				>
-					<Download className="h-4 w-4" />
-					{generating ? "Generating…" : "Generate timesheet PDF"}
-				</Button>
-				<Button
-					variant="outline"
-					className="gap-2"
-					onClick={() => setExportDialogOpen(true)}
-					disabled={timeLogs.length === 0}
-				>
-					<Download className="h-4 w-4" />
-					Export for client (with receipts)
-				</Button>
-			</div>
-
-			<TimesheetExportDialog
-				open={exportDialogOpen}
-				onOpenChange={setExportDialogOpen}
-				defaultDateFrom={getDefaultDateRange().from}
-				defaultDateTo={getDefaultDateRange().to}
-				onExport={handleExportForClient}
-				title="Export for client (with receipts)"
-			/>
-
-			{/* Hidden printable div for PDF export */}
-			<div
-				id="external-timesheet-pdf"
-				className="p-8"
-				style={{ ...pdfExportStyles.hidden, ...pdfExportStyles.root }}
-				aria-hidden
-			>
-				<div className="space-y-6">
-					{/* Header */}
-					<div>
-						<h2 className="text-xl font-bold">Timesheet</h2>
-						<p className="font-medium" style={pdfExportStyles.bodyText}>
-							{jobTitle}
-						</p>
-						{subcontractorDisplayName && (
-							<p className="text-sm" style={pdfExportStyles.subtleText}>
-								Subcontractor: {subcontractorDisplayName}
-							</p>
-						)}
-						{clientName && (
-							<p className="text-sm" style={pdfExportStyles.subtleText}>
-								Client: {clientName}
-							</p>
-						)}
-						<p className="text-sm" style={pdfExportStyles.mutedText}>
-							Generated: {format(new Date(), "dd MMM yyyy")}
-						</p>
-					</div>
-
-					{/* One card per log entry */}
-					{timeLogs.map((log) => {
-						const workers = parseWorkerDetails(log.worker_details);
-						const materials = parseMaterialItems(log.material_items);
-						const logMaterialsMarginPercent = sanitizeMarginPercent(
-							log.materials_margin_applied,
-						);
-						const logMaterialsSubtotal = calculateMaterialSubtotal(materials);
-						const logMaterialsMarginAmount = calculateMaterialsMarginAmount(
-							logMaterialsSubtotal,
-							logMaterialsMarginPercent,
-						);
-						const displayAmount = getDisplayLogAmount(log);
-
-						return (
-							<div
-								key={log.id}
-								className="border rounded"
-								style={pdfExportStyles.panelBorder}
-							>
-								{/* Entry header row */}
-								<div
-									className="flex justify-between items-start p-3 border-b"
-									style={pdfExportStyles.headerBorder}
-								>
-									<div>
-										<p className="font-semibold text-sm">
-											{format(new Date(log.work_date + "T00:00:00"), "dd MMM yyyy")}
-										</p>
-										{log.description && (
-											<p className="text-sm mt-0.5" style={pdfExportStyles.bodyText}>
-												{log.description}
-											</p>
-										)}
-										<p className="text-sm mt-0.5" style={pdfExportStyles.mutedText}>
-											{(log.workers_count ?? 1) > 1
-												? `${log.workers_count} workers · ${log.hours_worked} hrs`
-												: `${log.hours_worked} hrs`}
-										</p>
-									</div>
-									<p className="font-bold text-sm">
-										${displayAmount.toLocaleString()}
-									</p>
-								</div>
-
-								{/* Labour breakdown */}
-								{workers.length > 0 && (
-									<div className="p-3 border-b" style={pdfExportStyles.rowBorder}>
-										<p
-											className="text-xs font-semibold uppercase tracking-wide mb-1"
-											style={pdfExportStyles.mutedText}
-										>
-											Labour
-										</p>
-										{workers.map((w, i) => (
-											<div key={i} className="flex justify-between text-sm py-0.5">
-												<span style={pdfExportStyles.bodyText}>
-													{w.name?.trim() || `Worker ${i + 1}`}: {w.hours}hrs × ${w.rate}/hr
-												</span>
-												<span style={pdfExportStyles.title}>
-													${((w.rate ?? 0) * (w.hours ?? 0)).toLocaleString()}
-												</span>
-											</div>
-										))}
-									</div>
-								)}
-
-								{/* Materials breakdown */}
-								{materials.length > 0 && (
-									<div className="p-3">
-										<p
-											className="text-xs font-semibold uppercase tracking-wide mb-1"
-											style={pdfExportStyles.mutedText}
-										>
-											Materials
-										</p>
-										{materials.map((m, i) => (
-											<div key={i} className="flex justify-between text-sm py-0.5">
-												<span style={pdfExportStyles.bodyText}>
-													{m.description || `Item ${i + 1}`}
-												</span>
-												<span style={pdfExportStyles.title}>
-													${(m.amount ?? 0).toLocaleString()}
-												</span>
-											</div>
-										))}
-										{logMaterialsMarginAmount > 0 && (
-											<div className="flex justify-between text-sm py-0.5">
-												<span style={pdfExportStyles.bodyText}>
-													Margin ({logMaterialsMarginPercent}%)
-												</span>
-												<span style={pdfExportStyles.title}>
-													${logMaterialsMarginAmount.toLocaleString()}
-												</span>
-											</div>
-										)}
-									</div>
-								)}
-							</div>
-						);
-					})}
-
-					{/* Totals */}
-					<div className="flex justify-end border-t pt-3" style={pdfExportStyles.panelBorder}>
-						<div className="w-48 space-y-1 text-sm">
-							<div className="flex justify-between font-medium">
-								<span>Total hours:</span>
-								<span>{totalHours.toFixed(1)}</span>
-							</div>
-							<div className="flex justify-between font-bold">
-								<span>Total amount:</span>
-								<span>${totalApproved.toLocaleString()}</span>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
 
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
-						<CalendarIcon className="h-5 w-5" />
+						<Clock className="h-5 w-5" />
 						Time Logs
 					</CardTitle>
 					<CardDescription>
-						Total: {totalHours.toFixed(1)}hrs (${totalApproved.toLocaleString()}) •{" "}
-						{timeLogs.length} entries
+						Total: {totalHours.toFixed(1)}hrs (${totalApproved.toLocaleString()}
+						) • {logs.length} entries
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
-					{timeLogs.length === 0 ? (
-						<p className="text-center text-muted-foreground py-4">
+					{logs.length === 0 ? (
+						<p className="py-4 text-center text-muted-foreground">
 							No time logged yet
 						</p>
 					) : (
 						<div className="space-y-3">
-							{timeLogs.map((log) => {
-								const workers = parseWorkerDetails(log.worker_details);
-								const materials = parseMaterialItems(log.material_items);
-								const logMaterialsMarginPercent = sanitizeMarginPercent(
-									log.materials_margin_applied,
-								);
-								const logMaterialsSubtotal = calculateMaterialSubtotal(materials);
-								const logMaterialsMarginAmount = calculateMaterialsMarginAmount(
-									logMaterialsSubtotal,
-									logMaterialsMarginPercent,
-								);
+							{logs.map((log) => {
+								const workers = Array.isArray(log.worker_details)
+									? log.worker_details
+									: [];
+								const materials = Array.isArray(log.material_items)
+									? log.material_items
+									: [];
 								const hasDetails = workers.length > 0 || materials.length > 0;
 								const isExpanded = expandedLogId === log.id;
-								const displayAmount = getDisplayLogAmount(log);
 
 								return (
-									<div key={log.id} className="border rounded-lg overflow-hidden">
-										<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3">
+									<div
+										key={log.id}
+										className="overflow-hidden rounded-lg border"
+									>
+										<div className="flex flex-col justify-between gap-3 p-3 sm:flex-row sm:items-center">
 											<div className="flex-1">
-												<div className="flex items-center gap-2 mb-1 flex-wrap">
+												<div className="mb-1 flex flex-wrap items-center gap-2">
 													<span className="font-medium">
-														{(log.workers_count ?? 1) > 1
-															? `${log.workers_count ?? 1} workers • ${log.hours_worked}hrs`
+														{log.workers_count && log.workers_count > 1
+															? `${log.workers_count} workers • ${log.hours_worked}hrs`
 															: `${log.hours_worked} hours`}
 													</span>
 													<span className="text-muted-foreground">•</span>
-													<span className="text-sm text-muted-foreground">
+													<span className="text-muted-foreground text-sm">
 														{format(new Date(log.work_date), "MMM d, yyyy")}
 													</span>
-													<Badge variant="secondary" className="flex items-center gap-1">
+													<Badge
+														variant="secondary"
+														className="flex items-center gap-1"
+													>
 														<CheckCircle2 className="h-3 w-3" />
 														Logged
 													</Badge>
 												</div>
 												{log.description && (
-													<p className="text-sm text-muted-foreground">
+													<p className="text-muted-foreground text-sm">
 														{log.description}
 													</p>
 												)}
@@ -997,7 +743,7 @@ export function ExternalTimesheetsTab({
 											<div className="flex items-center gap-3">
 												<div className="text-right">
 													<p className="font-bold text-lg">
-														${displayAmount.toLocaleString()}
+														${(log.total_amount ?? 0).toLocaleString()}
 													</p>
 													{hasDetails && (
 														<Collapsible
@@ -1010,17 +756,17 @@ export function ExternalTimesheetsTab({
 																<Button
 																	variant="ghost"
 																	size="sm"
-																	className="text-xs h-6 px-2"
+																	className="h-6 px-2 text-xs"
 																>
 																	{isExpanded ? (
 																		<>
 																			Hide{" "}
-																			<ChevronUp className="h-3 w-3 ml-1" />
+																			<ChevronUp className="ml-1 h-3 w-3" />
 																		</>
 																	) : (
 																		<>
 																			Details{" "}
-																			<ChevronDown className="h-3 w-3 ml-1" />
+																			<ChevronDown className="ml-1 h-3 w-3" />
 																		</>
 																	)}
 																</Button>
@@ -1031,20 +777,9 @@ export function ExternalTimesheetsTab({
 												<Button
 													variant="ghost"
 													size="sm"
-													onClick={() => openEdit(log)}
-													className="h-8 w-8 p-0"
-												>
-													<FileText className="h-4 w-4" />
-												</Button>
-												<Button
-													variant="ghost"
-													size="sm"
-													onClick={() => {
-														if (confirm("Delete this time log?")) {
-															deleteLog.mutate(log.id);
-														}
-													}}
-													className="text-muted-foreground hover:text-destructive h-8 w-8 p-0"
+													onClick={() => deleteLog(log.id)}
+													disabled={deleteLogMutation.isPending}
+													className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
 												>
 													<Trash2 className="h-4 w-4" />
 												</Button>
@@ -1059,15 +794,16 @@ export function ExternalTimesheetsTab({
 												}
 											>
 												<CollapsibleContent>
-													<div className="border-t bg-muted/30 p-3 space-y-3">
+													<div className="space-y-3 border-t bg-muted/30 p-3">
 														{workers.length > 0 && (
 															<div>
-																<p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+																<p className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
 																	Labour
 																</p>
 																{workers.map(
 																	(
 																		w: {
+																			id?: string;
 																			name?: string;
 																			rate?: number;
 																			hours?: number;
@@ -1075,12 +811,12 @@ export function ExternalTimesheetsTab({
 																		i: number,
 																	) => (
 																		<div
-																			key={i}
+																			key={w.id ?? i}
 																			className="flex justify-between text-sm"
 																		>
 																			<span className="text-muted-foreground">
-																				{w.name?.trim() || `Worker ${i + 1}`}: {w.hours}hrs ×
-																				${w.rate}/hr
+																				{w.name?.trim() || `Worker ${i + 1}`}:{" "}
+																				{w.hours}hrs × ${w.rate}/hr
 																			</span>
 																			<span className="font-medium">
 																				$
@@ -1095,33 +831,30 @@ export function ExternalTimesheetsTab({
 														)}
 														{materials.length > 0 && (
 															<div>
-																<p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+																<p className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
 																	Materials
 																</p>
 																{materials.map(
-																	(m, i: number) => (
+																	(
+																		m: {
+																			id?: string;
+																			description?: string;
+																			amount?: number;
+																		},
+																		i: number,
+																	) => (
 																		<div
-																			key={i}
+																			key={m.id ?? i}
 																			className="flex justify-between text-sm"
 																		>
 																			<span className="text-muted-foreground">
 																				{m.description || `Item ${i + 1}`}
 																			</span>
 																			<span className="font-medium">
-																				${m.amount.toLocaleString()}
+																				${(m.amount ?? 0).toLocaleString()}
 																			</span>
 																		</div>
 																	),
-																)}
-																{logMaterialsMarginAmount > 0 && (
-																	<div className="flex justify-between text-sm">
-																		<span className="text-muted-foreground">
-																			Margin ({logMaterialsMarginPercent}%)
-																		</span>
-																		<span className="font-medium">
-																			${logMaterialsMarginAmount.toLocaleString()}
-																		</span>
-																	</div>
 																)}
 															</div>
 														)}

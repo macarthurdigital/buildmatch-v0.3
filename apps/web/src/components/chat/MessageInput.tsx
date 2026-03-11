@@ -1,3 +1,4 @@
+"use client";
 import { FileText, Image as ImageIcon, Paperclip, Send, X } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -39,13 +40,13 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
 	};
 
 	return (
-		<div className="border-t bg-card p-4">
+		<div className="border-t bg-background p-4">
 			{attachments.length > 0 && (
 				<div className="mb-3 flex flex-wrap gap-2">
 					{attachments.map((file, index) => (
 						<div
 							key={index}
-							className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-1.5 text-sm"
+							className="flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-sm"
 						>
 							{file.type.startsWith("image/") ? (
 								<ImageIcon className="h-4 w-4 text-muted-foreground" />
@@ -55,7 +56,7 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
 							<span className="max-w-[120px] truncate">{file.name}</span>
 							<button
 								onClick={() => removeAttachment(index)}
-								className="text-muted-foreground transition-colors hover:text-foreground"
+								className="text-muted-foreground hover:text-foreground"
 							>
 								<X className="h-3 w-3" />
 							</button>
@@ -63,7 +64,7 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
 					))}
 				</div>
 			)}
-			<div className="flex items-end gap-2">
+			<div className="flex gap-2">
 				<input
 					ref={fileInputRef}
 					type="file"
@@ -76,7 +77,7 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
 					type="button"
 					variant="ghost"
 					size="icon"
-					className="h-10 w-10 shrink-0"
+					className="h-11 w-11 shrink-0"
 					onClick={() => fileInputRef.current?.click()}
 					disabled={disabled}
 				>
@@ -87,7 +88,7 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
 					onChange={(e) => setMessage(e.target.value)}
 					onKeyDown={handleKeyDown}
 					placeholder="Type a message..."
-					className="max-h-32 min-h-[40px] resize-none border-0 bg-muted/50 focus-visible:ring-1"
+					className="max-h-32 min-h-[44px] resize-none"
 					disabled={disabled}
 					rows={1}
 				/>
@@ -95,11 +96,14 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
 					onClick={handleSend}
 					disabled={(!message.trim() && attachments.length === 0) || disabled}
 					size="icon"
-					className="h-10 w-10 shrink-0"
+					className="h-11 w-11 shrink-0"
 				>
 					<Send className="h-4 w-4" />
 				</Button>
 			</div>
+			<p className="mt-2 text-muted-foreground text-xs">
+				Press Enter to send, Shift+Enter for new line
+			</p>
 		</div>
 	);
 }

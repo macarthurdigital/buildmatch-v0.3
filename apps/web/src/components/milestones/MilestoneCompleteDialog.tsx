@@ -1,4 +1,6 @@
-import { Image as ImageIcon, Loader2, Upload, X } from "lucide-react";
+"use client";
+
+import { FileText, Image as ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,7 +24,11 @@ interface MilestoneCompleteDialogProps {
 	milestone: JobMilestone | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	onComplete: (milestone: JobMilestone, photoUrls: string[]) => Promise<void>;
+	onComplete: (
+		milestone: JobMilestone,
+		photoUrls: string[],
+		notes: string,
+	) => Promise<void>;
 }
 
 export default function MilestoneCompleteDialog({
@@ -32,7 +39,10 @@ export default function MilestoneCompleteDialog({
 }: MilestoneCompleteDialogProps) {
 	const { profile } = useAuth();
 	const [photos, setPhotos] = useState<File[]>([]);
-	const [previews, setPreviews] = useState<string[]>([]);
+	const [previews, setPreviews] = useState<
+		{ url: string; type: "image" | "file"; name: string }[]
+	>([]);
+	const [notes, setNotes] = useState("");
 	const [uploading, setUploading] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
@@ -40,7 +50,7 @@ export default function MilestoneCompleteDialog({
 		const files = Array.from(e.target.files || []);
 		const validFiles = files.filter((file) => {
 			// Use centralized file validation
-			const result = validateFile(file, "images");
+			const result = validateFile(file, "documents");
 			if (!result.valid) {
 				toast({
 					title: "Invalid file",
@@ -54,8 +64,8 @@ export default function MilestoneCompleteDialog({
 
 		if (photos.length + validFiles.length > 10) {
 			toast({
-				title: "Too many photos",
-				description: "Maximum 10 photos allowed per milestone",
+				title: "Too many files",
+				description: "Maximum 10 files allowed per milestone",
 				variant: "destructive",
 			});
 			return;
@@ -65,11 +75,25 @@ export default function MilestoneCompleteDialog({
 
 		// Create previews
 		validFiles.forEach((file) => {
-			const reader = new FileReader();
-			reader.onload = (e) => {
-				setPreviews((prev) => [...prev, e.target?.result as string]);
-			};
-			reader.readAsDataURL(file);
+			if (file.type.startsWith("image/")) {
+				const reader = new FileReader();
+				reader.onload = (e) => {
+					setPreviews((prev) => [
+						...prev,
+						{
+							url: e.target?.result as string,
+							type: "image" as const,
+							name: file.name,
+						},
+					]);
+				};
+				reader.readAsDataURL(file);
+			} else {
+				setPreviews((prev) => [
+					...prev,
+					{ url: "", type: "file" as const, name: file.name },
+				]);
+			}
 		});
 	};
 
@@ -114,11 +138,12 @@ export default function MilestoneCompleteDialog({
 
 		try {
 			const photoUrls = await uploadPhotos();
-			await onComplete(milestone, photoUrls);
+			await onComplete(milestone, photoUrls, notes.trim());
 
 			// Reset state
 			setPhotos([]);
 			setPreviews([]);
+			setNotes("");
 			onOpenChange(false);
 		} catch (error: any) {
 			toast({
@@ -136,6 +161,7 @@ export default function MilestoneCompleteDialog({
 		if (!submitting) {
 			setPhotos([]);
 			setPreviews([]);
+			setNotes("");
 			onOpenChange(false);
 		}
 	};
@@ -167,16 +193,31 @@ export default function MilestoneCompleteDialog({
 					</div>
 
 					<div className="space-y-2">
-						<Label>Progress Photos (Optional)</Label>
+						<Label>Submission Notes (Optional)</Label>
+						<Textarea
+							placeholder="Add any notes about the completed work, materials used, or anything the builder should know..."
+							value={notes}
+							onChange={(e) => setNotes(e.target.value)}
+							disabled={submitting}
+							maxLength={1000}
+							rows={3}
+						/>
+						<p className="text-right text-muted-foreground text-xs">
+							{notes.length}/1000
+						</p>
+					</div>
+
+					<div className="space-y-2">
+						<Label>Progress Photos & Documents (Optional)</Label>
 						<p className="text-muted-foreground text-sm">
-							Upload photos of the completed work to help the builder review
-							your milestone.
+							Upload photos or documents of the completed work to help the
+							builder review your milestone.
 						</p>
 
 						<div className="flex items-center gap-2">
 							<Input
 								type="file"
-								accept="image/*"
+								accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.doc,.docx"
 								multiple
 								onChange={handleFileChange}
 								disabled={submitting || photos.length >= 10}
@@ -191,7 +232,7 @@ export default function MilestoneCompleteDialog({
 							</Label>
 						</div>
 						<p className="text-muted-foreground text-xs">
-							Max 10 photos. {getFileTypeDescription("images")}
+							Max 10 files. {getFileTypeDescription("documents")}
 						</p>
 					</div>
 
@@ -199,11 +240,20 @@ export default function MilestoneCompleteDialog({
 						<div className="grid grid-cols-3 gap-2">
 							{previews.map((preview, index) => (
 								<div key={index} className="group relative">
-									<img
-										src={preview}
-										alt={`Progress photo ${index + 1}`}
-										className="h-24 w-full rounded-lg border object-cover"
-									/>
+									{preview.type === "image" ? (
+										<img
+											src={preview.url}
+											alt={`Progress photo ${index + 1}`}
+											className="h-24 w-full rounded-lg border object-cover"
+										/>
+									) : (
+										<div className="flex h-24 w-full flex-col items-center justify-center rounded-lg border bg-muted/50 p-2">
+											<FileText className="h-6 w-6 text-muted-foreground" />
+											<span className="mt-1 w-full truncate text-center text-muted-foreground text-xs">
+												{preview.name}
+											</span>
+										</div>
+									)}
 									<button
 										type="button"
 										onClick={() => removePhoto(index)}
@@ -220,9 +270,9 @@ export default function MilestoneCompleteDialog({
 					{photos.length === 0 && (
 						<div className="rounded-lg border-2 border-dashed p-6 text-center text-muted-foreground">
 							<ImageIcon className="mx-auto mb-2 h-8 w-8 opacity-50" />
-							<p className="text-sm">No photos selected</p>
+							<p className="text-sm">No files selected</p>
 							<p className="text-xs">
-								Photos help builders verify work quality
+								Photos and documents help builders verify work quality
 							</p>
 						</div>
 					)}

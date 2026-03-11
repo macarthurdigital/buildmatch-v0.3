@@ -33,8 +33,8 @@ export const PDF_SECTION_SPACING = 24;
 
 /** Re-export reference spec for exact PDF styling (used by invoice-pdf-styles and pdf-lib generators) */
 export {
+	hexToRgb,
 	invoicePdfColors,
 	invoicePdfFontSizes,
 	invoicePdfSpacing,
-	hexToRgb,
 } from "./invoice-pdf-styles";

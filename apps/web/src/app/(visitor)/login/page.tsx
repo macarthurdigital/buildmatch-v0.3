@@ -77,8 +77,7 @@ export default function Login() {
 
 				// Check application status for subcontractors (prefer profiles.application_status)
 				if (profileData?.role === "subcontractor") {
-					let status: string | null =
-						profileData.application_status ?? null;
+					let status: string | null = profileData.application_status ?? null;
 					if (status == null) {
 						const { data: subProfile } = await supabase
 							.from("subcontractor_profiles")
@@ -109,8 +108,7 @@ export default function Login() {
 
 				// Check application status for builders (profiles.application_status)
 				if (profileData?.role === "builder") {
-					const status: string | null =
-						profileData.application_status ?? null;
+					const status: string | null = profileData.application_status ?? null;
 
 					if (status === "pending") {
 						await supabase.auth.signOut();

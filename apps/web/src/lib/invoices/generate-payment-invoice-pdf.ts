@@ -4,14 +4,15 @@
  * Used by ensure-stripe-invoice-in-depot on payment_intent.succeeded.
  */
 
-import React, { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
-import { PaymentInvoicePDF } from "./PaymentInvoicePDF";
-import type { PaymentInvoiceLineItem } from "./PaymentInvoicePDF";
+import type React from "react";
+import { createElement } from "react";
 import type {
 	ContractPdfBuilder,
 	ContractPdfSubcontractor,
 } from "@/lib/contract-pdf-types";
+import type { PaymentInvoiceLineItem } from "./PaymentInvoicePDF";
+import { PaymentInvoicePDF } from "./PaymentInvoicePDF";
 
 /** A single line item from a rate schedule or cost-plus bid. Re-exported for depot. */
 export type InvoiceLineItem = PaymentInvoiceLineItem;
@@ -40,10 +41,10 @@ export interface PaymentInvoicePdfParams {
  * Returns PDF bytes for a single A4 payment invoice with builder and subcontractor details.
  */
 export async function generatePaymentInvoicePdf(
-	params: PaymentInvoicePdfParams
+	params: PaymentInvoicePdfParams,
 ): Promise<Uint8Array> {
 	const buffer = await renderToBuffer(
-		createElement(PaymentInvoicePDF, params) as React.ReactElement
+		createElement(PaymentInvoicePDF, params) as React.ReactElement,
 	);
 	return new Uint8Array(buffer);
 }

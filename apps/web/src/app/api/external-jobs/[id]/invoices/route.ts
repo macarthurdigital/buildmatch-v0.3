@@ -57,28 +57,49 @@ export async function POST(
 
 		const body = await req.json().catch(() => ({}));
 		const invoiceNumber = body?.invoice_number;
-		if (!invoiceNumber || typeof invoiceNumber !== "string" || invoiceNumber.trim().length === 0) {
+		if (
+			!invoiceNumber ||
+			typeof invoiceNumber !== "string" ||
+			invoiceNumber.trim().length === 0
+		) {
 			return NextResponse.json(
 				{ error: "invoice_number is required" },
 				{ status: 400 },
 			);
 		}
 
-		const amount = typeof body.amount === "number" && Number.isFinite(body.amount) ? body.amount : 0;
-		const gstAmount = typeof body.gst_amount === "number" && Number.isFinite(body.gst_amount) ? body.gst_amount : 0;
-		const totalIncGst = typeof body.total_inc_gst === "number" && Number.isFinite(body.total_inc_gst) ? body.total_inc_gst : amount + gstAmount;
-		const invoiceDate = typeof body.invoice_date === "string" && body.invoice_date ? body.invoice_date : new Date().toISOString().slice(0, 10);
+		const amount =
+			typeof body.amount === "number" && Number.isFinite(body.amount)
+				? body.amount
+				: 0;
+		const gstAmount =
+			typeof body.gst_amount === "number" && Number.isFinite(body.gst_amount)
+				? body.gst_amount
+				: 0;
+		const totalIncGst =
+			typeof body.total_inc_gst === "number" &&
+			Number.isFinite(body.total_inc_gst)
+				? body.total_inc_gst
+				: amount + gstAmount;
+		const invoiceDate =
+			typeof body.invoice_date === "string" && body.invoice_date
+				? body.invoice_date
+				: new Date().toISOString().slice(0, 10);
 
 		const insert = {
 			external_job_id: id,
 			subcontractor_id: profile.id,
 			invoice_number: invoiceNumber.trim(),
-			description: typeof body.description === "string" ? body.description : null,
+			description:
+				typeof body.description === "string" ? body.description : null,
 			amount,
 			gst_amount: gstAmount,
 			total_inc_gst: totalIncGst,
 			invoice_date: invoiceDate,
-			due_date: typeof body.due_date === "string" && body.due_date ? body.due_date : null,
+			due_date:
+				typeof body.due_date === "string" && body.due_date
+					? body.due_date
+					: null,
 			status: typeof body.status === "string" ? body.status : "draft",
 			line_items: Array.isArray(body.line_items) ? body.line_items : [],
 			pdf_url: typeof body.pdf_url === "string" ? body.pdf_url : null,

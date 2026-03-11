@@ -17,10 +17,10 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
+import { ensureStripeInvoiceInDepot } from "@/lib/invoices/ensure-stripe-invoice-in-depot";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { canCapturePaymentIntent } from "@/lib/stripe/payment-intents";
-import { ensureStripeInvoiceInDepot } from "@/lib/invoices/ensure-stripe-invoice-in-depot";
+import { stripe } from "@/lib/stripe/server";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -72,13 +72,10 @@ export async function POST(req: NextRequest) {
 		}
 
 		// Ensure PaymentIntent is in requires_capture (confirm first if needed)
-		let intentToCapture = await stripe.paymentIntents.retrieve(
-			payment_intent_id,
-		);
+		let intentToCapture =
+			await stripe.paymentIntents.retrieve(payment_intent_id);
 		if (intentToCapture.status === "requires_confirmation") {
-			intentToCapture = await stripe.paymentIntents.confirm(
-				payment_intent_id,
-			);
+			intentToCapture = await stripe.paymentIntents.confirm(payment_intent_id);
 			await admin
 				.from("payment_intents")
 				.update({
@@ -111,9 +108,8 @@ export async function POST(req: NextRequest) {
 		console.log(
 			`[Stripe capture] ${isHourly ? "hourly" : "milestone"} pi=${payment_intent_id} → calling Stripe`,
 		);
-		const capturedIntent = await stripe.paymentIntents.capture(
-			payment_intent_id,
-		);
+		const capturedIntent =
+			await stripe.paymentIntents.capture(payment_intent_id);
 		console.log(
 			`[Stripe capture] ${isHourly ? "hourly" : "milestone"} pi=${payment_intent_id} → ${capturedIntent.status}`,
 		);
@@ -122,7 +118,7 @@ export async function POST(req: NextRequest) {
 		const latestChargeId =
 			typeof capturedIntent.latest_charge === "string"
 				? capturedIntent.latest_charge
-				: capturedIntent.latest_charge?.id ?? null;
+				: (capturedIntent.latest_charge?.id ?? null);
 
 		await admin
 			.from("payment_intents")

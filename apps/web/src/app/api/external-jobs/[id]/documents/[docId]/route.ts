@@ -28,14 +28,20 @@ export async function DELETE(
 			.maybeSingle();
 
 		if (existingDocError) {
-			console.error("Error loading external job document before delete:", existingDocError);
+			console.error(
+				"Error loading external job document before delete:",
+				existingDocError,
+			);
 			return NextResponse.json(
 				{ error: "Failed to load document" },
 				{ status: 500 },
 			);
 		}
 		if (!existingDoc) {
-			return NextResponse.json({ error: "Document not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Document not found" },
+				{ status: 404 },
+			);
 		}
 
 		const { error } = await admin
@@ -75,7 +81,9 @@ export async function DELETE(
 				const attachmentUrls = Array.isArray(linkedTimeLog.attachment_urls)
 					? linkedTimeLog.attachment_urls
 					: [];
-				const nextAttachmentUrls = attachmentUrls.filter((url) => url !== existingDoc.url);
+				const nextAttachmentUrls = attachmentUrls.filter(
+					(url) => url !== existingDoc.url,
+				);
 				if (nextAttachmentUrls.length !== attachmentUrls.length) {
 					const { error: updateTimeLogError } = await admin
 						.from("external_time_logs")

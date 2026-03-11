@@ -13,7 +13,8 @@ export const budgetKeys = {
 	all: (projectId: string) => ["project", projectId, "budget"] as const,
 	categories: (projectId: string) =>
 		["project", projectId, "budget", "categories"] as const,
-	items: (projectId: string) => ["project", projectId, "budget", "items"] as const,
+	items: (projectId: string) =>
+		["project", projectId, "budget", "items"] as const,
 	modifications: (projectId: string) =>
 		["project", projectId, "budget", "modifications"] as const,
 	actuals: (projectId: string) =>
@@ -40,24 +41,17 @@ export const projectKeys = {
 };
 
 export const subcontractorKeys = {
-	jobs: (profileId: string) =>
-		["subcontractor", "jobs", profileId] as const,
-	jobDetail: (jobId: string) =>
-		["subcontractor", "jobDetail", jobId] as const,
-	project: (jobId: string) =>
-		["subcontractor", "project", jobId] as const,
-	siteDiary: (jobId: string) =>
-		["subcontractor", "siteDiary", jobId] as const,
+	jobs: (profileId: string) => ["subcontractor", "jobs", profileId] as const,
+	jobDetail: (jobId: string) => ["subcontractor", "jobDetail", jobId] as const,
+	project: (jobId: string) => ["subcontractor", "project", jobId] as const,
+	siteDiary: (jobId: string) => ["subcontractor", "siteDiary", jobId] as const,
 	acceptedJobsForDocuments: (profileId: string) =>
 		["subcontractor", "acceptedJobsForDocuments", profileId] as const,
 };
 
 export const depotKeys = {
-	contents: (
-		jobId: string,
-		ownerType: string,
-		folderId: string | null,
-	) => ["depot", jobId, ownerType, folderId ?? "root"] as const,
+	contents: (jobId: string, ownerType: string, folderId: string | null) =>
+		["depot", jobId, ownerType, folderId ?? "root"] as const,
 };
 
 export const subCompanyKeys = {

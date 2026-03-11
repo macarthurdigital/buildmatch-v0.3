@@ -14,118 +14,118 @@ import { cn } from "@/lib/utils";
 
 const subcontractorPlans = [
 	{
-	  name: "Standard",
-	  description: "Pay as you work",
-	  price: "Commission-based",
-	  period: "",
-	  highlight: "No upfront fees",
-	  features: [
-		"Tiered commission based on job size",
-		"Discounted rates for repeat work with the same builder",
-		"Create verified profile",
-		"Browse all available jobs",
-		"Submit unlimited bids",
-		"Build your reputation with reviews",
-		"Get notified about relevant jobs",
-	  ],
-	  cta: "Get Started",
-	  popular: true,
+		name: "Standard",
+		description: "Pay as you work",
+		price: "Commission-based",
+		period: "",
+		highlight: "No upfront fees",
+		features: [
+			"Tiered commission based on job size",
+			"Discounted rates for repeat work with the same builder",
+			"Create verified profile",
+			"Browse all available jobs",
+			"Submit unlimited bids",
+			"Build your reputation with reviews",
+			"Get notified about relevant jobs",
+		],
+		cta: "Get Started",
+		popular: true,
 	},
 	{
-	  name: "Premium",
-	  description: "Stand out from the crowd",
-	  price: "$75",
-	  period: "/month",
-	  highlight: "Priority placement + analytics",
-	  features: [
-		"Priority placement in search results",
-		"Featured profile badge",
-		"Advanced job alerts",
-		"Analytics on your bids",
-		"Priority support",
-	  ],
-	  cta: "Upgrade",
-	  popular: false,
+		name: "Premium",
+		description: "Stand out from the crowd",
+		price: "$75",
+		period: "/month",
+		highlight: "Priority placement + analytics",
+		features: [
+			"Priority placement in search results",
+			"Featured profile badge",
+			"Advanced job alerts",
+			"Analytics on your bids",
+			"Priority support",
+		],
+		cta: "Upgrade",
+		popular: false,
 	},
-  ];
-  
-  const builderPlans = [
+];
+
+const builderPlans = [
 	{
-	  name: "Starter",
-	  description: "Try risk-free, no commitment",
-	  price: "FREE",
-	  period: "",
-	  highlight: "Unlimited posting with a 90-day full-feature trial",
-	  tier: "starter",
-	  features: [
-		"Unlimited job postings",
-		"Smart matching to vetted subcontractors",
-		"Review bids and choose the best fit",
-		"Rate and review subcontractors",
-		"Build your preferred contacts list",
-		"In-app messaging",
-		"90-day trial period",
-	  ],
-	  cta: "Start Free",
-	  popular: true,
-	},
-	{
-	  name: "Pro",
-	  description: "For growing builders",
-	  price: "$150",
-	  period: "/month",
-	  highlight: "$50k-$150k monthly volume",
-	  tier: "pro",
-	  features: [
-		"Unlimited job postings",
-		"Everything in Starter",
-		"Calendar access & scheduling",
-		"Site diary with photo uploads",
-		"Time tracking for hourly jobs",
-		"Priority support response",
-		"Verified builder badge",
-	  ],
-	  cta: "Upgrade to Pro",
-	  popular: false,
+		name: "Starter",
+		description: "Try risk-free, no commitment",
+		price: "FREE",
+		period: "",
+		highlight: "Unlimited posting with a 90-day full-feature trial",
+		tier: "starter",
+		features: [
+			"Unlimited job postings",
+			"Smart matching to vetted subcontractors",
+			"Review bids and choose the best fit",
+			"Rate and review subcontractors",
+			"Build your preferred contacts list",
+			"In-app messaging",
+			"90-day trial period",
+		],
+		cta: "Start Free",
+		popular: true,
 	},
 	{
-	  name: "Premium",
-	  description: "For high-volume builders",
-	  price: "$250",
-	  period: "/month",
-	  highlight: "$150k+ monthly volume",
-	  tier: "premium",
-	  features: [
-		"Unlimited job postings",
-		"Everything in Pro",
-		"Consolidated client invoicing",
-		"Project reporting & analytics",
-		"Dedicated account support",
-		"Early access to new features",
-	  ],
-	  cta: "Go Premium",
-	  popular: false,
-	},
-  ];
-  
-  const faqs = [
-	{
-	  q: "How does the subcontractor commission work?",
-	  a: "Subcontractors pay a tiered commission that's based on job size — the bigger the job, the lower the rate. You also get discounted rates when you complete repeat work with the same builder.",
+		name: "Pro",
+		description: "For growing builders",
+		price: "$150",
+		period: "/month",
+		highlight: "$50k-$150k monthly volume",
+		tier: "pro",
+		features: [
+			"Unlimited job postings",
+			"Everything in Starter",
+			"Calendar access & scheduling",
+			"Site diary with photo uploads",
+			"Time tracking for hourly jobs",
+			"Priority support response",
+			"Verified builder badge",
+		],
+		cta: "Upgrade to Pro",
+		popular: false,
 	},
 	{
-	  q: "What do builders pay?",
-	  a: "Builders start completely free with unlimited job posting and a 90-day full-feature trial. If you want advanced paid features after the trial, choose Pro ($150/month) or Premium ($250/month).",
+		name: "Premium",
+		description: "For high-volume builders",
+		price: "$250",
+		period: "/month",
+		highlight: "$150k+ monthly volume",
+		tier: "premium",
+		features: [
+			"Unlimited job postings",
+			"Everything in Pro",
+			"Consolidated client invoicing",
+			"Project reporting & analytics",
+			"Dedicated account support",
+			"Early access to new features",
+		],
+		cta: "Go Premium",
+		popular: false,
+	},
+];
+
+const faqs = [
+	{
+		q: "How does the subcontractor commission work?",
+		a: "Subcontractors pay a tiered commission that's based on job size — the bigger the job, the lower the rate. You also get discounted rates when you complete repeat work with the same builder.",
 	},
 	{
-	  q: "What happens after 90 days on the free plan?",
-	  a: "After 90 days, you can keep posting jobs on Starter. Upgrade to Pro or Premium if you want to continue using advanced paid features.",
+		q: "What do builders pay?",
+		a: "Builders start completely free with unlimited job posting and a 90-day full-feature trial. If you want advanced paid features after the trial, choose Pro ($150/month) or Premium ($250/month).",
 	},
 	{
-	  q: "How does the review system work?",
-	  a: "After each completed job, both parties can rate and review each other. These reviews build your reputation and help you get matched to better opportunities.",
+		q: "What happens after 90 days on the free plan?",
+		a: "After 90 days, you can keep posting jobs on Starter. Upgrade to Pro or Premium if you want to continue using advanced paid features.",
 	},
-  ];
+	{
+		q: "How does the review system work?",
+		a: "After each completed job, both parties can rate and review each other. These reviews build your reputation and help you get matched to better opportunities.",
+	},
+];
 
 export default function Pricing() {
 	return (
@@ -134,15 +134,16 @@ export default function Pricing() {
 			<section className="relative bg-gradient-hero pt-32 pb-20">
 				<div className="container relative z-10 mx-auto px-4">
 					<div className="mx-auto max-w-3xl text-center">
-						<span className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 font-medium text-primary-foreground dark:text-primary text-sm">
+						<span className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 font-medium text-primary-foreground text-sm dark:text-primary">
 							Simple, Transparent Pricing
 						</span>
-						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground dark:text-primary md:text-5xl lg:text-6xl">
+						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground md:text-5xl lg:text-6xl dark:text-primary">
 							Get Paid On Time.{" "}
 							<span className="text-gradient">Every Time.</span>
 						</h1>
 						<p className="mx-auto max-w-2xl text-lg text-primary-foreground/80 dark:text-primary/80">
-							Work to agreed milestones. When the builder approves each one, they pay and you get paid — no chasing invoices.
+							Work to agreed milestones. When the builder approves each one,
+							they pay and you get paid — no chasing invoices.
 						</p>
 					</div>
 				</div>
@@ -159,12 +160,12 @@ export default function Pricing() {
 							Lower rates the more you work with each builder
 						</p>
 					</div>
-					<div className="mx-auto grid max-w-3xl gap-8 md:grid-cols-2 ">
+					<div className="mx-auto grid max-w-3xl gap-8 md:grid-cols-2">
 						{subcontractorPlans.map((plan) => (
 							<div
 								key={plan.name}
 								className={cn(
-									"relative rounded-2xl border p-8 transition-all flex flex-col justify-between",
+									"relative flex flex-col justify-between rounded-2xl border p-8 transition-all",
 									plan.popular
 										? "border-accent bg-card shadow-accent"
 										: "border-border bg-card shadow-soft",
@@ -201,7 +202,7 @@ export default function Pricing() {
 									)}
 								</div>
 
-								<ul className="mb-8 space-y-3 flex-1">
+								<ul className="mb-8 flex-1 space-y-3">
 									{plan.features.map((feature) => (
 										<li key={feature} className="flex items-start gap-3">
 											<Check className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
@@ -234,8 +235,9 @@ export default function Pricing() {
 							</span>
 						</div>
 						<p className="text-muted-foreground text-sm">
-						Commission is tiered based on job size - bigger jobs mean lower rates. Plus, you earn
-						discounted rates for repeat work with the same builder.
+							Commission is tiered based on job size - bigger jobs mean lower
+							rates. Plus, you earn discounted rates for repeat work with the
+							same builder.
 						</p>
 					</div>
 				</div>
@@ -257,7 +259,7 @@ export default function Pricing() {
 							<div
 								key={plan.name}
 								className={cn(
-									"relative rounded-2xl border p-8 transition-all flex flex-col justify-between",
+									"relative flex flex-col justify-between rounded-2xl border p-8 transition-all",
 									plan.popular
 										? "border-accent bg-card shadow-accent"
 										: "border-border bg-card shadow-soft",
@@ -294,7 +296,7 @@ export default function Pricing() {
 									)}
 								</div>
 
-								<ul className="mb-8 space-y-3 flex-1">
+								<ul className="mb-8 flex-1 space-y-3">
 									{plan.features.map((feature) => (
 										<li key={feature} className="flex items-start gap-3">
 											<Check className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
@@ -338,7 +340,8 @@ export default function Pricing() {
 								Clear Payment Terms
 							</h4>
 							<p className="text-muted-foreground text-sm">
-								Builders pay when they approve each milestone. You get paid as soon as they approve. The platform tracks everything.
+								Builders pay when they approve each milestone. You get paid as
+								soon as they approve. The platform tracks everything.
 							</p>
 						</div>
 					</div>

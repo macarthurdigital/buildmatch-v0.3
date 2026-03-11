@@ -1,15 +1,15 @@
 "use client";
-
-import PageHeader from "@/components/portal/PageHeader";
 import UpcomingCapacityPanel from "@/components/builder/UpcomingCapacityPanel";
 
-export default function BuilderCapacityPage() {
+export default function BuilderCapacityBoardPage() {
 	return (
 		<div className="space-y-6">
-			<PageHeader
-				title="Capacity"
-				description="View subcontractor availability to help plan your projects."
-			/>
+			<div>
+				<h1 className="font-bold text-2xl text-foreground">Capacity Board</h1>
+				<p className="text-muted-foreground">
+					Subcontractors broadcasting upcoming availability
+				</p>
+			</div>
 			<UpcomingCapacityPanel />
 		</div>
 	);

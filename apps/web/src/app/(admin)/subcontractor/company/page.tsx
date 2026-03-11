@@ -1,7 +1,7 @@
 "use client";
-
-import { useState, useCallback } from "react";
-import PageHeader from "@/components/portal/PageHeader";
+import { Copy, Link as LinkIcon, Settings, UserPlus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ForemanPermissionsDialog } from "@/components/company/ForemanPermissionsDialog";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -12,310 +12,662 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { useSubCompanyData } from "@/hooks/useSubCompanyData";
-import type { SubCompanyRole } from "@/lib/types";
-import { CreateSubCompanyCard } from "@/components/sub-company/CreateSubCompanyCard";
-import { PendingApprovalCard } from "@/components/sub-company/PendingApprovalCard";
-import { SubCompanyInvitesCard } from "@/components/sub-company/SubCompanyInvitesCard";
-import { SubCompanyMembersCard } from "@/components/sub-company/SubCompanyMembersCard";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+
+const SUPABASE_URL =
+	(typeof process !== "undefined" && process.env.NEXT_PUBLIC_SUPABASE_URL) ||
+	"";
+
+type MembershipStatus = "pending" | "active" | "revoked";
+type CompanyRole = "admin" | "foreman" | "other";
+
+interface Company {
+	id: string;
+	name: string;
+	owner_profile_id: string;
+}
+
+interface MembershipRow {
+	id: string;
+	company_id: string;
+	profile_id: string;
+	role: CompanyRole;
+	status: MembershipStatus;
+	created_at: string;
+	permissions?: Record<string, boolean>;
+	profile?: { full_name: string; email: string } | null;
+}
+
+interface InviteRow {
+	id: string;
+	company_id: string;
+	invited_email: string;
+	invite_code: string;
+	role: CompanyRole;
+	status: "pending" | "accepted" | "revoked" | "expired";
+	expires_at: string;
+	created_at: string;
+	claim_token?: string;
+}
 
 export default function SubcontractorCompanyPage() {
+	const { profile } = useAuth();
 	const { toast } = useToast();
-	const data = useSubCompanyData();
+	const [loading, setLoading] = useState(true);
+	const [company, setCompany] = useState<Company | null>(null);
+	const [myMembership, setMyMembership] = useState<MembershipRow | null>(null);
+	const [memberships, setMemberships] = useState<MembershipRow[]>([]);
+	const [invites, setInvites] = useState<InviteRow[]>([]);
 
 	const [companyName, setCompanyName] = useState("");
 	const [invitedEmail, setInvitedEmail] = useState("");
-	const [inviteRole, setInviteRole] = useState<SubCompanyRole>("foreman");
+	const [inviteRole, setInviteRole] = useState<CompanyRole>("foreman");
+	const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
+	const [selectedMembership, setSelectedMembership] =
+		useState<MembershipRow | null>(null);
+
+	const isAdmin = useMemo(
+		() => myMembership?.role === "admin" && myMembership?.status === "active",
+		[myMembership],
+	);
+
+	useEffect(() => {
+		if (!profile) return;
+		loadCompany();
+	}, [profile?.id]);
+
+	const loadCompany = async () => {
+		if (!profile) return;
+		setLoading(true);
+		try {
+			const { data: myMembershipData, error: membershipError } = await supabase
+				.from("sub_company_memberships")
+				.select("*, profile:profiles(full_name,email)")
+				.eq("profile_id", profile.id)
+				.in("status", ["pending", "active"])
+				.order("created_at", { ascending: true })
+				.limit(1)
+				.maybeSingle();
+
+			if (membershipError) throw membershipError;
+
+			if (!myMembershipData) {
+				setCompany(null);
+				setMyMembership(null);
+				setMemberships([]);
+				setInvites([]);
+				setCompanyName(profile.company_name || "");
+				return;
+			}
+
+			const m = myMembershipData as unknown as MembershipRow;
+			setMyMembership(m);
+
+			const { data: companyData, error: companyError } = await supabase
+				.from("sub_companies")
+				.select("*")
+				.eq("id", m.company_id)
+				.maybeSingle();
+
+			if (companyError) throw companyError;
+			setCompany((companyData as Company) ?? null);
+
+			const { data: membershipsData, error: membershipsError } = await supabase
+				.from("sub_company_memberships")
+				.select("*, profile:profiles(full_name,email)")
+				.eq("company_id", m.company_id)
+				.order("created_at", { ascending: true });
+
+			if (membershipsError) throw membershipsError;
+			setMemberships((membershipsData as MembershipRow[]) ?? []);
+
+			const { data: invitesData } = await supabase
+				.from("sub_company_invites")
+				.select("*")
+				.eq("company_id", m.company_id)
+				.order("created_at", { ascending: false });
+
+			setInvites((invitesData as InviteRow[]) ?? []);
+		} catch (e: unknown) {
+			toast({
+				title: "Error",
+				description: e instanceof Error ? e.message : "Failed to load company",
+				variant: "destructive",
+			});
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	const handleCreateCompany = async () => {
+		if (!companyName.trim()) {
+			toast({
+				title: "Company name required",
+				variant: "destructive",
+			});
+			return;
+		}
+		try {
+			const { error } = await supabase.rpc("create_sub_company", {
+				p_name: companyName.trim(),
+			});
+			if (error) throw error;
+			toast({ title: "Company created" });
+			await loadCompany();
+		} catch (e: unknown) {
+			toast({
+				title: "Error",
+				description: e instanceof Error ? e.message : "Unknown error",
+				variant: "destructive",
+			});
+		}
+	};
+
+	const handleCreateInvite = async () => {
+		if (!company?.id) return;
+		if (!invitedEmail.trim()) {
+			toast({
+				title: "Email required",
+				variant: "destructive",
+			});
+			return;
+		}
+		try {
+			const { data, error } = await supabase.rpc("create_sub_company_invite", {
+				p_company_id: company.id,
+				p_invited_email: invitedEmail.trim(),
+				p_role: inviteRole,
+			});
+
+			if (error) throw error;
+
+			const inviteData = data as InviteRow;
+			const claimLink = `${typeof window !== "undefined" ? window.location.origin : ""}/join-sub-company?token=${inviteData.claim_token ?? ""}`;
+
+			try {
+				const { data: sessionData } = await supabase.auth.getSession();
+				await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${sessionData.session?.access_token}`,
+					},
+					body: JSON.stringify({
+						type: "company_invite",
+						email: invitedEmail.trim(),
+						name: profile?.full_name || "Your company admin",
+						companyName: company.name,
+						inviteLink: claimLink,
+					}),
+				});
+				toast({
+					title: "Invite sent",
+					description: `Invitation email sent to ${invitedEmail.trim()}.`,
+				});
+			} catch {
+				toast({
+					title: "Invite created",
+					description:
+						"Email delivery failed, but you can share the signup link manually.",
+				});
+			}
+
+			setInvitedEmail("");
+			await loadCompany();
+		} catch (e: unknown) {
+			toast({
+				title: "Error",
+				description: e instanceof Error ? e.message : "Unknown error",
+				variant: "destructive",
+			});
+		}
+	};
+
+	const copyText = async (text: string, successMsg: string) => {
+		try {
+			await navigator.clipboard.writeText(text);
+			toast({ title: "Copied", description: successMsg });
+		} catch {
+			toast({ title: "Copy failed", variant: "destructive" });
+		}
+	};
+
+	const approveMember = async (membershipId: string) => {
+		try {
+			const { data, error } = await supabase.rpc(
+				"approve_sub_company_membership",
+				{ p_membership_id: membershipId },
+			);
+			if (error) throw error;
+			const result = data as { success?: boolean; error?: string } | null;
+			if (result?.success === false) throw new Error(result?.error);
+			toast({ title: "Approved" });
+			await loadCompany();
+		} catch (e: unknown) {
+			toast({
+				title: "Error",
+				description: e instanceof Error ? e.message : "Unknown error",
+				variant: "destructive",
+			});
+		}
+	};
+
 	const [revokeTarget, setRevokeTarget] = useState<{
 		id: string;
 		name: string;
 	} | null>(null);
-	const [creating, setCreating] = useState(false);
-	const [joinCode, setJoinCode] = useState("");
-	const [joining, setJoining] = useState(false);
-	const [editCompanyName, setEditCompanyName] = useState("");
-	const [updatingName, setUpdatingName] = useState(false);
 
-	const copyText = useCallback(
-		(text: string, successMsg: string) => {
-			if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-				navigator.clipboard.writeText(text).then(
-					() => toast({ title: "Copied", description: successMsg }),
-					() =>
-						toast({
-							title: "Copy failed",
-							variant: "destructive",
-						}),
-				);
-			} else {
-				toast({ title: "Copied", description: successMsg });
-			}
-		},
-		[toast],
-	);
-
-	const handleCreateCompany = useCallback(async () => {
-		const name = companyName.trim();
-		if (!name) return;
-		setCreating(true);
-		try {
-			await data.createCompany(name);
-			toast({ title: "Company created" });
-			setCompanyName("");
-		} catch (e) {
-			toast({
-				title: "Error",
-				description: e instanceof Error ? e.message : "Failed to create company",
-				variant: "destructive",
-			});
-		} finally {
-			setCreating(false);
-		}
-	}, [companyName, data, toast]);
-
-	const handleCreateInvite = useCallback(async () => {
-		const email = invitedEmail.trim();
-		if (!email) return;
-		try {
-			const result = await data.createInvite(email, inviteRole);
-			if (result.emailSent) {
-				toast({
-					title: "Invite created",
-					description: `Email sent to ${email}.`,
-				});
-			} else {
-				toast({
-					title: "Invite created",
-					description:
-						result.emailError ??
-						"Email could not be sent. Share the signup link manually.",
-				});
-			}
-			setInvitedEmail("");
-		} catch (e) {
-			toast({
-				title: "Error",
-				description: e instanceof Error ? e.message : "Failed to create invite",
-				variant: "destructive",
-			});
-		}
-	}, [invitedEmail, inviteRole, data, toast]);
-
-	const handleCancelInvite = useCallback(
-		async (inviteId: string) => {
-			try {
-				await data.cancelInvite(inviteId);
-				toast({ title: "Invite cancelled" });
-			} catch (e) {
-				toast({
-					title: "Error",
-					description: e instanceof Error ? e.message : "Failed to cancel invite",
-					variant: "destructive",
-				});
-			}
-		},
-		[data, toast],
-	);
-
-	const handleAcceptInvite = useCallback(async () => {
-		const code = joinCode.trim().toUpperCase();
-		if (!code) return;
-		setJoining(true);
-		try {
-			await data.acceptInvite(code);
-			toast({ title: "Joined company" });
-			setJoinCode("");
-			data.refetch();
-		} catch (e) {
-			toast({
-				title: "Error",
-				description: e instanceof Error ? e.message : "Failed to join",
-				variant: "destructive",
-			});
-		} finally {
-			setJoining(false);
-		}
-	}, [joinCode, data, toast]);
-
-	const handleConfirmRevoke = useCallback(async () => {
+	const confirmRevoke = async () => {
 		if (!revokeTarget) return;
 		try {
-			await data.revokeMember(revokeTarget.id);
-			toast({ title: "Access revoked" });
-			setRevokeTarget(null);
-		} catch (e) {
+			const { data, error } = await supabase.rpc(
+				"revoke_sub_company_membership",
+				{ p_membership_id: revokeTarget.id },
+			);
+			if (error) throw error;
+			const result = data as { success?: boolean; error?: string } | null;
+			if (result?.success === false) throw new Error(result?.error);
+			toast({ title: "Revoked" });
+			await loadCompany();
+		} catch (e: unknown) {
 			toast({
 				title: "Error",
-				description: e instanceof Error ? e.message : "Failed to revoke",
-				variant: "destructive",
-			});
-		}
-	}, [revokeTarget, data, toast]);
-
-	const handleUpdateCompanyName = useCallback(async () => {
-		const name = editCompanyName.trim();
-		if (!name || name === data.company?.name) return;
-		setUpdatingName(true);
-		try {
-			await data.updateCompanyName(name);
-			toast({ title: "Company name updated" });
-		} catch (e) {
-			toast({
-				title: "Error",
-				description: e instanceof Error ? e.message : "Failed to update name",
+				description: e instanceof Error ? e.message : "Unknown error",
 				variant: "destructive",
 			});
 		} finally {
-			setUpdatingName(false);
+			setRevokeTarget(null);
 		}
-	}, [editCompanyName, data.company?.name, data, toast]);
+	};
 
-	const myMembership = data.myMembershipId
-		? data.members.find((m) => m.id === data.myMembershipId) ?? null
-		: null;
-	const isPending = myMembership?.status === "pending";
+	const roleLabel = (role: string) => {
+		if (role === "admin") return "Company Admin";
+		if (role === "foreman") return "Foreman";
+		return "Other";
+	};
 
 	return (
-		<div className="min-w-0 max-w-full overflow-hidden space-y-6">
-			<PageHeader
-				title="Company"
-				description="Manage your team, invites, and job assignments."
-			/>
+		<div className="space-y-6">
+			<div>
+				<h1 className="font-bold text-2xl text-foreground">Company</h1>
+				<p className="text-muted-foreground">
+					Invite foremen and manage team access.
+				</p>
+			</div>
 
-			{data.loading ? (
-				<Card className="min-w-0">
+			{loading ? (
+				<Card>
 					<CardContent className="py-8 text-muted-foreground text-sm">
 						Loading…
 					</CardContent>
 				</Card>
-			) : !data.company ? (
+			) : !company ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>Create your company</CardTitle>
+						<CardDescription>
+							Set up your company to invite foremen and manage team access.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-4">
+						<div className="space-y-2">
+							<Label htmlFor="companyName">Company name</Label>
+							<Input
+								id="companyName"
+								value={companyName}
+								onChange={(e) => setCompanyName(e.target.value)}
+							/>
+						</div>
+						<Button onClick={handleCreateCompany}>Create Company</Button>
+					</CardContent>
+				</Card>
+			) : myMembership?.status === "pending" ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>Approval pending</CardTitle>
+						<CardDescription>
+							You&apos;ve joined{" "}
+							<span className="font-medium text-foreground">
+								{company.name}
+							</span>
+							. A company admin must approve you.
+						</CardDescription>
+					</CardHeader>
+				</Card>
+			) : (
 				<>
-					<CreateSubCompanyCard
-						companyName={companyName}
-						setCompanyName={setCompanyName}
-						onCreateCompany={handleCreateCompany}
-						creating={creating}
-					/>
-					<Card className="min-w-0">
+					<Card>
 						<CardHeader>
-							<CardTitle>Join with invite code</CardTitle>
+							<CardTitle>{company.name}</CardTitle>
 							<CardDescription>
-								Have an invite code? Enter it below to join a company.
+								Your role:{" "}
+								<span className="font-medium text-foreground">
+									{roleLabel(myMembership?.role || "")}
+								</span>
 							</CardDescription>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
-							<div className="min-w-0 flex-1 space-y-2">
-								<Label htmlFor="join-code">Invite code</Label>
-								<Input
-									id="join-code"
-									value={joinCode}
-									onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-									placeholder="e.g. ABC123"
-								/>
+						<CardContent className="space-y-4">
+							<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+								<div className="flex-1 space-y-2">
+									<Label htmlFor="inviteEmail">Invite a team member</Label>
+									<Input
+										id="inviteEmail"
+										placeholder="foreman@company.com"
+										value={invitedEmail}
+										onChange={(e) => setInvitedEmail(e.target.value)}
+										disabled={!isAdmin}
+									/>
+									{!isAdmin && (
+										<p className="text-muted-foreground text-xs">
+											Only company admins can create invites.
+										</p>
+									)}
+								</div>
+								<div className="space-y-2 sm:w-48">
+									<Label htmlFor="inviteRole">Role</Label>
+									<Select
+										value={inviteRole}
+										onValueChange={(v) => setInviteRole(v as CompanyRole)}
+										disabled={!isAdmin}
+									>
+										<SelectTrigger id="inviteRole">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="admin">Company Admin</SelectItem>
+											<SelectItem value="foreman">Foreman</SelectItem>
+											<SelectItem value="other">Other</SelectItem>
+										</SelectContent>
+									</Select>
+								</div>
+								<Button
+									onClick={handleCreateInvite}
+									disabled={!isAdmin}
+									className="gap-2"
+								>
+									<UserPlus className="h-4 w-4" />
+									Create Invite
+								</Button>
 							</div>
-							<Button
-								onClick={handleAcceptInvite}
-								disabled={!joinCode.trim() || joining}
-							>
-								{joining ? "Joining…" : "Join"}
-							</Button>
+
+							{isAdmin &&
+								invites.filter((i) => i.status === "pending").length > 0 && (
+									<div className="space-y-3">
+										<h3 className="font-semibold text-sm">Pending Invites</h3>
+										<div className="space-y-2">
+											{invites
+												.filter((i) => i.status === "pending")
+												.map((inv) => {
+													const inviteLink = `${typeof window !== "undefined" ? window.location.origin : ""}/subcontractor/company/join?code=${encodeURIComponent(inv.invite_code)}`;
+													const claimLink = `${typeof window !== "undefined" ? window.location.origin : ""}/join-sub-company?token=${inv.claim_token ?? ""}`;
+													return (
+														<div
+															key={inv.id}
+															className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+														>
+															<div className="space-y-1">
+																<div className="flex items-center gap-2">
+																	<span className="font-medium text-foreground text-sm">
+																		{inv.invited_email}
+																	</span>
+																	<Badge
+																		variant="secondary"
+																		className="capitalize"
+																	>
+																		{roleLabel(inv.role)}
+																	</Badge>
+																</div>
+																<div className="font-mono text-muted-foreground text-xs">
+																	Code: {inv.invite_code}
+																</div>
+															</div>
+															<div className="flex gap-2">
+																<Button
+																	variant="outline"
+																	size="sm"
+																	className="gap-2"
+																	onClick={() =>
+																		copyText(
+																			inv.invite_code,
+																			"Invite code copied",
+																		)
+																	}
+																>
+																	<Copy className="h-4 w-4" /> Code
+																</Button>
+																<Button
+																	variant="outline"
+																	size="sm"
+																	className="gap-2"
+																	onClick={() =>
+																		copyText(inviteLink, "Invite link copied")
+																	}
+																>
+																	<LinkIcon className="h-4 w-4" /> Link
+																</Button>
+																{inv.claim_token && (
+																	<Button
+																		variant="default"
+																		size="sm"
+																		className="gap-2"
+																		onClick={() =>
+																			copyText(
+																				claimLink,
+																				"Direct signup link copied",
+																			)
+																		}
+																	>
+																		<UserPlus className="h-4 w-4" /> Signup Link
+																	</Button>
+																)}
+																<Button
+																	variant="destructive"
+																	size="sm"
+																	onClick={async () => {
+																		try {
+																			const { error } = await supabase
+																				.from("sub_company_invites")
+																				.update({
+																					status: "revoked",
+																					revoked_at: new Date().toISOString(),
+																					revoked_by_profile_id: profile!.id,
+																				})
+																				.eq("id", inv.id);
+																			if (error) throw error;
+																			toast({
+																				title: "Invite cancelled",
+																			});
+																			await loadCompany();
+																		} catch (e: unknown) {
+																			toast({
+																				title: "Error",
+																				description:
+																					e instanceof Error
+																						? e.message
+																						: "Unknown error",
+																				variant: "destructive",
+																			});
+																		}
+																	}}
+																>
+																	Cancel
+																</Button>
+															</div>
+														</div>
+													);
+												})}
+										</div>
+									</div>
+								)}
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardHeader>
+							<CardTitle>Members</CardTitle>
+							<CardDescription>
+								Admins can approve or revoke access.
+							</CardDescription>
+							<div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+								<p className="text-muted-foreground text-sm">
+									<span className="font-medium text-foreground">Tip:</span> Use
+									the <Settings className="mx-0.5 inline h-3.5 w-3.5" />{" "}
+									<span className="font-medium">Access</span> button next to
+									each member to control what they can see and do — including
+									which jobs they&apos;re assigned to, which tabs are visible,
+									and whether they can manage invoices or edit profile details.
+								</p>
+							</div>
+						</CardHeader>
+						<CardContent>
+							<Table>
+								<TableHeader>
+									<TableRow>
+										<TableHead>Name</TableHead>
+										<TableHead>Email</TableHead>
+										<TableHead>Role</TableHead>
+										<TableHead>Status</TableHead>
+										<TableHead className="text-right">Actions</TableHead>
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{memberships.map((m) => (
+										<TableRow key={m.id}>
+											<TableCell className="font-medium">
+												{m.profile?.full_name ?? "—"}
+											</TableCell>
+											<TableCell className="text-muted-foreground">
+												{m.profile?.email ?? "—"}
+											</TableCell>
+											<TableCell className="capitalize">
+												{roleLabel(m.role)}
+											</TableCell>
+											<TableCell>
+												<Badge
+													variant={
+														m.status === "active"
+															? "default"
+															: m.status === "pending"
+																? "secondary"
+																: "outline"
+													}
+													className="capitalize"
+												>
+													{m.status}
+												</Badge>
+											</TableCell>
+											<TableCell className="text-right">
+												<div className="flex justify-end gap-2">
+													{isAdmin &&
+														(m.role === "foreman" || m.role === "other") &&
+														m.status === "active" && (
+															<Button
+																size="sm"
+																variant="outline"
+																className="gap-1"
+																onClick={() => {
+																	setSelectedMembership(m);
+																	setPermissionsDialogOpen(true);
+																}}
+															>
+																<Settings className="h-3.5 w-3.5" /> Access
+															</Button>
+														)}
+													{isAdmin && m.status === "pending" && (
+														<Button
+															size="sm"
+															onClick={() => approveMember(m.id)}
+														>
+															Approve
+														</Button>
+													)}
+													{isAdmin && m.status !== "revoked" && (
+														<Button
+															size="sm"
+															variant="outline"
+															onClick={() =>
+																setRevokeTarget({
+																	id: m.id,
+																	name: m.profile?.full_name || "this member",
+																})
+															}
+														>
+															Revoke
+														</Button>
+													)}
+												</div>
+											</TableCell>
+										</TableRow>
+									))}
+								</TableBody>
+							</Table>
 						</CardContent>
 					</Card>
 				</>
-			) : isPending ? (
-				<PendingApprovalCard companyName={data.company.name} />
-			) : (
-				<>
-					{data.isAdmin && data.company && (
-						<Card className="min-w-0">
-							<CardHeader>
-								<CardTitle>Company name</CardTitle>
-								<CardDescription>
-									Only admins can change the company name.
-								</CardDescription>
-							</CardHeader>
-							<CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
-								<div className="min-w-0 flex-1 space-y-2">
-									<Label htmlFor="company-name">Name</Label>
-									<Input
-										id="company-name"
-										value={editCompanyName || data.company.name}
-										onChange={(e) => setEditCompanyName(e.target.value)}
-										placeholder="Company name"
-									/>
-								</div>
-								<Button
-									onClick={handleUpdateCompanyName}
-									disabled={
-										updatingName ||
-										(editCompanyName.trim() || data.company.name) ===
-											data.company.name
-									}
-								>
-									{updatingName ? "Saving…" : "Save"}
-								</Button>
-							</CardContent>
-						</Card>
-					)}
-					<SubCompanyInvitesCard
-						company={data.company}
-						myMembership={myMembership}
-						isAdmin={data.isAdmin}
-						invites={data.invites}
-						invitedEmail={invitedEmail}
-						setInvitedEmail={setInvitedEmail}
-						inviteRole={inviteRole}
-						setInviteRole={setInviteRole}
-						onCreateInvite={handleCreateInvite}
-						onCancelInvite={handleCancelInvite}
-						copyText={copyText}
-					/>
-					<SubCompanyMembersCard
-						members={data.members}
-						isAdmin={data.isAdmin}
-						onApprove={data.approveMember}
-						onRevoke={(id) => {
-							const m = data.members.find((x) => x.id === id);
-							setRevokeTarget({
-								id,
-								name: m?.profile?.full_name ?? "this member",
-							});
-						}}
-					/>
-
-					<AlertDialog
-						open={!!revokeTarget}
-						onOpenChange={(open) => !open && setRevokeTarget(null)}
-					>
-						<AlertDialogContent>
-							<AlertDialogHeader>
-								<AlertDialogTitle>Revoke access?</AlertDialogTitle>
-								<AlertDialogDescription>
-									Are you sure you want to revoke access for{" "}
-									<span className="font-medium text-foreground">
-										{revokeTarget?.name}
-									</span>
-									? They will no longer be able to access this company.
-								</AlertDialogDescription>
-							</AlertDialogHeader>
-							<AlertDialogFooter>
-								<AlertDialogCancel>Cancel</AlertDialogCancel>
-								<AlertDialogAction
-									onClick={handleConfirmRevoke}
-									className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-								>
-									Revoke Access
-								</AlertDialogAction>
-							</AlertDialogFooter>
-						</AlertDialogContent>
-					</AlertDialog>
-				</>
 			)}
+
+			<ForemanPermissionsDialog
+				open={permissionsDialogOpen}
+				onOpenChange={setPermissionsDialogOpen}
+				membership={selectedMembership}
+				companyId={company?.id ?? ""}
+				onSaved={loadCompany}
+			/>
+
+			<AlertDialog
+				open={!!revokeTarget}
+				onOpenChange={(open) => !open && setRevokeTarget(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Revoke access?</AlertDialogTitle>
+						<AlertDialogDescription>
+							Are you sure you want to revoke access for{" "}
+							<span className="font-medium text-foreground">
+								{revokeTarget?.name}
+							</span>
+							?
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={confirmRevoke}
+							className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+						>
+							Revoke Access
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 }

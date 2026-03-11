@@ -1,17 +1,14 @@
-"use client";
-
-import { useState } from "react";
 import { format } from "date-fns";
-import { Calendar as CalendarIcon, FileText, Plus, Upload, X } from "lucide-react";
+import {
+	Calendar as CalendarIcon,
+	FileText,
+	Plus,
+	Upload,
+	X,
+} from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { toast } from "@/hooks/use-toast";
-import { validateFile } from "@/lib/fileValidation";
 import {
 	Dialog,
 	DialogContent,
@@ -21,6 +18,23 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/hooks/use-toast";
+import { validateFile } from "@/lib/fileValidation";
 import { cn } from "@/lib/utils";
 
 export interface RateItemOption {
@@ -70,7 +84,7 @@ export default function RateProgressForm({
 			} else {
 				toast({
 					title: "Invalid file",
-					description: result.error ?? "Invalid file",
+					description: result.error,
 					variant: "destructive",
 				});
 			}
@@ -103,6 +117,7 @@ export default function RateProgressForm({
 				receipt_files: receiptFiles.length > 0 ? receiptFiles : undefined,
 			});
 
+			// Reset
 			setSelectedItemId("");
 			setQuantity("");
 			setWorkDate(new Date());
@@ -131,6 +146,7 @@ export default function RateProgressForm({
 				</DialogHeader>
 
 				<div className="space-y-4 py-4">
+					{/* Rate Item Selection */}
 					<div className="space-y-2">
 						<Label>Rate Item</Label>
 						<Select value={selectedItemId} onValueChange={setSelectedItemId}>
@@ -147,6 +163,7 @@ export default function RateProgressForm({
 						</Select>
 					</div>
 
+					{/* Date */}
 					<div className="space-y-2">
 						<Label>Work Date</Label>
 						<Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
@@ -180,10 +197,10 @@ export default function RateProgressForm({
 						</Popover>
 					</div>
 
+					{/* Quantity */}
 					<div className="space-y-2">
 						<Label>
-							Quantity Completed{" "}
-							{selectedItem ? `(${selectedItem.unit})` : ""}
+							Quantity Completed {selectedItem ? `(${selectedItem.unit})` : ""}
 						</Label>
 						<Input
 							type="number"
@@ -195,6 +212,7 @@ export default function RateProgressForm({
 						/>
 					</div>
 
+					{/* Line total preview */}
 					{selectedItem && qty > 0 && (
 						<div className="rounded-lg border border-primary/20 bg-primary/10 p-3">
 							<div className="flex justify-between text-sm">
@@ -202,13 +220,12 @@ export default function RateProgressForm({
 									{qty} {selectedItem.unit} × ${selectedItem.unit_rate}/
 									{selectedItem.unit}
 								</span>
-								<span className="font-bold">
-									${lineTotal.toLocaleString()}
-								</span>
+								<span className="font-bold">${lineTotal.toLocaleString()}</span>
 							</div>
 						</div>
 					)}
 
+					{/* Notes */}
 					<div className="space-y-2">
 						<Label>Notes (optional)</Label>
 						<Textarea
@@ -219,11 +236,12 @@ export default function RateProgressForm({
 						/>
 					</div>
 
+					{/* Receipt uploads */}
 					<div className="space-y-2">
 						<Label>Receipts (optional)</Label>
 						{receiptFiles.map((file, i) => (
 							<div
-								key={`${file.name}-${i}`}
+								key={i}
 								className="flex items-center gap-2 rounded bg-secondary/50 p-2 text-xs"
 							>
 								<FileText className="h-3 w-3 shrink-0 text-primary" />
@@ -262,4 +280,3 @@ export default function RateProgressForm({
 		</Dialog>
 	);
 }
-

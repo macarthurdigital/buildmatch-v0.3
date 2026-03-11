@@ -66,7 +66,11 @@ export default function ResetPassword() {
 	}, []);
 
 	useEffect(() => {
-		if (sessionCheckComplete && !isValidSession && !hasShownInvalidLinkToast.current) {
+		if (
+			sessionCheckComplete &&
+			!isValidSession &&
+			!hasShownInvalidLinkToast.current
+		) {
 			hasShownInvalidLinkToast.current = true;
 			toast.error("Invalid or expired link", {
 				description: "Request a new password reset link.",
@@ -87,12 +91,16 @@ export default function ResetPassword() {
 			}
 
 			// Fire-and-forget: send password-updated confirmation email
-			const { data: { session } } = await supabase.auth.getSession();
+			const {
+				data: { session },
+			} = await supabase.auth.getSession();
 			if (session?.access_token) {
 				fetch("/api/auth/password-changed", {
 					method: "POST",
 					headers: { Authorization: `Bearer ${session.access_token}` },
-				}).catch((err) => logger.error("Password-changed email request failed:", err));
+				}).catch((err) =>
+					logger.error("Password-changed email request failed:", err),
+				);
 			}
 
 			setIsSuccess(true);

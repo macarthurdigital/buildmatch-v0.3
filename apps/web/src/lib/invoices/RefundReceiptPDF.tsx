@@ -4,13 +4,13 @@
  */
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
-import { formatCurrency, formatDate, sanitizeText } from "./pdf-utils";
 import type {
 	ContractPdfBuilder,
 	ContractPdfSubcontractor,
 } from "@/lib/contract-pdf-types";
+import { invoicePdfStylesheet, Letterhead } from "./components";
 import { invoicePdfColors } from "./invoice-pdf-styles";
-import { Letterhead, invoicePdfStylesheet } from "./components";
+import { formatCurrency, formatDate, sanitizeText } from "./pdf-utils";
 
 export interface RefundReceiptPDFProps {
 	amountDollars: number;
@@ -102,7 +102,9 @@ export function RefundReceiptPDF(props: RefundReceiptPDFProps) {
 					</View>
 					<View style={invoicePdfStylesheet.headerRight}>
 						<Text style={invoicePdfStylesheet.subtitle}>BuildMatch</Text>
-						<Text style={invoicePdfStylesheet.dateLabel}>Platform Verified</Text>
+						<Text style={invoicePdfStylesheet.dateLabel}>
+							Platform Verified
+						</Text>
 						<Text style={invoicePdfStylesheet.dateLabel}>{shortRef}</Text>
 						<Text style={invoicePdfStylesheet.dateValue}>{formattedDate}</Text>
 					</View>
@@ -132,7 +134,9 @@ export function RefundReceiptPDF(props: RefundReceiptPDFProps) {
 					<>
 						<FieldPair
 							label="Business Name"
-							value={subcontractor.company_name || subcontractor.full_name || "—"}
+							value={
+								subcontractor.company_name || subcontractor.full_name || "—"
+							}
 						/>
 						<FieldPair label="Contact" value={subcontractor.full_name || "—"} />
 						<FieldPair label="ABN" value={subcontractor.abn || "—"} />

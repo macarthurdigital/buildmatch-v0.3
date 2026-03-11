@@ -1,88 +1,94 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
 
-// Polyfill Promise.withResolvers for older browsers (Safari < 17.4, etc.)
-if (typeof Promise !== "undefined" && !Promise.withResolvers) {
-	(Promise as any).withResolvers = function <T>() {
-		let resolve!: (value: T | PromiseLike<T>) => void;
-		let reject!: (reason?: any) => void;
-		const promise = new Promise<T>((res, rej) => {
-			resolve = res;
-			reject = rej;
-		});
-		return { promise, resolve, reject };
-	};
-}
+// pdfjs-dist worker: Next.js build copies legacy/build/pdf.worker.min.mjs to public via copy-pdf-worker script.
+// Use public URL so it works in Next.js; optional ?url import may be used by other bundlers.
+const PDF_WORKER_SRC =
+	typeof window !== "undefined" ? "/pdf.worker.min.mjs" : "";
 
-export interface PlanPin {
-	id: string;
-	x: number;
-	y: number;
-	page?: number;
-}
+import type { DefectPin } from "./types";
 
 interface PdfPlanViewerProps {
 	pdfUrl: string;
-	pins: PlanPin[];
-	onPinClick?: (pinId: string) => void;
+	pins: DefectPin[];
 	onPinDrop?: (x: number, y: number, page: number) => void;
+	onPinClick?: (pin: DefectPin) => void;
+	isDropMode?: boolean;
 	selectedPage?: number;
 	onPageChange?: (page: number) => void;
-	isDropMode?: boolean;
-	className?: string;
 }
 
-/** Match Supabase storage private path to resolve to signed URL before fetch */
-const SUPABASE_PRIVATE_STORAGE_REGEX = /\/storage\/v1\/object\/(?!public\/)([^/]+)\/(.+)$/;
+const priorityColors: Record<string, string> = {
+	low: "bg-blue-500",
+	medium: "bg-amber-500",
+	high: "bg-orange-500",
+	critical: "bg-red-600",
+};
 
-export function PdfPlanViewer({
+const statusRing: Record<string, string> = {
+	open: "ring-red-400",
+	in_progress: "ring-amber-400",
+	resolved: "ring-green-400",
+	closed: "ring-gray-400",
+};
+
+const LOAD_TIMEOUT_MS = 20_000;
+
+export default function PdfPlanViewer({
 	pdfUrl,
 	pins,
-	onPinClick,
 	onPinDrop,
+	onPinClick,
+	isDropMode = false,
 	selectedPage,
 	onPageChange,
-	isDropMode = false,
-	className,
 }: PdfPlanViewerProps) {
-	const containerRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
-	const renderTaskRef = useRef<{ cancel: () => void } | null>(null);
-	const pdfDocRef = useRef<{ getPage: (n: number) => Promise<unknown>; numPages: number } | null>(null);
-
+	const containerRef = useRef<HTMLDivElement>(null);
 	const [numPages, setNumPages] = useState(0);
-	const [currentPage, setCurrentPage] = useState(selectedPage ?? 1);
+	const [currentPage, setCurrentPage] = useState(selectedPage || 1);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
+	const [previewPin, setPreviewPin] = useState<{ x: number; y: number } | null>(
+		null,
+	);
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const pdfDocRef = useRef<any>(null);
 
-	// Sync currentPage from parent
 	useEffect(() => {
-		if (selectedPage != null && selectedPage !== currentPage && selectedPage >= 1 && selectedPage <= numPages) {
+		if (selectedPage && selectedPage !== currentPage)
 			setCurrentPage(selectedPage);
-		}
-	}, [selectedPage, numPages]);
+	}, [selectedPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-	// Load PDF document
+	// Load PDF
 	useEffect(() => {
 		let cancelled = false;
+		let timeoutId: ReturnType<typeof setTimeout> | null = null;
+		setLoading(true);
+		setError(null);
 		pdfDocRef.current = null;
 		setNumPages(0);
-		setError(null);
-		setLoading(true);
 
-		async function load() {
-			if (!pdfUrl) return;
+		const load = async () => {
 			try {
+				// Resolve signed URL for private bucket paths
 				let fetchUrl = pdfUrl;
-				const privateMatch = pdfUrl.match(SUPABASE_PRIVATE_STORAGE_REGEX);
-				if (privateMatch) {
-					const [, bucket, path] = privateMatch;
+				const privateUrlParts = pdfUrl.match(
+					/\/storage\/v1\/object\/(?!public\/)([^/]+)\/(.+)$/,
+				);
+				if (privateUrlParts) {
+					const [, bucket, path] = privateUrlParts;
 					const { data } = await supabase.storage
 						.from(bucket)
 						.createSignedUrl(decodeURIComponent(path), 3600);
@@ -90,42 +96,58 @@ export function PdfPlanViewer({
 				}
 				if (cancelled) return;
 
+				// Fetch PDF as ArrayBuffer in main thread to avoid any CORS issues in the worker
 				const response = await fetch(fetchUrl);
-				if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+				if (!response.ok)
+					throw new Error(`HTTP ${response.status}: ${response.statusText}`);
 				const arrayBuffer = await response.arrayBuffer();
 				if (cancelled) return;
 
-				const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
-				pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+				const pdfjsLib = await import("pdfjs-dist");
 				if (cancelled) return;
 
-				const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-				const pdf = await loadingTask.promise;
+				if (PDF_WORKER_SRC) {
+					pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC;
+				}
+
+				const docPromise = pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+				const timeoutPromise = new Promise<never>((_, reject) => {
+					timeoutId = setTimeout(
+						() =>
+							reject(
+								new Error("PDF took too long to load — please try refreshing."),
+							),
+						LOAD_TIMEOUT_MS,
+					);
+				});
+
+				const doc = await Promise.race([docPromise, timeoutPromise]);
+				if (timeoutId) clearTimeout(timeoutId);
 				if (cancelled) return;
 
-				pdfDocRef.current = pdf;
-				setNumPages(pdf.numPages);
+				pdfDocRef.current = doc;
+				setNumPages(doc.numPages);
 				setCurrentPage(1);
 				onPageChange?.(1);
-			} catch (e) {
-				if (cancelled) return;
-				const msg = e instanceof Error ? e.message : String(e);
-				if (msg.includes("cancelled") || msg.includes("Rendering cancelled")) return;
-				setError(msg || "Failed to load PDF");
-			} finally {
-				if (!cancelled) setLoading(false);
+			} catch (err: unknown) {
+				if (timeoutId) clearTimeout(timeoutId);
+				if (!cancelled) {
+					const msg = err instanceof Error ? err.message : String(err);
+					console.error("PDF load error:", err, "URL:", pdfUrl);
+					setError(`Failed to load PDF: ${msg}`);
+					setLoading(false);
+				}
 			}
-		}
+		};
 
 		load();
-
 		return () => {
 			cancelled = true;
-			pdfDocRef.current = null;
+			if (timeoutId) clearTimeout(timeoutId);
 		};
-	}, [pdfUrl]);
+	}, [pdfUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
-	// Render current page to canvas
+	// Render current page onto canvas
 	useEffect(() => {
 		const doc = pdfDocRef.current;
 		if (!doc || !canvasRef.current || numPages === 0) return;
@@ -133,23 +155,22 @@ export function PdfPlanViewer({
 		let cancelled = false;
 		setLoading(true);
 
-		doc.getPage(currentPage)
+		doc
+			.getPage(currentPage)
 			.then((page: any) => {
+				// eslint-disable-line @typescript-eslint/no-explicit-any
 				if (cancelled || !canvasRef.current) return;
 				const container = containerRef.current;
-				const containerWidth = container?.clientWidth ?? 800;
+				const containerWidth = container?.clientWidth || 800;
 				const viewport = page.getViewport({ scale: 1 });
 				const scale = Math.max(containerWidth / viewport.width, 1);
 				const scaledViewport = page.getViewport({ scale });
 				const canvas = canvasRef.current;
-				if (!canvas) return;
-				const ctx = canvas.getContext("2d");
-				if (!ctx) return;
+				const ctx = canvas.getContext("2d")!;
 				canvas.width = scaledViewport.width;
 				canvas.height = scaledViewport.height;
-				const task = page.render({ canvasContext: ctx, viewport: scaledViewport, canvas });
-				renderTaskRef.current = task;
-				return task.promise;
+				return page.render({ canvasContext: ctx, viewport: scaledViewport })
+					.promise;
 			})
 			.then(() => {
 				if (!cancelled) setLoading(false);
@@ -163,10 +184,6 @@ export function PdfPlanViewer({
 
 		return () => {
 			cancelled = true;
-			if (renderTaskRef.current) {
-				renderTaskRef.current.cancel();
-				renderTaskRef.current = null;
-			}
 		};
 	}, [currentPage, numPages]);
 
@@ -179,54 +196,56 @@ export function PdfPlanViewer({
 		[numPages, onPageChange],
 	);
 
-	const handleContainerClick = useCallback(
+	const handleClick = useCallback(
 		(e: React.MouseEvent<HTMLDivElement>) => {
-			if (!isDropMode || !onPinDrop || e.target !== canvasRef.current || !containerRef.current) return;
+			if (!isDropMode || !onPinDrop || !containerRef.current) return;
 			const rect = containerRef.current.getBoundingClientRect();
-			const x = (e.clientX - rect.left) / rect.width;
-			const y = (e.clientY - rect.top) / rect.height;
-			onPinDrop(Math.round(x * 10000) / 100, Math.round(y * 10000) / 100, currentPage);
+			const x = ((e.clientX - rect.left) / rect.width) * 100;
+			const y = ((e.clientY - rect.top) / rect.height) * 100;
+			onPinDrop(
+				Math.round(x * 100) / 100,
+				Math.round(y * 100) / 100,
+				currentPage,
+			);
+			setPreviewPin(null);
 		},
 		[isDropMode, onPinDrop, currentPage],
 	);
 
-	// Touch handler for pin drop
-	useEffect(() => {
-		if (!isDropMode || !onPinDrop) return;
-		const el = containerRef.current;
-		if (!el) return;
-		const handleTouchEnd = (e: TouchEvent) => {
-			if (!canvasRef.current || e.changedTouches.length === 0) return;
-			const touch = e.changedTouches[0];
-			const rect = canvasRef.current.getBoundingClientRect();
-			if (
-				touch.clientX < rect.left ||
-				touch.clientX > rect.right ||
-				touch.clientY < rect.top ||
-				touch.clientY > rect.bottom
-			)
-				return;
-			const x = ((touch.clientX - rect.left) / rect.width) * 100;
-			const y = ((touch.clientY - rect.top) / rect.height) * 100;
-			onPinDrop(Math.round(x * 100) / 100, Math.round(y * 100) / 100, currentPage);
-			e.preventDefault();
-		};
-		el.addEventListener("touchend", handleTouchEnd, { passive: false });
-		return () => el.removeEventListener("touchend", handleTouchEnd);
-	}, [isDropMode, onPinDrop, currentPage]);
+	const handleMouseMove = useCallback(
+		(e: React.MouseEvent<HTMLDivElement>) => {
+			if (!isDropMode || !containerRef.current) return;
+			const rect = containerRef.current.getBoundingClientRect();
+			setPreviewPin({
+				x: ((e.clientX - rect.left) / rect.width) * 100,
+				y: ((e.clientY - rect.top) / rect.height) * 100,
+			});
+		},
+		[isDropMode],
+	);
 
 	const pinsOnPage = pins.filter((p) => (p.page ?? 1) === currentPage);
 
 	if (error) {
 		return (
-			<div className={cn("min-h-[200px]", className)}>
-				<p className="text-destructive text-sm">{error}</p>
+			<div className="flex h-48 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
+				<p className="text-center text-muted-foreground text-sm">{error}</p>
+				<Button
+					variant="outline"
+					size="sm"
+					onClick={() => {
+						setError(null);
+						setLoading(true);
+					}}
+				>
+					Retry
+				</Button>
 			</div>
 		);
 	}
 
 	return (
-		<div className={cn("space-y-2", className)}>
+		<div className="space-y-2">
 			{numPages > 1 && (
 				<div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2">
 					<Button
@@ -238,7 +257,7 @@ export function PdfPlanViewer({
 						<ChevronLeft className="h-4 w-4" />
 					</Button>
 					<div className="flex flex-wrap items-center justify-center gap-2">
-						<span className="text-sm font-medium">
+						<span className="font-medium text-sm">
 							Page {currentPage} of {numPages}
 						</span>
 						<div className="flex flex-wrap gap-1">
@@ -247,10 +266,9 @@ export function PdfPlanViewer({
 								return (
 									<button
 										key={p}
-										type="button"
 										onClick={() => goTo(p)}
 										className={cn(
-											"relative h-7 w-7 rounded text-xs font-medium transition-colors",
+											"relative h-7 w-7 rounded font-medium text-xs transition-colors",
 											p === currentPage
 												? "bg-primary text-primary-foreground"
 												: "border border-border bg-background text-foreground hover:bg-accent",
@@ -279,10 +297,12 @@ export function PdfPlanViewer({
 			<div
 				ref={containerRef}
 				className={cn(
-					"relative overflow-hidden rounded-lg border border-border select-none bg-white",
+					"relative select-none overflow-hidden rounded-lg border border-border bg-white",
 					isDropMode && "cursor-crosshair",
 				)}
-				onClick={onPinDrop ? handleContainerClick : undefined}
+				onClick={handleClick}
+				onMouseMove={handleMouseMove}
+				onMouseLeave={() => setPreviewPin(null)}
 			>
 				{loading && (
 					<div className="absolute inset-0 z-30 flex min-h-[200px] items-center justify-center bg-background/70">
@@ -292,29 +312,51 @@ export function PdfPlanViewer({
 				<canvas
 					ref={canvasRef}
 					className="block h-auto w-full"
-					style={{ minHeight: loading ? 200 : undefined, visibility: loading ? "hidden" : "visible" }}
+					style={{ minHeight: loading ? 200 : undefined }}
 				/>
-				<div className="absolute inset-0 pointer-events-none *:pointer-events-auto">
-					{pinsOnPage.map((pin) => (
-						<button
-							key={pin.id}
-							type="button"
-							className="absolute flex h-6 w-6 -ml-3 -mt-3 items-center justify-center cursor-pointer text-destructive transition-transform hover:scale-110 drop-shadow-lg sm:h-10 sm:w-10 sm:-ml-5 sm:-mt-5"
-							style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-							onClick={(e) => {
-								e.stopPropagation();
-								onPinClick?.(pin.id);
-							}}
-							aria-label={`Defect pin ${pin.id}`}
-						>
-							<MapPin className="h-6 w-6 sm:h-10 sm:w-10" />
-						</button>
-					))}
-				</div>
+
+				{pinsOnPage.map((pin) => (
+					<Tooltip key={pin.id}>
+						<TooltipTrigger asChild>
+							<button
+								className={cn(
+									"absolute z-10 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-lg ring-2 transition-transform hover:scale-125",
+									priorityColors[pin.priority],
+									statusRing[pin.status],
+								)}
+								style={{ left: `${pin.pin_x}%`, top: `${pin.pin_y}%` }}
+								onClick={(e) => {
+									e.stopPropagation();
+									onPinClick?.(pin);
+								}}
+							>
+								<span className="sr-only">{pin.title}</span>
+							</button>
+						</TooltipTrigger>
+						<TooltipContent side="top" className="max-w-[200px]">
+							<p className="font-medium text-sm">{pin.title}</p>
+							<div className="mt-1 flex gap-1.5">
+								<Badge variant="outline" className="px-1 py-0 text-[10px]">
+									{pin.priority}
+								</Badge>
+								<Badge variant="outline" className="px-1 py-0 text-[10px]">
+									{pin.status}
+								</Badge>
+							</div>
+						</TooltipContent>
+					</Tooltip>
+				))}
+
+				{isDropMode && previewPin && (
+					<div
+						className="pointer-events-none absolute z-20 h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-primary/60 ring-2 ring-primary"
+						style={{ left: `${previewPin.x}%`, top: `${previewPin.y}%` }}
+					/>
+				)}
 				{isDropMode && (
-					<div className="absolute left-3 top-3 z-20">
-						<Badge className="bg-primary text-primary-foreground shadow-md text-xs">
-							Click to place pin — Page {currentPage}
+					<div className="absolute top-3 left-3 z-20">
+						<Badge className="bg-primary text-primary-foreground text-xs shadow-md">
+							📌 Click to place pin — Page {currentPage}
 						</Badge>
 					</div>
 				)}

@@ -4,21 +4,18 @@
  */
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
-import { formatCurrency, formatDate, sanitizeText } from "./pdf-utils";
-import { INVOICE_TITLE, DATE_LABEL, REFERENCE_LABEL } from "./invoice-template";
-import { invoicePdfColors, invoicePdfSpacing } from "./invoice-pdf-styles";
-import {
-	PLATFORM_FEE_LABEL,
-	platformFeeCentsToDollars,
-} from "@/lib/platform-fees";
 import type {
 	ContractPdfBuilder,
 	ContractPdfSubcontractor,
 } from "@/lib/contract-pdf-types";
 import {
-	Letterhead,
-	invoicePdfStylesheet,
-} from "./components";
+	PLATFORM_FEE_LABEL,
+	platformFeeCentsToDollars,
+} from "@/lib/platform-fees";
+import { invoicePdfStylesheet, Letterhead } from "./components";
+import { invoicePdfColors, invoicePdfSpacing } from "./invoice-pdf-styles";
+import { DATE_LABEL, INVOICE_TITLE, REFERENCE_LABEL } from "./invoice-template";
+import { formatCurrency, formatDate, sanitizeText } from "./pdf-utils";
 
 export interface PaymentInvoiceLineItem {
 	description: string;
@@ -41,10 +38,7 @@ export interface PaymentInvoicePDFProps {
 	lineItems?: PaymentInvoiceLineItem[];
 }
 
-function FieldPair({
-	label,
-	value,
-}: { label: string; value: string }) {
+function FieldPair({ label, value }: { label: string; value: string }) {
 	const safe = sanitizeText(value).slice(0, 60) || "—";
 	return (
 		<View style={{ marginBottom: invoicePdfSpacing.headerGap }}>
@@ -110,20 +104,30 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 	const stripeFeeCents = Number(stripeFeeAmountCents ?? 0);
 	const totalCents = Number(amount);
 	const showItemised =
-		(feeCents > 0 || stripeFeeCents > 0) && totalCents >= feeCents + stripeFeeCents;
+		(feeCents > 0 || stripeFeeCents > 0) &&
+		totalCents >= feeCents + stripeFeeCents;
 
 	const totalsRows: { label: string; value: number }[] = [];
 	if (showItemised) {
 		const netToSubCents = totalCents - feeCents - stripeFeeCents;
 		totalsRows.push({
-			label: description.length > 50 ? description.slice(0, 47) + "..." : description,
+			label:
+				description.length > 50
+					? description.slice(0, 47) + "..."
+					: description,
 			value: netToSubCents / 100,
 		});
 		if (feeCents > 0) {
-			totalsRows.push({ label: PLATFORM_FEE_LABEL, value: platformFeeCentsToDollars(feeCents) });
+			totalsRows.push({
+				label: PLATFORM_FEE_LABEL,
+				value: platformFeeCentsToDollars(feeCents),
+			});
 		}
 		if (stripeFeeCents > 0) {
-			totalsRows.push({ label: "Stripe processing fee", value: stripeFeeCents / 100 });
+			totalsRows.push({
+				label: "Stripe processing fee",
+				value: stripeFeeCents / 100,
+			});
 		}
 	}
 
@@ -131,7 +135,9 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 		lineItems && lineItems.length > 0
 			? lineItems.map((item) => ({
 					cells: [
-						(item.description.length > 32 ? item.description.slice(0, 29) + "…" : item.description),
+						item.description.length > 32
+							? item.description.slice(0, 29) + "…"
+							: item.description,
 						item.unit ?? "—",
 						formatCurrency(item.unitRate),
 						String(item.quantity),
@@ -152,7 +158,9 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 
 				<View style={invoicePdfStylesheet.headerRow}>
 					<View style={invoicePdfStylesheet.headerLeft}>
-						<Text style={invoicePdfStylesheet.title}>{INVOICE_TITLE.toUpperCase()}</Text>
+						<Text style={invoicePdfStylesheet.title}>
+							{INVOICE_TITLE.toUpperCase()}
+						</Text>
 						<Text style={invoicePdfStylesheet.invoiceNumber}>{shortRef}</Text>
 						{builder?.company_name && (
 							<Text style={invoicePdfStylesheet.subtitle}>
@@ -161,7 +169,9 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 						)}
 					</View>
 					<View style={invoicePdfStylesheet.headerRight}>
-						<Text style={invoicePdfStylesheet.dateLabel}>{REFERENCE_LABEL}</Text>
+						<Text style={invoicePdfStylesheet.dateLabel}>
+							{REFERENCE_LABEL}
+						</Text>
 						<Text style={invoicePdfStylesheet.dateValue}>{shortRef}</Text>
 						<Text style={invoicePdfStylesheet.dateLabel}>{DATE_LABEL}</Text>
 						<Text style={invoicePdfStylesheet.dateValue}>{formattedDate}</Text>
@@ -177,7 +187,10 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 						<FieldPair label="Contact" value={builder.full_name || "—"} />
 						<FieldPair label="ABN" value={builder.abn || "—"} />
 						{builder.company_address?.trim() && (
-							<FieldPair label="Address" value={builder.company_address.trim()} />
+							<FieldPair
+								label="Address"
+								value={builder.company_address.trim()}
+							/>
 						)}
 						<FieldPair label="Email" value={builder.email || "—"} />
 						<FieldPair label="Phone" value={builder.phone || "—"} />
@@ -195,7 +208,9 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 					<>
 						<FieldPair
 							label="Business Name"
-							value={subcontractor.company_name || subcontractor.full_name || "—"}
+							value={
+								subcontractor.company_name || subcontractor.full_name || "—"
+							}
 						/>
 						<FieldPair label="Contact" value={subcontractor.full_name || "—"} />
 						<FieldPair label="ABN" value={subcontractor.abn || "—"} />
@@ -220,10 +235,7 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 							{paymentTableColumns.map((col, i) => (
 								<Text
 									key={i}
-									style={[
-										invoicePdfStylesheet.tableHeaderCell,
-										col.style,
-									]}
+									style={[invoicePdfStylesheet.tableHeaderCell, col.style]}
 								>
 									{col.header}
 								</Text>
@@ -250,7 +262,11 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 				) : (
 					<FieldPair
 						label="Payment for"
-						value={description.length > 70 ? description.slice(0, 67) + "..." : description}
+						value={
+							description.length > 70
+								? description.slice(0, 67) + "..."
+								: description
+						}
 					/>
 				)}
 
@@ -259,7 +275,9 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 					<View style={invoicePdfStylesheet.totalsBlock}>
 						{totalsRows.map((row, i) => (
 							<View key={i} style={invoicePdfStylesheet.totalsRow}>
-								<Text style={invoicePdfStylesheet.totalsLabel}>{row.label}</Text>
+								<Text style={invoicePdfStylesheet.totalsLabel}>
+									{row.label}
+								</Text>
 								<Text style={invoicePdfStylesheet.totalsValue}>
 									{formatCurrency(row.value)}
 								</Text>

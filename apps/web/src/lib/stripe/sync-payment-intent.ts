@@ -28,9 +28,7 @@ export async function syncPaymentIntentFromStripe(
 
 	let stripeStatus: string;
 	try {
-		const intent = await stripe.paymentIntents.retrieve(
-			stripePaymentIntentId,
-		);
+		const intent = await stripe.paymentIntents.retrieve(stripePaymentIntentId);
 		stripeStatus = intent.status;
 	} catch (err) {
 		console.error(

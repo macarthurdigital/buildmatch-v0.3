@@ -5,11 +5,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import type { BudgetActualsResponse, BudgetItemActual } from "@/lib/types";
 import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
-import type {
-	BudgetActualsResponse,
-	BudgetItemActual,
-} from "@/lib/types";
 
 export async function GET(
 	req: NextRequest,
@@ -27,10 +24,17 @@ export async function GET(
 			.from("project_invoices")
 			.select("amount, budget_item_id, file_url")
 			.eq("project_id", projectId);
-		const invoiceList = ((allInvoices ?? []) as { amount: number; budget_item_id: string | null; file_url: string | null }[]).filter(
-			(inv) => inv.file_url !== "auto-generated",
+		const invoiceList = (
+			(allInvoices ?? []) as {
+				amount: number;
+				budget_item_id: string | null;
+				file_url: string | null;
+			}[]
+		).filter((inv) => inv.file_url !== "auto-generated");
+		const invoiceTotal = invoiceList.reduce(
+			(s, r) => s + Number(r.amount ?? 0),
+			0,
 		);
-		const invoiceTotal = invoiceList.reduce((s, r) => s + Number(r.amount ?? 0), 0);
 		const byItemInvoice: Record<string, number> = {};
 		for (const r of invoiceList) {
 			const id = r.budget_item_id ?? "_unallocated";
@@ -51,11 +55,15 @@ export async function GET(
 				.select("amount, budget_item_id")
 				.eq("status", "paid")
 				.in("job_id", ids);
-			const list = (milestones ?? []) as { amount: number; budget_item_id: string | null }[];
+			const list = (milestones ?? []) as {
+				amount: number;
+				budget_item_id: string | null;
+			}[];
 			milestoneTotal = list.reduce((s, r) => s + Number(r.amount ?? 0), 0);
 			for (const r of list) {
 				const id = r.budget_item_id ?? "_unallocated";
-				byItemMilestone[id] = (byItemMilestone[id] ?? 0) + Number(r.amount ?? 0);
+				byItemMilestone[id] =
+					(byItemMilestone[id] ?? 0) + Number(r.amount ?? 0);
 			}
 		}
 
@@ -67,11 +75,18 @@ export async function GET(
 				.from("time_logs")
 				.select("total_amount, budget_item_id")
 				.in("job_id", ids);
-			const list = (logs ?? []) as { total_amount: number | null; budget_item_id: string | null }[];
-			timesheetTotal = list.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+			const list = (logs ?? []) as {
+				total_amount: number | null;
+				budget_item_id: string | null;
+			}[];
+			timesheetTotal = list.reduce(
+				(s, r) => s + Number(r.total_amount ?? 0),
+				0,
+			);
 			for (const r of list) {
 				const id = r.budget_item_id ?? "_unallocated";
-				byItemTimesheet[id] = (byItemTimesheet[id] ?? 0) + Number(r.total_amount ?? 0);
+				byItemTimesheet[id] =
+					(byItemTimesheet[id] ?? 0) + Number(r.total_amount ?? 0);
 			}
 		}
 

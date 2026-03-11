@@ -24,7 +24,10 @@ export async function GET(
 			.maybeSingle();
 
 		if (error || !invite) {
-			return NextResponse.json({ valid: false, error: "Invalid link" }, { status: 404 });
+			return NextResponse.json(
+				{ valid: false, error: "Invalid link" },
+				{ status: 404 },
+			);
 		}
 		if (invite.status !== "pending") {
 			return NextResponse.json({
@@ -33,7 +36,10 @@ export async function GET(
 			});
 		}
 		if (new Date(invite.expires_at) <= new Date()) {
-			return NextResponse.json({ valid: false, error: "This invite has expired" });
+			return NextResponse.json({
+				valid: false,
+				error: "This invite has expired",
+			});
 		}
 
 		const { data: company } = await admin

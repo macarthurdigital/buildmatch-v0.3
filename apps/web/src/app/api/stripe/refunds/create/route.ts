@@ -18,10 +18,10 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
+import { ensureStripeRefundInDepot } from "@/lib/invoices/ensure-stripe-refund-in-depot";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { executeRefund } from "@/lib/stripe/execute-refund";
-import { ensureStripeRefundInDepot } from "@/lib/invoices/ensure-stripe-refund-in-depot";
+import { stripe } from "@/lib/stripe/server";
 
 export async function POST(req: NextRequest) {
 	try {

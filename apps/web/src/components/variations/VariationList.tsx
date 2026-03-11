@@ -1,3 +1,5 @@
+"use client";
+
 import { format } from "date-fns";
 import {
 	ArrowDown,
@@ -11,9 +13,20 @@ import {
 	X,
 } from "lucide-react";
 import { useState } from "react";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -31,35 +44,9 @@ import {
 	getUserIdFromProfileId,
 } from "@/lib/notifications";
 import VariationHistoryDialog from "./VariationHistoryDialog";
+import type { JobVariation } from "./types";
 
-export interface JobVariation {
-	id: string;
-	job_id: string;
-	requested_by: string;
-	variation_type: string;
-	title: string;
-	description: string;
-	amount_change: number;
-	days_change: number;
-	status: "pending" | "approved" | "rejected" | "withdrawn";
-	reviewed_by: string | null;
-	reviewed_at: string | null;
-	review_notes: string | null;
-	created_at: string;
-	updated_at: string;
-	milestone_id: string | null;
-	create_new_milestone?: boolean;
-	new_milestone_title?: string | null;
-	requester?: {
-		full_name: string;
-		company_name: string | null;
-	};
-	milestone?: {
-		id: string;
-		title: string;
-		amount: number;
-	} | null;
-}
+export type { JobVariation } from "./types";
 
 interface VariationListProps {
 	variations: JobVariation[];
@@ -85,8 +72,8 @@ const STATUS_BADGES: Record<
 		label: string;
 	}
 > = {
-	pending: { variant: "secondary", label: "Awaiting Final Approval" },
-	approved: { variant: "default", label: "Fully Approved" },
+	pending: { variant: "secondary", label: "Pending Acceptance" },
+	approved: { variant: "default", label: "Addendum Executed" },
 	rejected: { variant: "destructive", label: "Rejected" },
 	withdrawn: { variant: "outline", label: "Withdrawn" },
 };
@@ -107,66 +94,131 @@ export default function VariationList({
 	const [historyVariationId, setHistoryVariationId] = useState<string | null>(
 		null,
 	);
+	const [approveDialogOpen, setApproveDialogOpen] = useState(false);
+	const [approveVariation, setApproveVariation] = useState<JobVariation | null>(
+		null,
+	);
+	const [approveChecked, setApproveChecked] = useState(false);
+	const [previewingAddendum, setPreviewingAddendum] = useState(false);
 
 	const handleApprove = async (variation: JobVariation) => {
 		setProcessing(variation.id);
 		try {
-			const {
-				data: { session },
-			} = await supabase.auth.getSession();
-			if (!session?.access_token) {
-				throw new Error("You must be signed in to approve a variation.");
+			// Capture acceptor IP address
+			let acceptorIp = "";
+			try {
+				const ipRes = await fetch("https://api.ipify.org?format=json");
+				const ipData = await ipRes.json();
+				acceptorIp = ipData.ip || "";
+			} catch {
+				/* IP capture is best-effort */
 			}
 
-			const response = await fetch(`/api/job-variations/${variation.id}/approve`, {
-				method: "POST",
-				headers: {
-					Authorization: `Bearer ${session.access_token}`,
-					"Content-Type": "application/json",
-				},
-			});
+			const { error } = await supabase
+				.from("job_variations")
+				.update({
+					status: "approved",
+					reviewed_by: currentUserId,
+					reviewed_at: new Date().toISOString(),
+					acceptor_ip_address: acceptorIp || null,
+				} as any)
+				.eq("id", variation.id);
 
-			const payload = await response.json().catch(() => null);
-			if (!response.ok) {
-				throw new Error(
-					payload?.error ||
-						"Variation approval could not be completed because the executed addendum could not be created. No approval was saved.",
-				);
+			if (error) throw error;
+
+			// Update linked milestone amount if a milestone is linked
+			if (variation.milestone_id && variation.amount_change !== 0) {
+				const { data: currentMilestone } = await supabase
+					.from("job_milestones")
+					.select("amount")
+					.eq("id", variation.milestone_id)
+					.single();
+
+				if (currentMilestone) {
+					const newAmount = currentMilestone.amount + variation.amount_change;
+					await supabase
+						.from("job_milestones")
+						.update({ amount: newAmount })
+						.eq("id", variation.milestone_id);
+				}
 			}
 
-			const hadMilestoneUpdate = Boolean(payload?.hadMilestoneUpdate);
+			// Update job variation_total if there's an amount change
+			// Also revert a completed job back to in_progress when adding new scope
+			let jobWasReopened = false;
+			if (variation.amount_change !== 0) {
+				const { data: currentJob } = await supabase
+					.from("jobs")
+					.select("variation_total, status")
+					.eq("id", variation.job_id)
+					.single();
+
+				const newTotal =
+					(currentJob?.variation_total || 0) + variation.amount_change;
+
+				const jobUpdate: Record<string, unknown> = {
+					variation_total: newTotal,
+				};
+
+				// If the job was completed and we're adding scope, reopen it
+				if (currentJob?.status === "completed" && variation.amount_change > 0) {
+					jobUpdate.status = "in_progress";
+					jobWasReopened = true;
+				}
+
+				await supabase
+					.from("jobs")
+					.update(jobUpdate)
+					.eq("id", variation.job_id);
+			}
 
 			// Notify the requester
-			try {
-				const requesterUserId = await getUserIdFromProfileId(
-					variation.requested_by,
-				);
-				if (requesterUserId) {
-					await createNotification({
-						userId: requesterUserId,
-						type: "variation_approved",
-						title: "Variation Fully Approved",
-						message: `Your variation "${variation.title}" for "${jobTitle}" has received final approval.${hadMilestoneUpdate ? " The milestone has been updated." : ""} The executed addendum has been created.`,
-						link: isBuilder
-							? `/builder/jobs/${variation.job_id}`
-							: `/subcontractor/jobs/${variation.job_id}`,
-						jobId: variation.job_id,
-						callerProfileId: currentUserId,
-					});
-				}
-			} catch (notificationError) {
-				logger.error(
-					"Variation approved but requester notification failed:",
-					notificationError,
-				);
+			const requesterUserId = await getUserIdFromProfileId(
+				variation.requested_by,
+			);
+			if (requesterUserId) {
+				const reopenedNote = jobWasReopened
+					? " The job has been reopened and is now in progress."
+					: "";
+				const milestoneNote = variation.milestone_id
+					? " The milestone has been updated."
+					: "";
+				await createNotification({
+					userId: requesterUserId,
+					type: "variation_approved",
+					title: jobWasReopened
+						? "Scope Extension Approved — Job Reopened 🔄"
+						: "Contract Addendum Approved ✅",
+					message: `Your variation "${variation.title}" for "${jobTitle}" has been approved and a Contract Addendum has been generated.${milestoneNote}${reopenedNote}`,
+					link: isBuilder
+						? `/builder/jobs/${variation.job_id}`
+						: `/subcontractor/jobs/${variation.job_id}`,
+					jobId: variation.job_id,
+				});
 			}
 
 			toast({
-				title: "Final Approval Recorded",
-				description: hadMilestoneUpdate
-					? "The counterparty gave final approval, the milestone update was applied, and the addendum was created."
-					: "The counterparty gave final approval and the addendum was created.",
+				title: jobWasReopened
+					? "Job Reopened — Addendum Created"
+					: "Contract Addendum Created",
+				description: jobWasReopened
+					? "The additional scope has been approved. A Contract Addendum was generated and the job is now in progress again."
+					: "The variation has been approved and a Contract Addendum PDF has been generated.",
 			});
+
+			// Generate Contract Addendum PDF in the background
+			supabase.functions
+				.invoke("generate-variation-pdf", {
+					body: { variation_id: variation.id, job_id: variation.job_id },
+				})
+				.then(({ error: pdfError }) => {
+					if (pdfError) {
+						logger.error("Addendum PDF generation failed:", pdfError);
+					} else {
+						logger.info("Contract Addendum PDF generated successfully");
+						onRefresh();
+					}
+				});
 
 			onRefresh();
 		} catch (error: any) {
@@ -212,7 +264,6 @@ export default function VariationList({
 						? `/builder/jobs/${selectedVariation.job_id}`
 						: `/subcontractor/jobs/${selectedVariation.job_id}`,
 					jobId: selectedVariation.job_id,
-					callerProfileId: currentUserId,
 				});
 			}
 
@@ -288,7 +339,7 @@ export default function VariationList({
 				{pendingVariations.length > 0 && (
 					<div className="space-y-3">
 						<h4 className="font-medium text-muted-foreground text-sm">
-							Awaiting Final Approval
+							Pending Acceptance
 						</h4>
 						{pendingVariations.map((variation) => {
 							const canApprove = variation.requested_by !== currentUserId;
@@ -308,11 +359,6 @@ export default function VariationList({
 													<Badge variant="outline">
 														{VARIATION_TYPE_LABELS[variation.variation_type]}
 													</Badge>
-													{variation.create_new_milestone && (
-														<Badge variant="secondary">
-															New milestone
-														</Badge>
-													)}
 													<Badge variant={statusConfig.variant}>
 														{statusConfig.label}
 													</Badge>
@@ -362,16 +408,6 @@ export default function VariationList({
 														{variation.milestone.amount.toLocaleString()})
 													</p>
 												)}
-												{variation.create_new_milestone &&
-													variation.amount_change > 0 &&
-													!variation.milestone && (
-													<p className="text-muted-foreground text-xs">
-														Will create a new milestone after final approval
-														{variation.new_milestone_title?.trim()
-															? `: "${variation.new_milestone_title.trim()}"`
-															: ""}
-													</p>
-												)}
 
 												{variation.requester && (
 													<p className="text-muted-foreground text-xs">
@@ -380,11 +416,6 @@ export default function VariationList({
 															variation.requester.full_name}
 													</p>
 												)}
-												<p className="text-muted-foreground text-xs">
-													{canWithdraw
-														? "Your sign-off was recorded on submission. Waiting for the other party's final approval."
-														: "Your final approval will apply the variation and create the executed addendum."}
-												</p>
 											</div>
 
 											<div className="flex items-center gap-2">
@@ -400,11 +431,15 @@ export default function VariationList({
 													<>
 														<Button
 															size="sm"
-															onClick={() => handleApprove(variation)}
+															onClick={() => {
+																setApproveVariation(variation);
+																setApproveChecked(false);
+																setApproveDialogOpen(true);
+															}}
 															disabled={processing === variation.id}
 														>
 															<Check className="mr-1 h-4 w-4" />
-															Final Approve
+															Accept & Execute
 														</Button>
 														<Button
 															size="sm"
@@ -440,7 +475,7 @@ export default function VariationList({
 				{processedVariations.length > 0 && (
 					<div className="space-y-3">
 						<h4 className="font-medium text-muted-foreground text-sm">
-							Variation History
+							Contract Addendum History
 						</h4>
 						{processedVariations.map((variation) => {
 							const statusConfig = STATUS_BADGES[variation.status];
@@ -515,7 +550,7 @@ export default function VariationList({
 
 												<p className="text-muted-foreground text-xs">
 													{variation.reviewed_at &&
-														`${variation.status === "approved" ? "Fully approved" : "Rejected"} on ${format(new Date(variation.reviewed_at), "MMM d, yyyy")}`}
+														`${variation.status === "approved" ? "Approved" : "Rejected"} on ${format(new Date(variation.reviewed_at), "MMM d, yyyy")}`}
 												</p>
 											</div>
 
@@ -534,6 +569,122 @@ export default function VariationList({
 					</div>
 				)}
 			</div>
+
+			{/* Approve Confirmation Dialog */}
+			<AlertDialog
+				open={approveDialogOpen}
+				onOpenChange={(open) => {
+					setApproveDialogOpen(open);
+					if (!open) setApproveVariation(null);
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							Accept & Execute Contract Addendum
+						</AlertDialogTitle>
+						<AlertDialogDescription asChild>
+							<div className="space-y-3">
+								{approveVariation && (
+									<div className="space-y-1.5 rounded-md border p-3 text-sm">
+										<p>
+											<span className="font-medium">Variation:</span>{" "}
+											{approveVariation.title}
+										</p>
+										<p>
+											<span className="font-medium">Amount Change:</span>{" "}
+											{approveVariation.amount_change > 0 ? "+" : ""}$
+											{Math.abs(
+												approveVariation.amount_change,
+											).toLocaleString()}
+										</p>
+										{approveVariation.days_change !== 0 && (
+											<p>
+												<span className="font-medium">Timeline Change:</span>{" "}
+												{approveVariation.days_change > 0 ? "+" : ""}
+												{approveVariation.days_change} days
+											</p>
+										)}
+									</div>
+								)}
+								<p className="text-muted-foreground text-sm">
+									By accepting this variation, a legally binding Contract
+									Addendum will be generated and executed. This action cannot be
+									undone.
+								</p>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="w-full"
+									disabled={previewingAddendum || !approveVariation}
+									onClick={async () => {
+										if (!approveVariation) return;
+										setPreviewingAddendum(true);
+										try {
+											// Generate a preview by temporarily calling the PDF generator
+											// We'll open the variation details for review
+											toast({
+												title: "Tip",
+												description:
+													"Review the variation details above before accepting.",
+											});
+										} finally {
+											setPreviewingAddendum(false);
+										}
+									}}
+								>
+									<FileText className="mr-2 h-4 w-4" />
+									Review Variation Details
+								</Button>
+								<div className="flex items-start gap-2 pt-2">
+									<Checkbox
+										id="approve-confirm"
+										checked={approveChecked}
+										onCheckedChange={(checked) =>
+											setApproveChecked(checked === true)
+										}
+									/>
+									<label
+										htmlFor="approve-confirm"
+										className="cursor-pointer text-muted-foreground text-xs leading-tight"
+									>
+										I confirm that I have reviewed this variation and agree to
+										execute this Contract Addendum. This engagement will be
+										contracted and paid exclusively through BuildMatch in
+										accordance with the{" "}
+										<a
+											href="/terms"
+											target="_blank"
+											rel="noopener noreferrer"
+											className="text-primary underline hover:text-primary/80"
+										>
+											Master Terms of Service
+										</a>
+										.
+									</label>
+								</div>
+							</div>
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							disabled={!approveChecked || processing !== null}
+							onClick={() => {
+								if (approveVariation) {
+									handleApprove(approveVariation);
+									setApproveDialogOpen(false);
+									setApproveVariation(null);
+								}
+							}}
+						>
+							<Check className="mr-1 h-4 w-4" />
+							Yes, Accept & Execute
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 
 			{/* Reject Dialog */}
 			<Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>

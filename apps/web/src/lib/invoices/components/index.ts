@@ -1,9 +1,13 @@
-export { Letterhead } from "./Letterhead";
-export type { LetterheadProps } from "./Letterhead";
+export type { DatePair, HeaderRowProps } from "./HeaderRow";
 export { HeaderRow } from "./HeaderRow";
-export type { HeaderRowProps, DatePair } from "./HeaderRow";
-export { TotalsBlock } from "./TotalsBlock";
-export type { TotalsBlockProps, TotalsRow } from "./TotalsBlock";
+export type {
+	InvoiceTableCol,
+	InvoiceTableProps,
+	InvoiceTableRow,
+} from "./InvoiceTable";
 export { InvoiceTable } from "./InvoiceTable";
-export type { InvoiceTableProps, InvoiceTableCol, InvoiceTableRow } from "./InvoiceTable";
-export { invoicePdfStylesheet, colStyles } from "./invoice-pdf-stylesheet";
+export { colStyles, invoicePdfStylesheet } from "./invoice-pdf-stylesheet";
+export type { LetterheadProps } from "./Letterhead";
+export { Letterhead } from "./Letterhead";
+export type { TotalsBlockProps, TotalsRow } from "./TotalsBlock";
+export { TotalsBlock } from "./TotalsBlock";

@@ -10,8 +10,8 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { mergeClientInvoicePdf } from "@/lib/invoices/merge-client-invoice-pdf";
+import { getAuthenticatedUser } from "@/lib/stripe/auth";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -20,12 +20,7 @@ export async function POST(req: NextRequest) {
 		});
 
 		const body = await req.json();
-		const {
-			clientInvoiceId,
-			projectId,
-			invoiceNumber,
-			fileUrls,
-		} = body as {
+		const { clientInvoiceId, projectId, invoiceNumber, fileUrls } = body as {
 			clientInvoiceId?: string;
 			projectId?: string;
 			invoiceNumber?: string;
@@ -39,8 +34,11 @@ export async function POST(req: NextRequest) {
 			!Array.isArray(fileUrls)
 		) {
 			return NextResponse.json(
-				{ error: "Missing clientInvoiceId, projectId, invoiceNumber, or fileUrls" },
-				{ status: 400 }
+				{
+					error:
+						"Missing clientInvoiceId, projectId, invoiceNumber, or fileUrls",
+				},
+				{ status: 400 },
 			);
 		}
 
@@ -83,8 +81,11 @@ export async function POST(req: NextRequest) {
 		}
 		console.error("[merge-client-pdf]", err);
 		return NextResponse.json(
-			{ error: "Failed to merge PDF", details: err instanceof Error ? err.message : "" },
-			{ status: 500 }
+			{
+				error: "Failed to merge PDF",
+				details: err instanceof Error ? err.message : "",
+			},
+			{ status: 500 },
 		);
 	}
 }

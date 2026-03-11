@@ -13,14 +13,18 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
-import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getCommissionRateAndFee } from "@/lib/commission";
 import type Stripe from "stripe";
+import { getCommissionRateAndFee } from "@/lib/commission";
+import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import { stripe } from "@/lib/stripe/server";
 
 /** Sum approved time log amount: total_amount, else worker_details, else hours_worked * hourlyRate */
 function sumApprovedTimeLogAmount(
-	logs: { total_amount?: number | null; worker_details?: unknown; hours_worked?: number }[],
+	logs: {
+		total_amount?: number | null;
+		worker_details?: unknown;
+		hours_worked?: number;
+	}[],
 	hourlyRate: number,
 ): number {
 	return logs.reduce((sum, l) => {
@@ -53,7 +57,8 @@ export async function POST(req: NextRequest) {
 		const body = await req.json();
 		const { milestone_id, job_id } = body;
 
-		const hasMilestone = milestone_id != null && typeof milestone_id === "string";
+		const hasMilestone =
+			milestone_id != null && typeof milestone_id === "string";
 		const hasJob = job_id != null && typeof job_id === "string";
 		if (hasMilestone === hasJob) {
 			return NextResponse.json(
@@ -84,7 +89,9 @@ export async function POST(req: NextRequest) {
 			}
 			if (milestone.status !== "approved") {
 				return NextResponse.json(
-					{ error: "Milestone must be approved before creating payment intent" },
+					{
+						error: "Milestone must be approved before creating payment intent",
+					},
 					{ status: 400 },
 				);
 			}
@@ -139,10 +146,7 @@ export async function POST(req: NextRequest) {
 				.eq("id", job_id)
 				.single();
 			if (jobError || !job) {
-				return NextResponse.json(
-					{ error: "Job not found" },
-					{ status: 404 },
-				);
+				return NextResponse.json({ error: "Job not found" }, { status: 404 });
 			}
 			if (job.builder_id !== profile.id) {
 				return NextResponse.json(
@@ -175,7 +179,9 @@ export async function POST(req: NextRequest) {
 				.eq("job_id", job_id)
 				.eq("status", "approved");
 			const approvedLogs = timeLogs ?? [];
-			const hourlyRate = Number((bid as { hourly_rate?: number }).hourly_rate ?? 0);
+			const hourlyRate = Number(
+				(bid as { hourly_rate?: number }).hourly_rate ?? 0,
+			);
 			const totalAmount = sumApprovedTimeLogAmount(approvedLogs, hourlyRate);
 			if (totalAmount <= 0 || approvedLogs.length === 0) {
 				return NextResponse.json(
@@ -305,7 +311,9 @@ export async function POST(req: NextRequest) {
 		if (milestoneId) metadata.milestone_id = milestoneId;
 
 		// Build PaymentIntent parameters
-		const paymentIntentParams: Parameters<typeof stripe.paymentIntents.create>[0] = {
+		const paymentIntentParams: Parameters<
+			typeof stripe.paymentIntents.create
+		>[0] = {
 			amount: amountInCents,
 			currency: "aud",
 			customer: profile.stripe_customer_id,
@@ -326,7 +334,8 @@ export async function POST(req: NextRequest) {
 			// Get customer IP and user agent for mandate acceptance
 			const forwardedFor = req.headers.get("x-forwarded-for");
 			const realIp = req.headers.get("x-real-ip");
-			const ipAddress = forwardedFor?.split(",")[0]?.trim() || realIp || "127.0.0.1";
+			const ipAddress =
+				forwardedFor?.split(",")[0]?.trim() || realIp || "127.0.0.1";
 			const userAgent = req.headers.get("user-agent") || "";
 
 			// Add mandate_data for BECS Direct Debit (required by Stripe)
@@ -341,7 +350,8 @@ export async function POST(req: NextRequest) {
 			};
 		}
 
-		const paymentIntent = await stripe.paymentIntents.create(paymentIntentParams);
+		const paymentIntent =
+			await stripe.paymentIntents.create(paymentIntentParams);
 
 		const insertPayload: {
 			milestone_id: string | null;

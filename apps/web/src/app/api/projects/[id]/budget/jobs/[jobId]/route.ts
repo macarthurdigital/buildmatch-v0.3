@@ -45,7 +45,10 @@ export async function PATCH(
 			.select("id, project_id")
 			.eq("id", jobId)
 			.maybeSingle();
-		if (!job || (job as { project_id: string | null }).project_id !== projectId) {
+		if (
+			!job ||
+			(job as { project_id: string | null }).project_id !== projectId
+		) {
 			return NextResponse.json(
 				{ error: "Job does not belong to this project" },
 				{ status: 403 },

@@ -14,8 +14,8 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { sendClientInvoiceEmail } from "@/lib/invoices/send-client-invoice-email";
+import { getAuthenticatedUser } from "@/lib/stripe/auth";
 
 interface SendClientInvoiceBody {
 	to?: string;
@@ -80,10 +80,7 @@ export async function POST(req: NextRequest) {
 				.single();
 
 			if (!project || project.builder_id !== profile.id) {
-				return NextResponse.json(
-					{ error: "Forbidden" },
-					{ status: 403 },
-				);
+				return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 			}
 		}
 

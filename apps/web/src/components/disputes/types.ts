@@ -1,0 +1,37 @@
+export interface DisputeDetails {
+	id: string;
+	job_id: string;
+	reporter_id: string;
+	reported_party_id: string | null;
+	milestone_id: string | null;
+	issue_type: string;
+	dispute_type: "fixed" | "hourly";
+	status: string;
+	title: string;
+	description: string;
+	evidence_urls: string[] | null;
+	response_deadline: string | null;
+	responded_at: string | null;
+	response_type: "accepted" | "declined" | "no_response" | null;
+	response_notes: string | null;
+	response_evidence_urls: string[] | null;
+	proposed_amount: number | null;
+	proposed_amount_reason: string | null;
+	proposed_at: string | null;
+	builder_accepted_proposal: boolean | null;
+	builder_accepted_at: string | null;
+	subcontractor_accepted_proposal: boolean | null;
+	subcontractor_accepted_at: string | null;
+	mediation_started_at: string | null;
+	mediation_recommendation: string | null;
+	mediation_completed_at: string | null;
+	arbitration_started_at: string | null;
+	arbitration_fee_paid: boolean;
+	arbitration_decision: string | null;
+	arbitration_completed_at: string | null;
+	resolution: string | null;
+	resolved_at: string | null;
+	created_at: string;
+	reporter?: { full_name: string; company_name: string | null };
+	reported_party?: { full_name: string; company_name: string | null };
+}

@@ -43,11 +43,14 @@ export async function GET(
 		}
 
 		const totalAllocated = (items ?? []).reduce(
-			(s, i) => s + Number((i as { budgeted_amount: number }).budgeted_amount ?? 0),
+			(s, i) =>
+				s + Number((i as { budgeted_amount: number }).budgeted_amount ?? 0),
 			0,
 		);
 		const totalBudget =
-			projectBudget != null && projectBudget > 0 ? projectBudget : totalAllocated;
+			projectBudget != null && projectBudget > 0
+				? projectBudget
+				: totalAllocated;
 
 		return NextResponse.json({ totalBudget });
 	} catch (e) {

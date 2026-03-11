@@ -15,7 +15,11 @@ export async function notifySignupEmails(
 	params: NotifySignupEmailsParams,
 ): Promise<void> {
 	const { role, email, name } = params;
-	console.log("[NOTIFY-EMAILS] Calling /api/notify-admin-application for:", { role, email, name });
+	console.log("[NOTIFY-EMAILS] Calling /api/notify-admin-application for:", {
+		role,
+		email,
+		name,
+	});
 	try {
 		const res = await fetch("/api/notify-admin-application", {
 			method: "POST",
@@ -24,7 +28,11 @@ export async function notifySignupEmails(
 		});
 		if (!res.ok) {
 			const err = await res.json().catch(() => ({}));
-			console.error("[NOTIFY-EMAILS] API returned non-OK status:", res.status, err);
+			console.error(
+				"[NOTIFY-EMAILS] API returned non-OK status:",
+				res.status,
+				err,
+			);
 			logger.error("Failed to send signup notifications:", err);
 		} else {
 			const result = await res.json().catch(() => ({}));

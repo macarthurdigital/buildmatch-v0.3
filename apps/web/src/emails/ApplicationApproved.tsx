@@ -53,10 +53,8 @@ export default function ApplicationApproved({
 				}}
 			>
 				• Browse available jobs in your area
-				<br />
-				• Submit bids on projects that match your skills
-				<br />
-				• Connect with builders looking for quality tradespeople
+				<br />• Submit bids on projects that match your skills
+				<br />• Connect with builders looking for quality tradespeople
 				<br />• Build your reputation through reviews
 			</Text>
 			<Text

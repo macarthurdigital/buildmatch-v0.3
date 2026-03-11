@@ -4,10 +4,10 @@
  * Uses service role to query platform_fee_report (RLS would otherwise restrict rows).
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
+import { platformFeeCentsToDollars } from "@/lib/platform-fees";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { platformFeeCentsToDollars } from "@/lib/platform-fees";
 
 export async function GET(req: NextRequest) {
 	try {
@@ -37,7 +37,9 @@ export async function GET(req: NextRequest) {
 			(sum, r) => sum + Number(r?.application_fee_amount ?? 0),
 			0,
 		);
-		const totalPlatformFeeDollars = platformFeeCentsToDollars(totalPlatformFeeCents);
+		const totalPlatformFeeDollars = platformFeeCentsToDollars(
+			totalPlatformFeeCents,
+		);
 
 		return NextResponse.json({
 			totalPlatformFeeCents: Math.round(totalPlatformFeeCents),

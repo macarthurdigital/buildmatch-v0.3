@@ -15,8 +15,8 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import { stripe } from "@/lib/stripe/server";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -71,18 +71,16 @@ export async function POST(req: NextRequest) {
 		});
 
 		// Store account in database
-		const { error: insertError } = await admin
-			.from("stripe_accounts")
-			.insert({
-				profile_id: profile.id,
-				stripe_account_id: account.id,
-				onboarding_status: "pending",
-				charges_enabled: account.charges_enabled || false,
-				payouts_enabled: account.payouts_enabled || false,
-				details_submitted: account.details_submitted || false,
-				email: account.email || null,
-				country: account.country || null,
-			});
+		const { error: insertError } = await admin.from("stripe_accounts").insert({
+			profile_id: profile.id,
+			stripe_account_id: account.id,
+			onboarding_status: "pending",
+			charges_enabled: account.charges_enabled || false,
+			payouts_enabled: account.payouts_enabled || false,
+			details_submitted: account.details_submitted || false,
+			email: account.email || null,
+			country: account.country || null,
+		});
 
 		if (insertError) {
 			console.error("Error storing Stripe account:", insertError);

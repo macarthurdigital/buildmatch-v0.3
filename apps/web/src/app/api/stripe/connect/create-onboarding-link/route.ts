@@ -14,8 +14,8 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
+import { stripe } from "@/lib/stripe/server";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -47,8 +47,7 @@ export async function POST(req: NextRequest) {
 		});
 
 		// Update onboarding link in database
-		const { error: updateError } = await (admin
-			.from("stripe_accounts") as any)
+		const { error: updateError } = await (admin.from("stripe_accounts") as any)
 			.update({
 				onboarding_link: accountLink.url,
 				onboarding_status: "in_progress",

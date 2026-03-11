@@ -7,65 +7,65 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+	"Access-Control-Allow-Origin": "*",
+	"Access-Control-Allow-Headers":
+		"authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 interface SendInvoiceRequest {
-  to: string;
-  clientName: string;
-  invoiceNumber: string;
-  total: number;
-  dueDate: string | null;
-  shareUrl: string;
-  projectName: string;
-  bundledPdfUrl?: string | null;
-  bundledPdfName?: string | null;
+	to: string;
+	clientName: string;
+	invoiceNumber: string;
+	total: number;
+	dueDate: string | null;
+	shareUrl: string;
+	projectName: string;
+	bundledPdfUrl?: string | null;
+	bundledPdfName?: string | null;
 }
 
 const handler = async (req: Request): Promise<Response> => {
-  // Handle CORS preflight requests
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+	// Handle CORS preflight requests
+	if (req.method === "OPTIONS") {
+		return new Response(null, { headers: corsHeaders });
+	}
 
-  try {
-    if (!RESEND_API_KEY) {
-      throw new Error("RESEND_API_KEY is not configured");
-    }
+	try {
+		if (!RESEND_API_KEY) {
+			throw new Error("RESEND_API_KEY is not configured");
+		}
 
-    const { 
-      to, 
-      clientName, 
-      invoiceNumber, 
-      total, 
-      dueDate, 
-      shareUrl, 
-      projectName,
-      bundledPdfUrl,
-      bundledPdfName,
-    }: SendInvoiceRequest = await req.json();
+		const {
+			to,
+			clientName,
+			invoiceNumber,
+			total,
+			dueDate,
+			shareUrl,
+			projectName,
+			bundledPdfUrl,
+			bundledPdfName,
+		}: SendInvoiceRequest = await req.json();
 
-    // Validate required fields
-    if (!to || !invoiceNumber || !shareUrl) {
-      throw new Error("Missing required fields: to, invoiceNumber, shareUrl");
-    }
+		// Validate required fields
+		if (!to || !invoiceNumber || !shareUrl) {
+			throw new Error("Missing required fields: to, invoiceNumber, shareUrl");
+		}
 
-    const formattedTotal = new Intl.NumberFormat('en-AU', {
-      style: 'currency',
-      currency: 'AUD',
-    }).format(total);
+		const formattedTotal = new Intl.NumberFormat("en-AU", {
+			style: "currency",
+			currency: "AUD",
+		}).format(total);
 
-    const dueDateText = dueDate 
-      ? `<p style="margin: 4px 0; color: #666;">Due Date: <strong>${new Date(dueDate).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })}</strong></p>`
-      : '';
+		const dueDateText = dueDate
+			? `<p style="margin: 4px 0; color: #666;">Due Date: <strong>${new Date(dueDate).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}</strong></p>`
+			: "";
 
-    const attachmentNote = bundledPdfUrl 
-      ? '<p style="margin: 20px 0 0 0; color: #666; font-size: 14px;">The invoice summary and supporting documents are attached to this email.</p>'
-      : '<p style="margin: 20px 0 0 0; color: #666; font-size: 14px;">Click the button above to view the full invoice with supporting documents.</p>';
+		const attachmentNote = bundledPdfUrl
+			? '<p style="margin: 20px 0 0 0; color: #666; font-size: 14px;">The invoice summary and supporting documents are attached to this email.</p>'
+			: '<p style="margin: 20px 0 0 0; color: #666; font-size: 14px;">Click the button above to view the full invoice with supporting documents.</p>';
 
-    const html = `
+		const html = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -80,7 +80,7 @@ const handler = async (req: Request): Promise<Response> => {
           </div>
           
           <div style="padding: 30px;">
-            <p style="margin: 0 0 20px 0; font-size: 16px;">Hi ${clientName || 'there'},</p>
+            <p style="margin: 0 0 20px 0; font-size: 16px;">Hi ${clientName || "there"},</p>
             
             <p style="margin: 0 0 20px 0; color: #444;">Please find attached your invoice for the work completed on your project.</p>
             
@@ -107,77 +107,81 @@ const handler = async (req: Request): Promise<Response> => {
       </html>
     `;
 
-    console.log(`Sending invoice email to ${to} for invoice ${invoiceNumber}`);
-    
-    // Prepare email payload
-    const emailPayload: any = {
-      from: "BuildMatch <noreply@send.buildmatch.au>",
-      to: [to],
-      subject: `Invoice ${invoiceNumber} - ${projectName}`,
-      html,
-    };
+		console.log(`Sending invoice email to ${to} for invoice ${invoiceNumber}`);
 
-    // If we have a bundled PDF, fetch it and attach
-    if (bundledPdfUrl) {
-      try {
-        console.log(`Fetching PDF from: ${bundledPdfUrl}`);
-        const pdfResponse = await fetch(bundledPdfUrl);
-        
-        if (pdfResponse.ok) {
-          const pdfBuffer = await pdfResponse.arrayBuffer();
-          const base64Pdf = btoa(
-            new Uint8Array(pdfBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
-          );
-          
-          emailPayload.attachments = [
-            {
-              filename: bundledPdfName || `${invoiceNumber}.pdf`,
-              content: base64Pdf,
-              content_type: 'application/pdf',
-            }
-          ];
-          console.log(`PDF attached successfully (${pdfBuffer.byteLength} bytes)`);
-        } else {
-          console.warn(`Failed to fetch PDF: ${pdfResponse.status} ${pdfResponse.statusText}`);
-        }
-      } catch (pdfError) {
-        console.error('Error fetching/attaching PDF:', pdfError);
-        // Continue sending email without attachment
-      }
-    }
+		// Prepare email payload
+		const emailPayload: any = {
+			from: "BuildMatch <noreply@send.buildmatch.au>",
+			to: [to],
+			subject: `Invoice ${invoiceNumber} - ${projectName}`,
+			html,
+		};
 
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(emailPayload),
-    });
+		// If we have a bundled PDF, fetch it and attach
+		if (bundledPdfUrl) {
+			try {
+				console.log(`Fetching PDF from: ${bundledPdfUrl}`);
+				const pdfResponse = await fetch(bundledPdfUrl);
 
-    const data = await response.json();
+				if (pdfResponse.ok) {
+					const pdfBuffer = await pdfResponse.arrayBuffer();
+					const base64Pdf = btoa(
+						new Uint8Array(pdfBuffer).reduce(
+							(data, byte) => data + String.fromCharCode(byte),
+							"",
+						),
+					);
 
-    if (!response.ok) {
-      console.error("Resend API error:", data);
-      throw new Error(data.message || "Failed to send email");
-    }
+					emailPayload.attachments = [
+						{
+							filename: bundledPdfName || `${invoiceNumber}.pdf`,
+							content: base64Pdf,
+							content_type: "application/pdf",
+						},
+					];
+					console.log(
+						`PDF attached successfully (${pdfBuffer.byteLength} bytes)`,
+					);
+				} else {
+					console.warn(
+						`Failed to fetch PDF: ${pdfResponse.status} ${pdfResponse.statusText}`,
+					);
+				}
+			} catch (pdfError) {
+				console.error("Error fetching/attaching PDF:", pdfError);
+				// Continue sending email without attachment
+			}
+		}
 
-    console.log("Invoice email sent successfully:", data);
+		const response = await fetch("https://api.resend.com/emails", {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${RESEND_API_KEY}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify(emailPayload),
+		});
 
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { "Content-Type": "application/json", ...corsHeaders },
-    });
-  } catch (error: any) {
-    console.error("Error in send-client-invoice function:", error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      }
-    );
-  }
+		const data = await response.json();
+
+		if (!response.ok) {
+			console.error("Resend API error:", data);
+			throw new Error(data.message || "Failed to send email");
+		}
+
+		console.log("Invoice email sent successfully:", data);
+
+		return new Response(JSON.stringify(data), {
+			status: 200,
+			headers: { "Content-Type": "application/json", ...corsHeaders },
+		});
+	} catch (error: any) {
+		console.error("Error in send-client-invoice function:", error);
+		return new Response(JSON.stringify({ error: error.message }), {
+			status: 500,
+			headers: { "Content-Type": "application/json", ...corsHeaders },
+		});
+	}
 };
 
 serve(handler);

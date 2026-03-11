@@ -1,8 +1,6 @@
-"use client";
 import { Building2, ChevronDown, HardHat, Menu, X } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -21,18 +19,18 @@ const navLinks = [
 
 export function Navbar() {
 	const [isOpen, setIsOpen] = useState(false);
-	const pathname = usePathname();
+	const location = useLocation();
 
 	return (
 		<nav className="fixed top-0 right-0 left-0 z-50 border-border/50 border-b bg-card/95 backdrop-blur-md">
 			<div className="container mx-auto px-4">
-				<div className="flex h-16 items-center justify-between md:h-20">
+				<div className="flex h-20 items-center justify-between md:h-24">
 					{/* Logo */}
-					<Link href="/" className="flex items-center gap-2">
-						<div className="flex h-10 w-10 items-center justify-center rounded-lg bg-foreground">
-							<span className="font-bold text-background text-xl">B</span>
+					<Link to="/" className="flex items-center gap-3">
+						<div className="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-600">
+							<span className="font-bold text-2xl text-white">B</span>
 						</div>
-						<span className="font-bold text-foreground text-xl">
+						<span className="bg-gradient-to-r from-emerald-600 to-emerald-500 bg-clip-text font-bold text-2xl text-transparent">
 							BuildMatch
 						</span>
 					</Link>
@@ -42,10 +40,10 @@ export function Navbar() {
 						{navLinks.map((link) => (
 							<Link
 								key={link.name}
-								href={link.href as any}
+								to={link.href}
 								className={cn(
-									"font-medium text-sm transition-colors hover:text-foreground",
-									pathname === link.href
+									"font-bold text-base transition-colors hover:text-foreground",
+									location.pathname === link.href
 										? "text-foreground"
 										: "text-muted-foreground",
 								)}
@@ -57,30 +55,46 @@ export function Navbar() {
 
 					{/* Desktop CTAs */}
 					<div className="hidden items-center gap-3 md:flex">
-						<Button variant="ghost" size="sm" asChild>
-							<Link
-								href="/builder/dashboard"
-								className="flex items-center gap-2"
-							>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="font-bold text-base"
+							asChild
+						>
+							<Link to="/builder/dashboard" className="flex items-center gap-2">
 								<Building2 className="h-4 w-4" />
 								Builder
 							</Link>
 						</Button>
-						<Button variant="ghost" size="sm" asChild>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="font-bold text-base"
+							asChild
+						>
 							<Link
-								href={"/subcontractor/dashboard" as any}
+								to="/subcontractor/dashboard"
 								className="flex items-center gap-2"
 							>
 								<HardHat className="h-4 w-4" />
 								Subcontractor
 							</Link>
 						</Button>
-						<Button variant="ghost" size="sm" asChild>
-							<Link href="/login">Sign In</Link>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="font-bold text-base"
+							asChild
+						>
+							<Link to="/login">Sign In</Link>
 						</Button>
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
-								<Button size="sm" variant="success" className="gap-1">
+								<Button
+									size="sm"
+									variant="success"
+									className="gap-1 font-bold text-base"
+								>
 									Get Started
 									<ChevronDown className="h-4 w-4" />
 								</Button>
@@ -88,7 +102,7 @@ export function Navbar() {
 							<DropdownMenuContent align="end" className="w-48">
 								<DropdownMenuItem asChild>
 									<Link
-										href="/signup/builder"
+										to="/signup/builder"
 										className="flex cursor-pointer items-center gap-2"
 									>
 										<Building2 className="h-4 w-4" />
@@ -97,7 +111,7 @@ export function Navbar() {
 								</DropdownMenuItem>
 								<DropdownMenuItem asChild>
 									<Link
-										href="/signup/subcontractor"
+										to="/signup/subcontractor"
 										className="flex cursor-pointer items-center gap-2"
 									>
 										<HardHat className="h-4 w-4" />
@@ -129,10 +143,10 @@ export function Navbar() {
 							{navLinks.map((link) => (
 								<Link
 									key={link.name}
-									href={link.href as any}
+									to={link.href}
 									className={cn(
 										"py-2 font-medium text-base transition-colors",
-										pathname === link.href
+										location.pathname === link.href
 											? "text-foreground"
 											: "text-muted-foreground",
 									)}
@@ -145,7 +159,7 @@ export function Navbar() {
 							{/* Portal Links */}
 							<div className="flex flex-col gap-2 border-border/50 border-t pt-4">
 								<Link
-									href="/builder/dashboard"
+									to="/builder/dashboard"
 									className="flex items-center gap-2 py-2 text-foreground"
 									onClick={() => setIsOpen(false)}
 								>
@@ -153,7 +167,7 @@ export function Navbar() {
 									Builder
 								</Link>
 								<Link
-									href={"/subcontractor/dashboard" as any}
+									to="/subcontractor/dashboard"
 									className="flex items-center gap-2 py-2 text-foreground"
 									onClick={() => setIsOpen(false)}
 								>
@@ -164,12 +178,12 @@ export function Navbar() {
 
 							<div className="flex flex-col gap-2 border-border/50 border-t pt-4">
 								<Button variant="outline" className="w-full" asChild>
-									<Link href="/login" onClick={() => setIsOpen(false)}>
+									<Link to="/login" onClick={() => setIsOpen(false)}>
 										Sign In
 									</Link>
 								</Button>
 								<Button variant="success" className="w-full" asChild>
-									<Link href="/signup/builder" onClick={() => setIsOpen(false)}>
+									<Link to="/signup/builder" onClick={() => setIsOpen(false)}>
 										Get Started
 									</Link>
 								</Button>

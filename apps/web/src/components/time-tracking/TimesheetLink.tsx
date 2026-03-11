@@ -1,3 +1,5 @@
+"use client";
+
 import { FileText, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,7 +10,7 @@ interface TimesheetLinkProps {
 	label?: string;
 }
 
-export function TimesheetLink({ timesheetUrl, label = "View Timesheet" }: TimesheetLinkProps) {
+export function TimesheetLink({ timesheetUrl, label }: TimesheetLinkProps) {
 	const [loading, setLoading] = useState(false);
 
 	const handleClick = async (e: React.MouseEvent) => {
@@ -28,14 +30,12 @@ export function TimesheetLink({ timesheetUrl, label = "View Timesheet" }: Timesh
 				bucket = urlParts[1];
 				path = decodeURIComponent(urlParts[2]);
 			} else if (timesheetUrl.startsWith("http")) {
-				// If it's an external URL, open directly via link to avoid popup blockers
+				// If it's an external URL, open directly
 				const link = document.createElement("a");
 				link.href = timesheetUrl;
 				link.target = "_blank";
 				link.rel = "noopener noreferrer";
-				document.body.appendChild(link);
 				link.click();
-				document.body.removeChild(link);
 				return;
 			}
 
@@ -46,7 +46,7 @@ export function TimesheetLink({ timesheetUrl, label = "View Timesheet" }: Timesh
 			if (error) throw error;
 
 			if (data?.signedUrl) {
-				// Use link element to avoid popup blockers
+				// Use a link element instead of window.open to avoid popup blockers
 				const link = document.createElement("a");
 				link.href = data.signedUrl;
 				link.target = "_blank";
@@ -65,7 +65,6 @@ export function TimesheetLink({ timesheetUrl, label = "View Timesheet" }: Timesh
 
 	return (
 		<button
-			type="button"
 			onClick={handleClick}
 			disabled={loading}
 			className="mt-1 flex items-center gap-1 text-primary text-sm hover:underline disabled:opacity-50"
@@ -75,7 +74,7 @@ export function TimesheetLink({ timesheetUrl, label = "View Timesheet" }: Timesh
 			) : (
 				<FileText className="h-3 w-3" />
 			)}
-			{label}
+			{label || "View Timesheet"}
 		</button>
 	);
 }

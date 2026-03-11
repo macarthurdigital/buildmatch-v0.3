@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 import InactivityFlagged from "@/emails/InactivityFlagged";
-import { fetchWithRetry } from "@/lib/fetch-with-retry";
 import { renderEmail } from "@/emails/render";
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL =

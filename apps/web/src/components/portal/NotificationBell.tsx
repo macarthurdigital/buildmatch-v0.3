@@ -1,8 +1,7 @@
-"use client";
 import { format } from "date-fns";
 import { Bell } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,20 +82,13 @@ export default function NotificationBell() {
 		);
 	};
 
-	const normalizeNotificationLink = (link: string): string => {
-		// Rewrite legacy /subcontractor/projects/{id} links to /subcontractor/jobs/{id}
-		// so old notifications stored before the link standardisation still work correctly.
-		return link.replace(/^\/subcontractor\/projects\//, "/subcontractor/jobs/");
-	};
-
 	const handleNotificationClick = async (notification: Notification) => {
 		if (!notification.read) {
 			await markAsRead(notification.id);
 		}
 		if (notification.link) {
 			setOpen(false);
-			const resolvedLink = normalizeNotificationLink(notification.link);
-			router.push(resolvedLink as Parameters<typeof router.push>[0]);
+			router.push(notification.link);
 		}
 	};
 
@@ -112,11 +104,22 @@ export default function NotificationBell() {
 		setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
 	};
 
+	const handleOpenChange = (isOpen: boolean) => {
+		setOpen(isOpen);
+		if (isOpen && unreadCount > 0) {
+			markAllAsRead();
+		}
+	};
+
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover open={open} onOpenChange={handleOpenChange}>
 			<PopoverTrigger asChild>
-				<Button variant="ghost" size="icon" className="relative min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0">
-					<Bell className="h-5 w-5" />
+				<Button
+					variant="ghost"
+					size="icon"
+					className="relative h-12 w-12 hover:bg-white/10"
+				>
+					<Bell className="h-7 w-7 stroke-[1.5] text-white" />
 					{unreadCount > 0 && (
 						<Badge
 							className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center p-0 text-xs"

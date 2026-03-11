@@ -8,8 +8,8 @@ import PasswordReset from "@/emails/PasswordReset";
 import PasswordUpdated from "@/emails/PasswordUpdated";
 import { renderEmail } from "@/emails/render";
 import Welcome from "@/emails/Welcome";
-import { fetchWithRetry } from "@/lib/fetch-with-retry";
 import type { EmailType } from "@/lib/email-types";
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL =
@@ -24,7 +24,8 @@ const RESEND_FROM_EMAIL =
 export function getSiteUrl(): string {
 	if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
 	if (process.env.SITE_URL) return process.env.SITE_URL;
-	if (process.env.VERCEL_ENV === "preview") return "https://staging.buildmatch.au";
+	if (process.env.VERCEL_ENV === "preview")
+		return "https://staging.buildmatch.au";
 	if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
 	return "http://localhost:3001";
 }
@@ -86,7 +87,9 @@ async function buildEmailContent(
 		case "application_approved":
 			return {
 				subject,
-				html: await renderEmail(createElement(ApplicationApproved, { name, siteUrl })),
+				html: await renderEmail(
+					createElement(ApplicationApproved, { name, siteUrl }),
+				),
 			};
 		case "application_rejected":
 			return {
@@ -106,7 +109,9 @@ async function buildEmailContent(
 		case "password_updated":
 			return {
 				subject,
-				html: await renderEmail(createElement(PasswordUpdated, { name, siteUrl })),
+				html: await renderEmail(
+					createElement(PasswordUpdated, { name, siteUrl }),
+				),
 			};
 		case "admin_application_submitted":
 			if (!opts.role || !opts.applicantEmail) {
@@ -188,14 +193,31 @@ export interface SendTransactionalEmailResult {
 export async function sendTransactionalEmail(
 	params: SendTransactionalEmailParams,
 ): Promise<SendTransactionalEmailResult> {
-	console.log("[EMAIL] sendTransactionalEmail called:", { type: params.type, to: params.to, role: params.role });
+	console.log("[EMAIL] sendTransactionalEmail called:", {
+		type: params.type,
+		to: params.to,
+		role: params.role,
+	});
 
 	if (!RESEND_API_KEY) {
 		console.error("[EMAIL] RESEND_API_KEY is not set — cannot send email");
 		return { success: false, error: "Email service not configured" };
 	}
 
-	const { type, to, name, email, resetLink, confirmLink, role, subject, html, inviteLink, companyName, inviterName } = params;
+	const {
+		type,
+		to,
+		name,
+		email,
+		resetLink,
+		confirmLink,
+		role,
+		subject,
+		html,
+		inviteLink,
+		companyName,
+		inviterName,
+	} = params;
 
 	let content: { subject: string; html: string };
 	try {
@@ -210,10 +232,22 @@ export async function sendTransactionalEmail(
 			companyName,
 			inviterName,
 		});
-		console.log("[EMAIL] Email content built OK. Subject:", content.subject, "HTML length:", content.html?.length);
+		console.log(
+			"[EMAIL] Email content built OK. Subject:",
+			content.subject,
+			"HTML length:",
+			content.html?.length,
+		);
 	} catch (buildError: any) {
-		console.error("[EMAIL] buildEmailContent threw:", buildError.message, buildError);
-		return { success: false, error: `Failed to build email: ${buildError.message}` };
+		console.error(
+			"[EMAIL] buildEmailContent threw:",
+			buildError.message,
+			buildError,
+		);
+		return {
+			success: false,
+			error: `Failed to build email: ${buildError.message}`,
+		};
 	}
 
 	const payload = {
@@ -222,7 +256,12 @@ export async function sendTransactionalEmail(
 		subject: content.subject,
 		html: content.html,
 	};
-	console.log("[EMAIL] Sending via Resend API. From:", RESEND_FROM_EMAIL, "To:", to);
+	console.log(
+		"[EMAIL] Sending via Resend API. From:",
+		RESEND_FROM_EMAIL,
+		"To:",
+		to,
+	);
 
 	try {
 		const res = await fetchWithRetry("https://api.resend.com/emails", {
@@ -244,7 +283,14 @@ export async function sendTransactionalEmail(
 		console.log("[EMAIL] Resend API success. Email ID:", data?.id);
 		return { success: true, data: data?.id ? { id: data.id } : undefined };
 	} catch (fetchError: any) {
-		console.error("[EMAIL] Resend API fetch threw:", fetchError.message, fetchError);
-		return { success: false, error: `Resend fetch error: ${fetchError.message}` };
+		console.error(
+			"[EMAIL] Resend API fetch threw:",
+			fetchError.message,
+			fetchError,
+		);
+		return {
+			success: false,
+			error: `Resend fetch error: ${fetchError.message}`,
+		};
 	}
 }

@@ -1,3 +1,4 @@
+"use client";
 import { format } from "date-fns";
 import {
 	Check,
@@ -119,94 +120,97 @@ export default function MessageList({
 	});
 
 	return (
-		<ScrollArea className="flex-1">
-			<div className="p-4">
-				<div className="space-y-6">
-					{groupedMessages.map((group) => (
-						<div key={group.date}>
-							<div className="mb-4 flex justify-center">
-								<span className="rounded-full bg-muted px-3 py-1 text-muted-foreground text-xs font-medium">
-									{format(new Date(group.date), "EEEE, MMMM d, yyyy")}
-								</span>
-							</div>
-							<div className="space-y-3">
-								{group.messages.map((msg) => {
-									const isOwn = msg.sender_id === currentUserId;
-									const hasAttachments =
-										msg.attachments && msg.attachments.length > 0;
+		<ScrollArea className="flex-1 p-4">
+			<div className="space-y-4">
+				{groupedMessages.map((group) => (
+					<div key={group.date}>
+						<div className="mb-4 flex justify-center">
+							<span className="rounded bg-muted px-2 py-1 text-muted-foreground text-xs">
+								{format(new Date(group.date), "EEEE, MMMM d, yyyy")}
+							</span>
+						</div>
+						<div className="space-y-2">
+							{group.messages.map((msg) => {
+								const isOwn = msg.sender_id === currentUserId;
+								const hasAttachments =
+									msg.attachments && msg.attachments.length > 0;
 
-									return (
+								return (
+									<div
+										key={msg.id}
+										className={cn(
+											"flex",
+											isOwn ? "justify-end" : "justify-start",
+										)}
+									>
 										<div
-											key={msg.id}
 											className={cn(
-												"flex",
-												isOwn ? "justify-end" : "justify-start",
+												"max-w-[75%] rounded-lg px-4 py-2",
+												isOwn
+													? "bg-primary text-primary-foreground"
+													: "bg-muted text-foreground",
 											)}
 										>
+											{!isOwn && msg.sender_name && (
+												<p className="mb-1 font-medium text-muted-foreground text-xs">
+													{msg.sender_name}
+												</p>
+											)}
+											{msg.content && (
+												<p className="wrap-break-word whitespace-pre-wrap">
+													{msg.content}
+												</p>
+											)}
+
+											{hasAttachments && (
+												<div className="space-y-1">
+													{msg.attachments!.map((url, i) => (
+														<AttachmentPreview key={i} url={url} />
+													))}
+												</div>
+											)}
+
 											<div
 												className={cn(
-													"max-w-[75%] rounded-2xl px-4 py-2.5 shadow-sm",
-													isOwn
-														? "bg-primary text-primary-foreground"
-														: "bg-muted text-foreground",
+													"mt-1 flex items-center gap-1",
+													isOwn ? "justify-end" : "",
 												)}
 											>
-												{msg.content && (
-													<p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-														{msg.content}
-													</p>
-												)}
-
-												{hasAttachments && (
-													<div className="mt-2 space-y-2">
-														{msg.attachments!.map((url, i) => (
-															<AttachmentPreview key={i} url={url} />
-														))}
-													</div>
-												)}
-
-												<div
+												<span
 													className={cn(
-														"mt-1.5 flex items-center gap-1.5",
-														isOwn ? "justify-end" : "justify-start",
+														"text-xs",
+														isOwn
+															? "text-primary-foreground/70"
+															: "text-muted-foreground",
 													)}
 												>
-													<span
-														className={cn(
-															"text-xs",
-															isOwn
-																? "text-primary-foreground/70"
-																: "text-muted-foreground",
-														)}
-													>
-														{format(new Date(msg.created_at), "h:mm a")}
-													</span>
-													{isOwn &&
-														(msg.read_at ? (
-															<CheckCheck
-																className={cn(
-																	"h-3 w-3",
-																	"text-primary-foreground/70",
-																)}
-															/>
-														) : (
-															<Check
-																className={cn(
-																	"h-3 w-3",
-																	"text-primary-foreground/70",
-																)}
-															/>
-														))}
-												</div>
+													{format(new Date(msg.created_at), "h:mm a")}
+												</span>
+												{isOwn &&
+													(msg.read_at ? (
+														<CheckCheck
+															className={cn(
+																"h-3 w-3",
+																"text-primary-foreground/70",
+															)}
+														/>
+													) : (
+														<Check
+															className={cn(
+																"h-3 w-3",
+																"text-primary-foreground/70",
+															)}
+														/>
+													))}
 											</div>
 										</div>
-									);
-								})}
-							</div>
+									</div>
+								);
+							})}
 						</div>
-					))}
-					<div ref={bottomRef} />
-				</div>
+					</div>
+				))}
+				<div ref={bottomRef} />
 			</div>
 		</ScrollArea>
 	);

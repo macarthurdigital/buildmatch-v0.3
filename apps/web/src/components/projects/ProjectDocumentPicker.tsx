@@ -1,15 +1,16 @@
 "use client";
 
-import { Calendar, FileText, Image } from "lucide-react";
+import { Calendar, FileText, FolderOpen, Image } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import type { ProjectDocument } from "@/lib/projectTypes";
-
-const typeConfig = {
-	plan: { label: "Plans", icon: FileText },
-	schedule: { label: "Schedules", icon: Calendar },
-	photo: { label: "Photos", icon: Image },
-} as const;
 
 interface ProjectDocumentPickerProps {
 	plans: ProjectDocument[];
@@ -19,6 +20,18 @@ interface ProjectDocumentPickerProps {
 	onToggle: (docId: string) => void;
 }
 
+const typeIcons: Record<string, typeof FileText> = {
+	plan: FileText,
+	schedule: Calendar,
+	photo: Image,
+};
+
+const typeLabels: Record<string, string> = {
+	plan: "Plan",
+	schedule: "Schedule",
+	photo: "Photo",
+};
+
 export default function ProjectDocumentPicker({
 	plans,
 	schedules,
@@ -26,50 +39,54 @@ export default function ProjectDocumentPicker({
 	selectedDocIds,
 	onToggle,
 }: ProjectDocumentPickerProps) {
-	const groups: { type: "plan" | "schedule" | "photo"; docs: ProjectDocument[] }[] = [
-		{ type: "plan", docs: plans },
-		{ type: "schedule", docs: schedules },
-		{ type: "photo", docs: photos },
+	const allDocs = [
+		...plans.map((d) => ({ ...d, type: "plan" as const })),
+		...schedules.map((d) => ({ ...d, type: "schedule" as const })),
+		...photos.map((d) => ({ ...d, type: "photo" as const })),
 	];
 
+	if (allDocs.length === 0) return null;
+
 	return (
-		<div className="space-y-4 rounded-lg border p-4">
-			<Label className="text-base font-medium">Attach project documents to this job</Label>
-			<p className="text-muted-foreground text-sm">
-				Select plans, schedules, or photos to share with bidders on this job.
-			</p>
-			<div className="space-y-4">
-				{groups.map(({ type, docs }) => {
-					if (docs.length === 0) return null;
-					const config = typeConfig[type];
-					const Icon = config.icon;
-					return (
-						<div key={type} className="space-y-2">
-							<div className="flex items-center gap-2 font-medium text-sm">
-								<Icon className="h-4 w-4 text-muted-foreground" />
-								{config.label}
-							</div>
-							<ul className="space-y-2 pl-6">
-								{docs.map((doc) => (
-									<li key={doc.id} className="flex items-center gap-3">
-										<Checkbox
-											id={`doc-${doc.id}`}
-											checked={selectedDocIds.has(doc.id)}
-											onCheckedChange={() => onToggle(doc.id)}
-										/>
-										<Label
-											htmlFor={`doc-${doc.id}`}
-											className="cursor-pointer font-normal text-sm"
-										>
-											{doc.name}
-										</Label>
-									</li>
-								))}
-							</ul>
-						</div>
-					);
-				})}
-			</div>
-		</div>
+		<Card>
+			<CardHeader className="pb-3">
+				<CardTitle className="flex items-center gap-2 text-base">
+					<FolderOpen className="h-4 w-4" />
+					Attach Project Documents
+				</CardTitle>
+				<CardDescription className="text-xs">
+					Select documents from this project to make available in the job
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				<div className="max-h-48 space-y-1.5 overflow-y-auto">
+					{allDocs.map((doc) => {
+						const Icon = typeIcons[doc.type] || FileText;
+						return (
+							<label
+								key={doc.id}
+								className="flex cursor-pointer items-center gap-3 rounded-lg border p-2 transition-colors hover:bg-muted/50"
+							>
+								<Checkbox
+									checked={selectedDocIds.has(doc.id)}
+									onCheckedChange={() => onToggle(doc.id)}
+								/>
+								<Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+								<span className="flex-1 truncate text-sm">{doc.name}</span>
+								<Badge variant="outline" className="shrink-0 text-xs">
+									{typeLabels[doc.type]}
+								</Badge>
+							</label>
+						);
+					})}
+				</div>
+				{selectedDocIds.size > 0 && (
+					<p className="mt-2 text-muted-foreground text-xs">
+						{selectedDocIds.size} document{selectedDocIds.size !== 1 ? "s" : ""}{" "}
+						will be attached to this job
+					</p>
+				)}
+			</CardContent>
+		</Card>
 	);
 }

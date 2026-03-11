@@ -3,8 +3,7 @@ import { getSiteUrl, sendTransactionalEmail } from "@/lib/email-server";
 import { createProfileServer } from "@/lib/profile";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-const ADMIN_EMAIL =
-	process.env.ADMIN_EMAIL || "contact@buildmatch.au";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "contact@buildmatch.au";
 
 export async function POST(req: NextRequest) {
 	console.log("[API:SIGNUP] POST /api/auth/signup called");
@@ -53,19 +52,34 @@ export async function POST(req: NextRequest) {
 		const siteUrl = getSiteUrl().replace(/\/$/, "");
 		const redirectTo = `${siteUrl}/auth/callback`;
 
-		console.log("[API:SIGNUP] Step 1 - generateLink for:", email, "role:", role, "redirectTo:", redirectTo);
-		const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
-			type: "signup",
+		console.log(
+			"[API:SIGNUP] Step 1 - generateLink for:",
 			email,
-			password,
-			options: { redirectTo },
-		});
+			"role:",
+			role,
+			"redirectTo:",
+			redirectTo,
+		);
+		const { data: linkData, error: linkError } =
+			await admin.auth.admin.generateLink({
+				type: "signup",
+				email,
+				password,
+				options: { redirectTo },
+			});
 
 		if (linkError || !linkData?.properties?.action_link) {
-			console.error("[API:SIGNUP] generateLink error:", linkError?.message, linkError);
+			console.error(
+				"[API:SIGNUP] generateLink error:",
+				linkError?.message,
+				linkError,
+			);
 			// Return a user-safe message; duplicate emails will also land here
 			return NextResponse.json(
-				{ success: false, error: "This email may already be registered. Please try logging in." },
+				{
+					success: false,
+					error: "This email may already be registered. Please try logging in.",
+				},
 				{ status: 400 },
 			);
 		}
@@ -101,7 +115,10 @@ export async function POST(req: NextRequest) {
 		if (!confirmResult.success) {
 			console.error("[API:SIGNUP] Confirm email failed:", confirmResult.error);
 		} else {
-			console.log("[API:SIGNUP] Step 3 OK - Confirm email sent:", confirmResult.data?.id);
+			console.log(
+				"[API:SIGNUP] Step 3 OK - Confirm email sent:",
+				confirmResult.data?.id,
+			);
 		}
 
 		// Notify admin of the new application
@@ -114,7 +131,10 @@ export async function POST(req: NextRequest) {
 			role: role as "builder" | "subcontractor",
 		});
 		if (!adminResult.success) {
-			console.error("[API:SIGNUP] Admin notification failed:", adminResult.error);
+			console.error(
+				"[API:SIGNUP] Admin notification failed:",
+				adminResult.error,
+			);
 		} else {
 			console.log("[API:SIGNUP] Step 4 OK - Admin notified");
 		}

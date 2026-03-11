@@ -11,8 +11,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { buildTimesheetExportPdf } from "@/lib/timesheet-export/build-timesheet-export-pdf";
-import type { TimesheetExportAttachment, TimesheetExportLog } from "@/lib/timesheet-export/types";
 import { getStoragePathFromValue } from "@/lib/timesheet-export/resolve-storage-path";
+import type {
+	TimesheetExportAttachment,
+	TimesheetExportLog,
+} from "@/lib/timesheet-export/types";
 
 const SWMS_BUCKET = "swms-documents";
 const EXPORT_BUCKET = "project-invoices";
@@ -20,7 +23,7 @@ const SIGNED_URL_EXPIRY_SEC = 3600;
 
 export async function POST(
 	req: NextRequest,
-	{ params }: { params: Promise<{ id: string }> }
+	{ params }: { params: Promise<{ id: string }> },
 ) {
 	try {
 		const { profile, admin } = await getAuthenticatedUser(req, {
@@ -37,16 +40,21 @@ export async function POST(
 
 		const fromDate = dateFrom ? new Date(dateFrom) : null;
 		const toDate = dateTo ? new Date(dateTo) : null;
-		if (!fromDate || !toDate || Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime())) {
+		if (
+			!fromDate ||
+			!toDate ||
+			Number.isNaN(fromDate.getTime()) ||
+			Number.isNaN(toDate.getTime())
+		) {
 			return NextResponse.json(
 				{ error: "Valid dateFrom and dateTo (ISO date strings) required" },
-				{ status: 400 }
+				{ status: 400 },
 			);
 		}
 		if (fromDate > toDate) {
 			return NextResponse.json(
 				{ error: "dateFrom must be before or equal to dateTo" },
-				{ status: 400 }
+				{ status: 400 },
 			);
 		}
 
@@ -70,7 +78,7 @@ export async function POST(
 		if (!projectId) {
 			return NextResponse.json(
 				{ error: "Job is not linked to a project" },
-				{ status: 400 }
+				{ status: 400 },
 			);
 		}
 
@@ -86,13 +94,13 @@ export async function POST(
 			console.error("[timesheet-export] time_logs fetch:", logsError);
 			return NextResponse.json(
 				{ error: "Failed to load timesheets" },
-				{ status: 500 }
+				{ status: 500 },
 			);
 		}
 		if (!logs || logs.length === 0) {
 			return NextResponse.json(
 				{ error: "No time logs in the selected date range" },
-				{ status: 400 }
+				{ status: 400 },
 			);
 		}
 
@@ -102,12 +110,16 @@ export async function POST(
 			attachments?: string[] | null;
 		}>) {
 			if (log.timesheet_url) {
-				const { bucket, path } = getStoragePathFromValue(log.timesheet_url, SWMS_BUCKET);
+				const { bucket, path } = getStoragePathFromValue(
+					log.timesheet_url,
+					SWMS_BUCKET,
+				);
 				if (path) {
 					const { data: signed } = await admin.storage
 						.from(bucket)
 						.createSignedUrl(path, SIGNED_URL_EXPIRY_SEC);
-					if (signed?.signedUrl) attachmentUrls.push({ url: signed.signedUrl, label: "Timesheet" });
+					if (signed?.signedUrl)
+						attachmentUrls.push({ url: signed.signedUrl, label: "Timesheet" });
 				}
 			}
 			const atts = Array.isArray(log.attachments) ? log.attachments : [];
@@ -117,22 +129,35 @@ export async function POST(
 					const { data: signed } = await admin.storage
 						.from(bucket)
 						.createSignedUrl(path, SIGNED_URL_EXPIRY_SEC);
-					if (signed?.signedUrl) attachmentUrls.push({ url: signed.signedUrl, label: `Receipt ${i + 1}` });
+					if (signed?.signedUrl)
+						attachmentUrls.push({
+							url: signed.signedUrl,
+							label: `Receipt ${i + 1}`,
+						});
 				}
 			}
 		}
 
-		const timeLogs: TimesheetExportLog[] = logs.map((l: Record<string, unknown>) => ({
-			work_date: String(l.work_date),
-			description: l.description != null ? String(l.description) : null,
-			hours_worked: Number(l.hours_worked) || 0,
-			workers_count: l.workers_count != null ? Number(l.workers_count) : undefined,
-			total_amount: l.total_amount != null ? Number(l.total_amount) : null,
-			worker_details: Array.isArray(l.worker_details) ? (l.worker_details as TimesheetExportLog["worker_details"]) : null,
-			material_items: Array.isArray(l.material_items) ? (l.material_items as TimesheetExportLog["material_items"]) : null,
-			materials_margin_applied:
-				l.materials_margin_applied != null ? Number(l.materials_margin_applied) : null,
-		}));
+		const timeLogs: TimesheetExportLog[] = logs.map(
+			(l: Record<string, unknown>) => ({
+				work_date: String(l.work_date),
+				description: l.description != null ? String(l.description) : null,
+				hours_worked: Number(l.hours_worked) || 0,
+				workers_count:
+					l.workers_count != null ? Number(l.workers_count) : undefined,
+				total_amount: l.total_amount != null ? Number(l.total_amount) : null,
+				worker_details: Array.isArray(l.worker_details)
+					? (l.worker_details as TimesheetExportLog["worker_details"])
+					: null,
+				material_items: Array.isArray(l.material_items)
+					? (l.material_items as TimesheetExportLog["material_items"])
+					: null,
+				materials_margin_applied:
+					l.materials_margin_applied != null
+						? Number(l.materials_margin_applied)
+						: null,
+			}),
+		);
 
 		const pdfBytes = await buildTimesheetExportPdf({
 			title: `Timesheet – ${job.title}`,
@@ -153,7 +178,7 @@ export async function POST(
 			console.error("[timesheet-export] upload:", uploadError);
 			return NextResponse.json(
 				{ error: "Failed to save export" },
-				{ status: 500 }
+				{ status: 500 },
 			);
 		}
 
@@ -164,7 +189,7 @@ export async function POST(
 		if (urlError) {
 			return NextResponse.json(
 				{ error: "Failed to create download link" },
-				{ status: 500 }
+				{ status: 500 },
 			);
 		}
 
@@ -180,8 +205,11 @@ export async function POST(
 		}
 		console.error("[timesheet-export]", err);
 		return NextResponse.json(
-			{ error: "Failed to generate timesheet export", details: err instanceof Error ? err.message : "" },
-			{ status: 500 }
+			{
+				error: "Failed to generate timesheet export",
+				details: err instanceof Error ? err.message : "",
+			},
+			{ status: 500 },
 		);
 	}
 }

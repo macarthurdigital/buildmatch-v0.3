@@ -4,9 +4,12 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { generateRefundReceiptPdf } from "./generate-refund-receipt-pdf";
+import type {
+	ContractPdfBuilder,
+	ContractPdfSubcontractor,
+} from "@/lib/contract-pdf-types";
 import { ensureDepotFileForJob } from "./depot";
-import type { ContractPdfBuilder, ContractPdfSubcontractor } from "@/lib/contract-pdf-types";
+import { generateRefundReceiptPdf } from "./generate-refund-receipt-pdf";
 
 const BUCKET = "job-depot-files";
 const FOLDER_NAME = "Invoices & Payments";
@@ -18,7 +21,7 @@ const FOLDER_NAME = "Invoices & Payments";
  */
 export async function ensureStripeRefundInDepot(
 	admin: SupabaseClient,
-	stripeRefundId: string
+	stripeRefundId: string,
 ): Promise<void> {
 	const { data: refundRow, error: refundError } = await admin
 		.from("refunds")
@@ -27,7 +30,10 @@ export async function ensureStripeRefundInDepot(
 		.maybeSingle();
 
 	if (refundError || !refundRow) {
-		console.warn("[ensureStripeRefundInDepot] Refund not found:", stripeRefundId);
+		console.warn(
+			"[ensureStripeRefundInDepot] Refund not found:",
+			stripeRefundId,
+		);
 		return;
 	}
 
@@ -38,7 +44,10 @@ export async function ensureStripeRefundInDepot(
 		.maybeSingle();
 
 	if (piError || !piRow) {
-		console.warn("[ensureStripeRefundInDepot] Payment intent not found for refund:", refundRow.payment_intent_id);
+		console.warn(
+			"[ensureStripeRefundInDepot] Payment intent not found for refund:",
+			refundRow.payment_intent_id,
+		);
 		return;
 	}
 
@@ -72,7 +81,9 @@ export async function ensureStripeRefundInDepot(
 
 	const { data: builder } = await admin
 		.from("profiles")
-		.select("id, full_name, company_name, email, phone, abn, builder_license_number")
+		.select(
+			"id, full_name, company_name, email, phone, abn, builder_license_number",
+		)
 		.eq("id", job.builder_id)
 		.single();
 
@@ -113,13 +124,17 @@ export async function ensureStripeRefundInDepot(
 	});
 
 	const path = `stripe-refunds/${piRow.job_id}/${refundRow.id}.pdf`;
-	const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, pdfBytes, {
-		contentType: "application/pdf",
-		upsert: true,
-	});
+	const { error: uploadError } = await admin.storage
+		.from(BUCKET)
+		.upload(path, pdfBytes, {
+			contentType: "application/pdf",
+			upsert: true,
+		});
 
 	if (uploadError) {
-		throw new Error(`Failed to upload refund receipt PDF: ${uploadError.message}`);
+		throw new Error(
+			`Failed to upload refund receipt PDF: ${uploadError.message}`,
+		);
 	}
 
 	const { data: urlData } = admin.storage.from(BUCKET).getPublicUrl(path);

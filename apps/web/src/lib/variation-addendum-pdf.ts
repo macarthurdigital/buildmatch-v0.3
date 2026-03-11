@@ -1,7 +1,13 @@
 import "server-only";
 
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type RGB } from "pdf-lib";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+	PDFDocument,
+	type PDFFont,
+	type RGB,
+	rgb,
+	StandardFonts,
+} from "pdf-lib";
 
 const BUCKET_NAME = "contract-documents";
 const PAGE_WIDTH = 595.28;
@@ -67,7 +73,7 @@ export async function generateVariationAddendum({
 			const idx = (approvedForLabel || []).findIndex(
 				(v: { id: string }) => v.id === variationId,
 			);
-			const num = idx >= 0 ? idx + 1 : (approvedForLabel?.length || 1);
+			const num = idx >= 0 ? idx + 1 : approvedForLabel?.length || 1;
 			const addendumLabel = `Contract Addendum ${String(num).padStart(2, "0")}`;
 
 			return {
@@ -124,7 +130,9 @@ export async function generateVariationAddendum({
 			(v: { id: string }) => v.id === variationId,
 		);
 		const addendumNumber =
-			variationIndex >= 0 ? variationIndex + 1 : (approvedVariations?.length || 1);
+			variationIndex >= 0
+				? variationIndex + 1
+				: approvedVariations?.length || 1;
 		const addendumLabel = `Contract Addendum ${String(addendumNumber).padStart(2, "0")}`;
 
 		const { data: originalContract } = await admin
@@ -222,7 +230,14 @@ export async function generateVariationAddendum({
 					height: 30,
 					color: accentColor,
 				});
-				drawText(`${addendumLabel} — ${contractId}`, MARGIN, PAGE_HEIGHT - 20, 8, helvetica, white);
+				drawText(
+					`${addendumLabel} — ${contractId}`,
+					MARGIN,
+					PAGE_HEIGHT - 20,
+					8,
+					helvetica,
+					white,
+				);
 				y = PAGE_HEIGHT - 50;
 			}
 		}
@@ -313,7 +328,13 @@ export async function generateVariationAddendum({
 				helvetica,
 				grayColor,
 			);
-			page.drawRectangle({ x: 0, y: 0, width: PAGE_WIDTH, height: 6, color: accentColor });
+			page.drawRectangle({
+				x: 0,
+				y: 0,
+				width: PAGE_WIDTH,
+				height: 6,
+				color: accentColor,
+			});
 		}
 
 		const fmt = (v: number) =>
@@ -370,11 +391,25 @@ export async function generateVariationAddendum({
 		const rightX = PAGE_WIDTH - MARGIN;
 		const bmText = "BuildMatch — Platform Verified";
 		const bmWidth = helveticaBold.widthOfTextAtSize(bmText, 9);
-		drawText(bmText, rightX - bmWidth, PAGE_HEIGHT - 30, 9, helveticaBold, white);
+		drawText(
+			bmText,
+			rightX - bmWidth,
+			PAGE_HEIGHT - 30,
+			9,
+			helveticaBold,
+			white,
+		);
 
 		const refLine1 = `Contract: ${contractId}`;
 		const refW1 = helvetica.widthOfTextAtSize(refLine1, 7.5);
-		drawText(refLine1, rightX - refW1, PAGE_HEIGHT - 44, 7.5, helvetica, rgb(0.85, 1, 0.93));
+		drawText(
+			refLine1,
+			rightX - refW1,
+			PAGE_HEIGHT - 44,
+			7.5,
+			helvetica,
+			rgb(0.85, 1, 0.93),
+		);
 
 		const approvedDate = variation.reviewed_at
 			? new Date(variation.reviewed_at).toLocaleString("en-AU", {
@@ -389,7 +424,14 @@ export async function generateVariationAddendum({
 				});
 		const refLine2 = `Executed: ${approvedDate} AEST`;
 		const refW2 = helvetica.widthOfTextAtSize(refLine2, 7.5);
-		drawText(refLine2, rightX - refW2, PAGE_HEIGHT - 56, 7.5, helvetica, rgb(0.85, 1, 0.93));
+		drawText(
+			refLine2,
+			rightX - refW2,
+			PAGE_HEIGHT - 56,
+			7.5,
+			helvetica,
+			rgb(0.85, 1, 0.93),
+		);
 
 		y = PAGE_HEIGHT - 100;
 
@@ -397,7 +439,14 @@ export async function generateVariationAddendum({
 		const titleLines = wrapText(docTitle, contentWidth, 14, helveticaBold);
 		for (const line of titleLines) {
 			const tw = helveticaBold.widthOfTextAtSize(line, 14);
-			drawText(line, MARGIN + (contentWidth - tw) / 2, y, 14, helveticaBold, darkColor);
+			drawText(
+				line,
+				MARGIN + (contentWidth - tw) / 2,
+				y,
+				14,
+				helveticaBold,
+				darkColor,
+			);
 			y -= 18;
 		}
 		y -= 4;
@@ -406,13 +455,27 @@ export async function generateVariationAddendum({
 		const plLines = wrapText(projectLine, contentWidth, 10, helvetica);
 		for (const line of plLines) {
 			const tw = helvetica.widthOfTextAtSize(line, 10);
-			drawText(line, MARGIN + (contentWidth - tw) / 2, y, 10, helvetica, grayColor);
+			drawText(
+				line,
+				MARGIN + (contentWidth - tw) / 2,
+				y,
+				10,
+				helvetica,
+				grayColor,
+			);
 			y -= 14;
 		}
 
 		const executedLine = `Created after both parties approved via the BuildMatch Platform on ${approvedDate} AEST`;
 		const elW = helvetica.widthOfTextAtSize(executedLine, 9);
-		drawText(executedLine, MARGIN + (contentWidth - elW) / 2, y, 9, helvetica, grayColor);
+		drawText(
+			executedLine,
+			MARGIN + (contentWidth - elW) / 2,
+			y,
+			9,
+			helvetica,
+			grayColor,
+		);
 		y -= 22;
 
 		page.drawRectangle({
@@ -451,7 +514,14 @@ export async function generateVariationAddendum({
 				darkColor,
 			);
 			if (builder.abn) {
-				drawText(`ABN: ${builder.abn}`, MARGIN + 320, y, 8, helvetica, grayColor);
+				drawText(
+					`ABN: ${builder.abn}`,
+					MARGIN + 320,
+					y,
+					8,
+					helvetica,
+					grayColor,
+				);
 			}
 			y -= 14;
 		}
@@ -484,7 +554,11 @@ export async function generateVariationAddendum({
 		};
 
 		const detailRows: [string, string][] = [
-			["Type:", variationTypeLabels[variation.variation_type] || variation.variation_type],
+			[
+				"Type:",
+				variationTypeLabels[variation.variation_type] ||
+					variation.variation_type,
+			],
 			["Title:", variation.title],
 			[
 				"Requested By:",
@@ -604,9 +678,23 @@ export async function generateVariationAddendum({
 			drawText(fmt(row.data.net), col2X + 8, y - 8, 9, helvetica, valueColor);
 			if (subGstRegistered) {
 				drawText(fmt(row.data.gst), col3X + 8, y - 8, 9, helvetica, valueColor);
-				drawText(fmt(row.data.gross), col4X + 8, y - 8, 9, helvetica, valueColor);
+				drawText(
+					fmt(row.data.gross),
+					col4X + 8,
+					y - 8,
+					9,
+					helvetica,
+					valueColor,
+				);
 			} else {
-				drawText(fmt(row.data.gross), col3X + 8, y - 8, 9, helvetica, valueColor);
+				drawText(
+					fmt(row.data.gross),
+					col3X + 8,
+					y - 8,
+					9,
+					helvetica,
+					valueColor,
+				);
 			}
 			y -= rowH;
 		}
@@ -618,13 +706,48 @@ export async function generateVariationAddendum({
 			height: rowH,
 			color: accentColor,
 		});
-		drawText("New Adjusted Contract Value:", tableX + 8, y - 8, 10, helveticaBold, white);
-		drawText(fmt(newAdjustedGst.net), col2X + 8, y - 8, 9, helveticaBold, white);
+		drawText(
+			"New Adjusted Contract Value:",
+			tableX + 8,
+			y - 8,
+			10,
+			helveticaBold,
+			white,
+		);
+		drawText(
+			fmt(newAdjustedGst.net),
+			col2X + 8,
+			y - 8,
+			9,
+			helveticaBold,
+			white,
+		);
 		if (subGstRegistered) {
-			drawText(fmt(newAdjustedGst.gst), col3X + 8, y - 8, 9, helveticaBold, white);
-			drawText(fmt(newAdjustedGst.gross), col4X + 8, y - 8, 10, helveticaBold, white);
+			drawText(
+				fmt(newAdjustedGst.gst),
+				col3X + 8,
+				y - 8,
+				9,
+				helveticaBold,
+				white,
+			);
+			drawText(
+				fmt(newAdjustedGst.gross),
+				col4X + 8,
+				y - 8,
+				10,
+				helveticaBold,
+				white,
+			);
 		} else {
-			drawText(fmt(newAdjustedGst.gross), col3X + 8, y - 8, 10, helveticaBold, white);
+			drawText(
+				fmt(newAdjustedGst.gross),
+				col3X + 8,
+				y - 8,
+				10,
+				helveticaBold,
+				white,
+			);
 		}
 		y -= rowH + 4;
 
@@ -702,11 +825,14 @@ export async function generateVariationAddendum({
 			(variation.requester as any)?.company_name ||
 			(variation.requester as any)?.full_name ||
 			"—";
-		const proposedDate = new Date(variation.created_at).toLocaleString("en-AU", {
-			dateStyle: "medium",
-			timeStyle: "short",
-			timeZone: "Australia/Sydney",
-		});
+		const proposedDate = new Date(variation.created_at).toLocaleString(
+			"en-AU",
+			{
+				dateStyle: "medium",
+				timeStyle: "short",
+				timeZone: "Australia/Sydney",
+			},
+		);
 		drawText(
 			"Proposed & Signed By:",
 			MARGIN + 8,
@@ -716,9 +842,23 @@ export async function generateVariationAddendum({
 			grayColor,
 		);
 		drawText(proposerName, MARGIN + 90, y + 30, 8, helvetica, darkColor);
-		drawText(`Date: ${proposedDate} AEST`, MARGIN + 280, y + 30, 8, helvetica, grayColor);
+		drawText(
+			`Date: ${proposedDate} AEST`,
+			MARGIN + 280,
+			y + 30,
+			8,
+			helvetica,
+			grayColor,
+		);
 		if (variation.proposer_ip_address) {
-			drawText(`IP: ${variation.proposer_ip_address}`, MARGIN + 420, y + 30, 7, helvetica, grayColor);
+			drawText(
+				`IP: ${variation.proposer_ip_address}`,
+				MARGIN + 420,
+				y + 30,
+				7,
+				helvetica,
+				grayColor,
+			);
 		}
 
 		const acceptorName =
@@ -732,9 +872,23 @@ export async function generateVariationAddendum({
 			grayColor,
 		);
 		drawText(acceptorName, MARGIN + 90, y + 16, 8, helvetica, darkColor);
-		drawText(`Date: ${approvedDate} AEST`, MARGIN + 280, y + 16, 8, helvetica, grayColor);
+		drawText(
+			`Date: ${approvedDate} AEST`,
+			MARGIN + 280,
+			y + 16,
+			8,
+			helvetica,
+			grayColor,
+		);
 		if (variation.acceptor_ip_address) {
-			drawText(`IP: ${variation.acceptor_ip_address}`, MARGIN + 420, y + 16, 7, helvetica, grayColor);
+			drawText(
+				`IP: ${variation.acceptor_ip_address}`,
+				MARGIN + 420,
+				y + 16,
+				7,
+				helvetica,
+				grayColor,
+			);
 		}
 		y -= 60;
 
@@ -742,11 +896,16 @@ export async function generateVariationAddendum({
 		const pdfBytes = await pdfDoc.save();
 
 		const { data: buckets } = await admin.storage.listBuckets();
-		const bucketExists = buckets?.some((b: { id: string }) => b.id === BUCKET_NAME);
+		const bucketExists = buckets?.some(
+			(b: { id: string }) => b.id === BUCKET_NAME,
+		);
 		if (!bucketExists) {
-			const { error: createErr } = await admin.storage.createBucket(BUCKET_NAME, {
-				public: true,
-			});
+			const { error: createErr } = await admin.storage.createBucket(
+				BUCKET_NAME,
+				{
+					public: true,
+				},
+			);
 			if (createErr && !String(createErr.message).includes("already exists")) {
 				throw new Error(`Bucket creation failed: ${createErr.message}`);
 			}

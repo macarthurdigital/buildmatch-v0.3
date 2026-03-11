@@ -1,8 +1,8 @@
 import {
-	Building,
 	Calendar,
 	FileText,
-	FileUp,
+	FolderOpen,
+	HardHat,
 	Receipt,
 	Shield,
 	Users,
@@ -11,19 +11,19 @@ import {
 const forBuilders = [
 	{
 		icon: FileText,
-		text: "Post a job in minutes, receive quotes from vetted trades, and compare by price, rating, and track record - all in one place.",
+		text: "Post a job in minutes, receive quotes from vetted trades, and compare by price, rating, and track record — all in one place.",
 	},
 	{
 		icon: Receipt,
-		text: "Consolidate subcontractor invoices into branded client invoices with custom margins and GST - download or send as PDF bundles.",
+		text: "Consolidate subcontractor invoices into branded client invoices with custom margins and GST — download or send as PDF bundles.",
 	},
 	{
 		icon: Calendar,
-		text: "Built-in calendar with site diary - log weather, attendance, and daily progress. Share entries with your team instantly.",
+		text: "Built-in calendar with site diary — log weather, attendance, and daily progress. Share entries with your team instantly.",
 	},
 	{
-		icon: FileUp,
-		text: "Upload plans and schedules with built-in version control - new revisions automatically supersede old ones across every linked job and notify your subbies instantly.",
+		icon: FolderOpen,
+		text: "Upload plans and schedules with built-in version control — new revisions automatically supersede old ones across every linked job and notify your subbies instantly.",
 	},
 	{
 		icon: Users,
@@ -34,19 +34,19 @@ const forBuilders = [
 const forSubbies = [
 	{
 		icon: Receipt,
-		text: "Get paid on time, every time - payments are secured the moment your quote is accepted.",
+		text: "Get paid on time, every time — payments are secured the moment your quote is accepted.",
 	},
 	{
 		icon: FileText,
-		text: "Submit detailed quotes - fixed price or hourly, with milestones, inclusions, and exclusions. Log hours and track approvals from your phone.",
+		text: "Submit detailed quotes — fixed price or hourly, with milestones, inclusions, and exclusions. Log hours and track approvals from your phone.",
 	},
 	{
 		icon: Calendar,
-		text: "Manage your schedule, upcoming jobs, site visits, and deadlines - all in one shared calendar.",
+		text: "Manage your schedule, upcoming jobs, site visits, and deadlines — all in one shared calendar.",
 	},
 	{
-		icon: Building,
-		text: "Build a reputation that opens doors. Top performers rise to the top - we protect the network.",
+		icon: HardHat,
+		text: "Build a reputation that opens doors. Top performers rise to the top — we protect the network.",
 	},
 	{
 		icon: Shield,
@@ -63,14 +63,18 @@ export function Problems() {
 					<div className="rounded-2xl border border-border bg-muted/50 p-6 sm:rounded-3xl sm:p-8 lg:p-10">
 						<div className="mb-4 flex flex-wrap items-center gap-2 sm:mb-6 sm:gap-3">
 							<span className="inline-block rounded-full bg-foreground px-3 py-1 font-semibold text-background text-xs uppercase tracking-wider">
-								FOR BUILDERS
+								For Builders
 							</span>
 							<span className="inline-block rounded-full bg-accent px-3 py-1 font-semibold text-accent-foreground text-xs uppercase tracking-wider">
-								VETTED & REFERRED
+								Vetted & Referred
 							</span>
 						</div>
 						<h2 className="mb-6 font-bold text-foreground text-xl sm:mb-8 sm:text-2xl md:text-3xl">
-							No more chasing. No more uncertainty. Just reliable trades, on demand.
+							No more chasing. No more uncertainty.
+							<br />
+							<span className="font-normal text-muted-foreground">
+								Just reliable trades, on demand.
+							</span>
 						</h2>
 
 						<ul className="space-y-3 sm:space-y-4">
@@ -91,14 +95,18 @@ export function Problems() {
 					<div className="rounded-2xl bg-foreground p-6 text-background sm:rounded-3xl sm:p-8 lg:p-10">
 						<div className="mb-4 flex flex-wrap items-center gap-2 sm:mb-6 sm:gap-3">
 							<span className="inline-block rounded-full bg-background px-3 py-1 font-semibold text-foreground text-xs uppercase tracking-wider">
-								FOR SUBCONTRACTORS
+								For Subcontractors
 							</span>
 							<span className="inline-block rounded-full bg-accent px-3 py-1 font-semibold text-accent-foreground text-xs uppercase tracking-wider">
-								VETTED & REFERRED
+								Vetted & Referred
 							</span>
 						</div>
 						<h2 className="mb-6 font-bold text-xl sm:mb-8 sm:text-2xl md:text-3xl">
-							Apply to join the inner circle. Where elite tradies belong.
+							Apply to join the inner circle.
+							<br />
+							<span className="font-normal opacity-60">
+								Where elite tradies belong.
+							</span>
 						</h2>
 
 						<ul className="space-y-3 sm:space-y-4">

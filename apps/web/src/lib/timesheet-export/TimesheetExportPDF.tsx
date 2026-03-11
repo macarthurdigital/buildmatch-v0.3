@@ -3,18 +3,18 @@
  * Layout and styling aligned with ExternalInvoicePDF (invoice-pdf-styles).
  */
 
-import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
-import { formatCurrency, formatDate } from "@/lib/invoices/pdf-utils";
-import {
-	SUBTOTAL_LABEL,
-	GST_LABEL,
-	TOTAL_INC_GST_LABEL,
-} from "@/lib/invoices/invoice-template";
+import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
 	invoicePdfColors,
 	invoicePdfFontSizes,
 	invoicePdfSpacing,
 } from "@/lib/invoices/invoice-pdf-styles";
+import {
+	GST_LABEL,
+	SUBTOTAL_LABEL,
+	TOTAL_INC_GST_LABEL,
+} from "@/lib/invoices/invoice-template";
+import { formatCurrency, formatDate } from "@/lib/invoices/pdf-utils";
 import {
 	calculateLabourTotal,
 	calculateTimeLogTotal,
@@ -192,10 +192,13 @@ function getLogAmount(log: TimesheetExportLog): number {
 		return calculateTimeLogTotal({
 			labourTotal: calculateLabourTotal(workerDetails),
 			materialItems,
-			materialsMarginApplied: sanitizeMarginPercent(log.materials_margin_applied),
+			materialsMarginApplied: sanitizeMarginPercent(
+				log.materials_margin_applied,
+			),
 		});
 	}
-	if (log.total_amount != null && Number.isFinite(log.total_amount)) return log.total_amount;
+	if (log.total_amount != null && Number.isFinite(log.total_amount))
+		return log.total_amount;
 	return 0;
 }
 
@@ -238,7 +241,9 @@ export function TimesheetExportPDF({
 	if (pages.length === 0) pages.push({ rows: [] });
 
 	const generatedDate = formatDate(new Date());
-	const hasLetterhead = Boolean(issuerCompanyName || issuerAbn || issuerAddress);
+	const hasLetterhead = Boolean(
+		issuerCompanyName || issuerAbn || issuerAddress,
+	);
 	const safeTitle = sanitizeText(title);
 	const safeSubtitle = subtitle ? sanitizeText(subtitle).slice(0, 60) : null;
 
@@ -321,9 +326,7 @@ export function TimesheetExportPDF({
 									<Text style={[styles.tableCell, styles.colDate]}>
 										{workDate}
 									</Text>
-									<Text style={[styles.tableCell, styles.colDesc]}>
-										{desc}
-									</Text>
+									<Text style={[styles.tableCell, styles.colDesc]}>{desc}</Text>
 									<Text style={[styles.tableCell, styles.colHours]}>
 										{hours.toFixed(1)}
 									</Text>

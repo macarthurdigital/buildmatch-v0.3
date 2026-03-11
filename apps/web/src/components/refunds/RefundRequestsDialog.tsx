@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -8,27 +9,12 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-
-export interface RefundRequestItem {
-	id: string;
-	payment_intent_id: string;
-	requested_by_profile_id: string;
-	amount_dollars: number;
-	reason: string;
-	status: string;
-	created_at: string;
-	payment_label: string;
-	requested_by_name: string;
-	builder_response_amount_dollars?: number | null;
-	builder_response_reason?: string | null;
-	responded_at?: string | null;
-}
+import type { RefundRequestItem } from "./types";
 
 interface RefundRequestsDialogProps {
 	jobId: string;
@@ -60,10 +46,9 @@ export function RefundRequestsDialog({
 				data: { session },
 			} = await supabase.auth.getSession();
 			if (!session?.access_token) return 0;
-			const res = await fetch(
-				`/api/jobs/${jobId}/refund-requests?status=all`,
-				{ headers: { Authorization: `Bearer ${session.access_token}` } },
-			);
+			const res = await fetch(`/api/jobs/${jobId}/refund-requests?status=all`, {
+				headers: { Authorization: `Bearer ${session.access_token}` },
+			});
 			if (!res.ok) throw new Error("Failed to load refund requests");
 			const data = await res.json();
 			const list = data.refund_requests ?? [];
@@ -167,28 +152,27 @@ export function RefundRequestsDialog({
 					</DialogDescription>
 				</DialogHeader>
 				{loading ? (
-					<div className="py-6 text-center text-muted-foreground">
-						Loading…
-					</div>
+					<div className="py-6 text-center text-muted-foreground">Loading…</div>
 				) : requests.length === 0 ? (
 					<div className="py-6 text-center text-muted-foreground">
 						No refund requests.
 					</div>
 				) : (
-					<div className="space-y-4 max-h-[60vh] overflow-y-auto">
+					<div className="max-h-[60vh] space-y-4 overflow-y-auto">
 						{requests
 							.filter((r) => r.status === "adjustment_proposed")
 							.map((req) => (
 								<div
 									key={req.id}
-									className="rounded-lg border bg-card p-4 space-y-2"
+									className="space-y-2 rounded-lg border bg-card p-4"
 								>
-									<p className="text-sm font-medium">Waiting for response</p>
+									<p className="font-medium text-sm">Waiting for response</p>
 									<div className="flex flex-wrap items-baseline gap-2 text-sm">
 										<span>
 											You proposed $
 											{Number(
-												req.builder_response_amount_dollars ?? req.amount_dollars,
+												req.builder_response_amount_dollars ??
+													req.amount_dollars,
 											).toLocaleString()}
 											.
 										</span>
@@ -198,7 +182,7 @@ export function RefundRequestsDialog({
 											</span>
 										)}
 									</div>
-									<p className="text-sm text-muted-foreground">
+									<p className="text-muted-foreground text-sm">
 										{req.payment_label} — requested by {req.requested_by_name}.
 										Waiting for them to accept or decline on their job page.
 									</p>
@@ -207,165 +191,161 @@ export function RefundRequestsDialog({
 						{requests
 							.filter((r) => r.status === "pending")
 							.map((req) => (
-							<div
-								key={req.id}
-								className="rounded-lg border bg-card p-4 space-y-3"
-							>
-								<div className="flex flex-wrap items-baseline gap-2">
-									<span className="font-medium">
-										${req.amount_dollars.toLocaleString()}
-									</span>
-									<span className="text-muted-foreground text-sm">
-										— {req.payment_label}
-									</span>
-								</div>
-								<p className="text-sm">
-									<strong>Requested by:</strong> {req.requested_by_name}
-								</p>
-								<p className="text-sm text-muted-foreground">{req.reason}</p>
-								<div className="flex flex-wrap gap-2">
-									<Button
-										size="sm"
-										onClick={() => respond(req.id, "approve")}
-										disabled={respondingId === req.id}
-									>
-										{respondingId === req.id ? "Processing…" : "Accept"}
-									</Button>
-									{expandReject !== req.id ? (
+								<div
+									key={req.id}
+									className="space-y-3 rounded-lg border bg-card p-4"
+								>
+									<div className="flex flex-wrap items-baseline gap-2">
+										<span className="font-medium">
+											${req.amount_dollars.toLocaleString()}
+										</span>
+										<span className="text-muted-foreground text-sm">
+											— {req.payment_label}
+										</span>
+									</div>
+									<p className="text-sm">
+										<strong>Requested by:</strong> {req.requested_by_name}
+									</p>
+									<p className="text-muted-foreground text-sm">{req.reason}</p>
+									<div className="flex flex-wrap gap-2">
 										<Button
 											size="sm"
-											variant="outline"
-											onClick={() => setExpandReject(req.id)}
+											onClick={() => respond(req.id, "approve")}
 											disabled={respondingId === req.id}
 										>
-											Reject
+											{respondingId === req.id ? "Processing…" : "Accept"}
 										</Button>
-									) : (
-										<div className="flex flex-col gap-2 w-full">
-											<Label className="text-xs">Reason (optional)</Label>
-											<Textarea
-												placeholder="Reason for declining"
-												value={rejectReason[req.id] ?? ""}
-												onChange={(e) =>
-													setRejectReason((prev) => ({
-														...prev,
-														[req.id]: e.target.value,
-													}))
-												}
-												rows={2}
-												className="resize-none"
-											/>
-											<div className="flex gap-2">
-												<Button
-													size="sm"
-													variant="destructive"
-													onClick={() =>
-														respond(req.id, "reject", {
-															response_reason: rejectReason[req.id]?.trim(),
-														})
+										{expandReject !== req.id ? (
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => setExpandReject(req.id)}
+												disabled={respondingId === req.id}
+											>
+												Reject
+											</Button>
+										) : (
+											<div className="flex w-full flex-col gap-2">
+												<Label className="text-xs">Reason (optional)</Label>
+												<Textarea
+													placeholder="Reason for declining"
+													value={rejectReason[req.id] ?? ""}
+													onChange={(e) =>
+														setRejectReason((prev) => ({
+															...prev,
+															[req.id]: e.target.value,
+														}))
 													}
-													disabled={respondingId === req.id}
-												>
-													Confirm reject
-												</Button>
-												<Button
-													size="sm"
-													variant="ghost"
-													onClick={() => setExpandReject(null)}
-												>
-													Cancel
-												</Button>
-											</div>
-										</div>
-									)}
-									{expandAdjust !== req.id ? (
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() => {
-												setExpandAdjust(req.id);
-												setAdjustAmount((prev) => ({
-													...prev,
-													[req.id]: String(req.amount_dollars),
-												}));
-											}}
-											disabled={respondingId === req.id}
-										>
-											Adjust
-										</Button>
-									) : (
-										<div className="flex flex-col gap-2 w-full">
-											<div className="grid grid-cols-2 gap-2">
-												<div>
-													<Label className="text-xs">Amount ($)</Label>
-													<Input
-														type="number"
-														step="0.01"
-														min={0.01}
-														value={adjustAmount[req.id] ?? ""}
-														onChange={(e) =>
-															setAdjustAmount((prev) => ({
-																...prev,
-																[req.id]: e.target.value,
-															}))
+													rows={2}
+													className="resize-none"
+												/>
+												<div className="flex gap-2">
+													<Button
+														size="sm"
+														variant="destructive"
+														onClick={() =>
+															respond(req.id, "reject", {
+																response_reason: rejectReason[req.id]?.trim(),
+															})
 														}
-														placeholder="0.00"
-													/>
-												</div>
-												<div>
-													<Label className="text-xs">Reason (optional)</Label>
-													<Input
-														placeholder="e.g. Partial approval"
-														value={adjustReason[req.id] ?? ""}
-														onChange={(e) =>
-															setAdjustReason((prev) => ({
-																...prev,
-																[req.id]: e.target.value,
-															}))
-														}
-													/>
+														disabled={respondingId === req.id}
+													>
+														Confirm reject
+													</Button>
+													<Button
+														size="sm"
+														variant="ghost"
+														onClick={() => setExpandReject(null)}
+													>
+														Cancel
+													</Button>
 												</div>
 											</div>
-											<div className="flex gap-2">
-												<Button
-													size="sm"
-													onClick={() => {
-														const amt = parseFloat(
-															adjustAmount[req.id] ?? "0",
-														);
-														if (
-															!Number.isNaN(amt) &&
-															amt > 0
-														) {
-															respond(req.id, "adjust", {
-																adjusted_amount_dollars: amt,
-																response_reason:
-																	adjustReason[req.id]?.trim(),
-															});
-														} else {
-															toast({
-																title: "Enter a valid amount",
-																variant: "destructive",
-															});
-														}
-													}}
-													disabled={respondingId === req.id}
-												>
-													Send proposal
-												</Button>
-												<Button
-													size="sm"
-													variant="ghost"
-													onClick={() => setExpandAdjust(null)}
-												>
-													Cancel
-												</Button>
+										)}
+										{expandAdjust !== req.id ? (
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => {
+													setExpandAdjust(req.id);
+													setAdjustAmount((prev) => ({
+														...prev,
+														[req.id]: String(req.amount_dollars),
+													}));
+												}}
+												disabled={respondingId === req.id}
+											>
+												Adjust
+											</Button>
+										) : (
+											<div className="flex w-full flex-col gap-2">
+												<div className="grid grid-cols-2 gap-2">
+													<div>
+														<Label className="text-xs">Amount ($)</Label>
+														<Input
+															type="number"
+															step="0.01"
+															min={0.01}
+															value={adjustAmount[req.id] ?? ""}
+															onChange={(e) =>
+																setAdjustAmount((prev) => ({
+																	...prev,
+																	[req.id]: e.target.value,
+																}))
+															}
+															placeholder="0.00"
+														/>
+													</div>
+													<div>
+														<Label className="text-xs">Reason (optional)</Label>
+														<Input
+															placeholder="e.g. Partial approval"
+															value={adjustReason[req.id] ?? ""}
+															onChange={(e) =>
+																setAdjustReason((prev) => ({
+																	...prev,
+																	[req.id]: e.target.value,
+																}))
+															}
+														/>
+													</div>
+												</div>
+												<div className="flex gap-2">
+													<Button
+														size="sm"
+														onClick={() => {
+															const amt = Number.parseFloat(
+																adjustAmount[req.id] ?? "0",
+															);
+															if (!Number.isNaN(amt) && amt > 0) {
+																respond(req.id, "adjust", {
+																	adjusted_amount_dollars: amt,
+																	response_reason: adjustReason[req.id]?.trim(),
+																});
+															} else {
+																toast({
+																	title: "Enter a valid amount",
+																	variant: "destructive",
+																});
+															}
+														}}
+														disabled={respondingId === req.id}
+													>
+														Send proposal
+													</Button>
+													<Button
+														size="sm"
+														variant="ghost"
+														onClick={() => setExpandAdjust(null)}
+													>
+														Cancel
+													</Button>
+												</div>
 											</div>
-										</div>
-									)}
+										)}
+									</div>
 								</div>
-							</div>
-						))}
+							))}
 					</div>
 				)}
 			</DialogContent>

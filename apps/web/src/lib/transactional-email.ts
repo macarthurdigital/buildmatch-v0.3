@@ -5,8 +5,8 @@
  */
 
 import { createElement } from "react";
-import Transactional from "@/emails/Transactional";
 import { renderEmail } from "@/emails/render";
+import Transactional from "@/emails/Transactional";
 import { fetchWithRetry } from "@/lib/fetch-with-retry";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -199,7 +199,9 @@ export async function sendTransactionalEmail(
 	}
 
 	const baseUrl = getSiteUrl().replace(/\/$/, "");
-	const path = params.link?.startsWith("/") ? params.link : `/${params.link ?? ""}`;
+	const path = params.link?.startsWith("/")
+		? params.link
+		: `/${params.link ?? ""}`;
 	const actionUrl = `${baseUrl}${path}`;
 
 	const typeForTemplate: TransactionalEmailType =

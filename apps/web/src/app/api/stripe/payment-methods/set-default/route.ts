@@ -104,10 +104,7 @@ export async function POST(req: NextRequest) {
 			.maybeSingle();
 
 		if (profileError || !profile) {
-			return NextResponse.json(
-				{ error: "Profile not found" },
-				{ status: 404 },
-			);
+			return NextResponse.json({ error: "Profile not found" }, { status: 404 });
 		}
 
 		if (profile.role !== "builder") {

@@ -74,12 +74,15 @@ export async function POST(
 
 		const workerDetails = parseWorkerDetails(body.worker_details);
 		const materialItems = parseMaterialItems(body.material_items);
-		const materialsMarginApplied = sanitizeMarginPercent(body.materials_margin_applied);
+		const materialsMarginApplied = sanitizeMarginPercent(
+			body.materials_margin_applied,
+		);
 		const hasBreakdown = workerDetails.length > 0 || materialItems.length > 0;
 		const hoursWorked =
 			workerDetails.length > 0
 				? calculateWorkerHours(workerDetails)
-				: typeof body.hours_worked === "number" && Number.isFinite(body.hours_worked)
+				: typeof body.hours_worked === "number" &&
+						Number.isFinite(body.hours_worked)
 					? body.hours_worked
 					: 0;
 		const workersCount =
@@ -88,16 +91,16 @@ export async function POST(
 				: typeof body.workers_count === "number"
 					? body.workers_count
 					: 1;
-		const totalAmount =
-			hasBreakdown
-				? calculateTimeLogTotal({
-						labourTotal: calculateLabourTotal(workerDetails),
-						materialItems,
-						materialsMarginApplied,
-					})
-				: typeof body.total_amount === "number" && Number.isFinite(body.total_amount)
-					? body.total_amount
-					: null;
+		const totalAmount = hasBreakdown
+			? calculateTimeLogTotal({
+					labourTotal: calculateLabourTotal(workerDetails),
+					materialItems,
+					materialsMarginApplied,
+				})
+			: typeof body.total_amount === "number" &&
+					Number.isFinite(body.total_amount)
+				? body.total_amount
+				: null;
 		const insert = {
 			external_job_id: id,
 			subcontractor_id: profile.id,
@@ -105,12 +108,16 @@ export async function POST(
 			hours_worked: hoursWorked,
 			workers_count: workersCount,
 			total_amount: totalAmount,
-			description: typeof body.description === "string" ? body.description : null,
+			description:
+				typeof body.description === "string" ? body.description : null,
 			worker_details: workerDetails,
 			material_items: materialItems,
 			materials_margin_applied: materialsMarginApplied,
-			timesheet_url: typeof body.timesheet_url === "string" ? body.timesheet_url : null,
-			attachment_urls: Array.isArray(body.attachment_urls) ? body.attachment_urls : [],
+			timesheet_url:
+				typeof body.timesheet_url === "string" ? body.timesheet_url : null,
+			attachment_urls: Array.isArray(body.attachment_urls)
+				? body.attachment_urls
+				: [],
 		};
 
 		const { data: log, error } = await admin

@@ -1,16 +1,12 @@
-"use client";
-
-import PageHeader from "@/components/portal/PageHeader";
-import { MyBidsTab } from "@/app/(admin)/subcontractor/my-jobs/MyBidsTab";
-
-export default function MyBidsPage() {
+export default function SubcontractorMyBidsPage() {
 	return (
 		<div className="space-y-6">
-			<PageHeader
-				title="My Bids"
-				description="Track the status of all your submitted bids"
-			/>
-			<MyBidsTab />
+			<div>
+				<h1 className="font-bold text-2xl text-foreground">My Bids</h1>
+				<p className="text-muted-foreground">
+					Track and manage your submitted bids
+				</p>
+			</div>
 		</div>
 	);
 }

@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { builderKeys } from "@/lib/query-keys";
 import type { BuilderProject, ProjectDocument } from "@/lib/projectTypes";
+import { builderKeys } from "@/lib/query-keys";
 
 export type BuilderProjectWithCount = BuilderProject & { jobs_count: number };
 

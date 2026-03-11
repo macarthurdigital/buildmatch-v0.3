@@ -4,7 +4,8 @@ import { fetchWithRetry } from "@/lib/fetch-with-retry";
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL =
 	process.env.RESEND_FROM_EMAIL || "BuildMatch <noreply@buildmatch.au>";
-const CONTACT_TO_EMAIL = process.env.CONTACT_TO_EMAIL || "contact@buildmatch.au";
+const CONTACT_TO_EMAIL =
+	process.env.CONTACT_TO_EMAIL || "contact@buildmatch.au";
 
 /** Rate limit: 5 submissions per minute per IP */
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -100,7 +101,13 @@ export async function POST(req: NextRequest) {
 
 	if (body.type === "contact") {
 		const { firstName, lastName, email, userType, message } = body;
-		if (!firstName?.trim() || !lastName?.trim() || !email?.trim() || !userType || !message?.trim()) {
+		if (
+			!firstName?.trim() ||
+			!lastName?.trim() ||
+			!email?.trim() ||
+			!userType ||
+			!message?.trim()
+		) {
 			return NextResponse.json(
 				{ success: false, error: "All fields are required." },
 				{ status: 400 },
@@ -125,9 +132,17 @@ export async function POST(req: NextRequest) {
 		`;
 	} else if (body.type === "contact-sales") {
 		const { firstName, lastName, email, company, teamSize, message } = body;
-		if (!firstName?.trim() || !lastName?.trim() || !email?.trim() || !company?.trim()) {
+		if (
+			!firstName?.trim() ||
+			!lastName?.trim() ||
+			!email?.trim() ||
+			!company?.trim()
+		) {
 			return NextResponse.json(
-				{ success: false, error: "First name, last name, email, and company are required." },
+				{
+					success: false,
+					error: "First name, last name, email, and company are required.",
+				},
 				{ status: 400 },
 			);
 		}
@@ -179,11 +194,17 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		const data = (await res.json()) as { id?: string; error?: { message?: string } };
+		const data = (await res.json()) as {
+			id?: string;
+			error?: { message?: string };
+		};
 		if (data?.error) {
 			console.error("[contact] Resend returned error:", data.error);
 			return NextResponse.json(
-				{ success: false, error: data.error?.message ?? "Failed to send message." },
+				{
+					success: false,
+					error: data.error?.message ?? "Failed to send message.",
+				},
 				{ status: 502 },
 			);
 		}

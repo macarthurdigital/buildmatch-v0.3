@@ -47,16 +47,34 @@ export async function PATCH(
 		] as const;
 		for (const key of allowed) {
 			if (body[key] === undefined) continue;
-			if (key === "invoice_number" || key === "description" || key === "invoice_date" || key === "due_date" || key === "status" || key === "share_token" || key === "pdf_url") {
+			if (
+				key === "invoice_number" ||
+				key === "description" ||
+				key === "invoice_date" ||
+				key === "due_date" ||
+				key === "status" ||
+				key === "share_token" ||
+				key === "pdf_url"
+			) {
 				update[key] = body[key] != null ? String(body[key]) : null;
-			} else if (key === "amount" || key === "gst_amount" || key === "total_inc_gst") {
-				update[key] = typeof body[key] === "number" && Number.isFinite(body[key]) ? body[key] : 0;
+			} else if (
+				key === "amount" ||
+				key === "gst_amount" ||
+				key === "total_inc_gst"
+			) {
+				update[key] =
+					typeof body[key] === "number" && Number.isFinite(body[key])
+						? body[key]
+						: 0;
 			} else if (key === "line_items") {
 				update[key] = Array.isArray(body[key]) ? body[key] : [];
 			}
 		}
 		if (Object.keys(update).length === 0) {
-			return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "No fields to update" },
+				{ status: 400 },
+			);
 		}
 
 		const { data: invoice, error } = await admin
@@ -78,7 +96,10 @@ export async function PATCH(
 		return NextResponse.json({ invoice });
 	} catch (e) {
 		if (e instanceof NextResponse) return e;
-		console.error("PATCH /api/external-jobs/[id]/invoices/[invoiceId] error:", e);
+		console.error(
+			"PATCH /api/external-jobs/[id]/invoices/[invoiceId] error:",
+			e,
+		);
 		return NextResponse.json(
 			{ error: "Failed to update invoice" },
 			{ status: 500 },
@@ -127,7 +148,10 @@ export async function DELETE(
 		return NextResponse.json({ success: true });
 	} catch (e) {
 		if (e instanceof NextResponse) return e;
-		console.error("DELETE /api/external-jobs/[id]/invoices/[invoiceId] error:", e);
+		console.error(
+			"DELETE /api/external-jobs/[id]/invoices/[invoiceId] error:",
+			e,
+		);
 		return NextResponse.json(
 			{ error: "Failed to delete invoice" },
 			{ status: 500 },

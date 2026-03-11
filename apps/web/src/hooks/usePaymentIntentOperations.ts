@@ -3,7 +3,7 @@
  * Provides unified error handling and loading states
  */
 
-import { useState, useCallback } from "react";
+import { useCallback, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
@@ -22,7 +22,11 @@ export interface CancelPaymentIntentParams {
 interface UsePaymentIntentOperationsResult {
 	createPaymentIntent: (
 		params: CreatePaymentIntentParams,
-	) => Promise<{ success: boolean; payment_intent_id?: string; error?: string }>;
+	) => Promise<{
+		success: boolean;
+		payment_intent_id?: string;
+		error?: string;
+	}>;
 	capturePaymentIntent: (
 		params: CapturePaymentIntentParams,
 	) => Promise<{ success: boolean; error?: string }>;
@@ -37,13 +41,11 @@ interface UsePaymentIntentOperationsResult {
 	error: string | null;
 }
 
-export function usePaymentIntentOperations(
-	onSuccess?: {
-		onCreate?: (paymentIntentId: string) => void;
-		onCapture?: () => void;
-		onCancel?: () => void;
-	},
-): UsePaymentIntentOperationsResult {
+export function usePaymentIntentOperations(onSuccess?: {
+	onCreate?: (paymentIntentId: string) => void;
+	onCapture?: () => void;
+	onCancel?: () => void;
+}): UsePaymentIntentOperationsResult {
 	const [loading, setLoading] = useState({
 		create: false,
 		capture: false,

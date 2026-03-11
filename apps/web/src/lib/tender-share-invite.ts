@@ -86,7 +86,10 @@ export async function getTenderShareInviteContext(
 		.maybeSingle();
 
 	if (builderError) {
-		console.error("Error loading builder for tender share invite:", builderError);
+		console.error(
+			"Error loading builder for tender share invite:",
+			builderError,
+		);
 		throw new TenderShareInviteError("Failed to load tender", 500);
 	}
 
@@ -111,17 +114,15 @@ export async function createTenderShareClaim(
 	inviteId: string,
 	profileId: string,
 ) {
-	const { error } = await admin
-		.from("shareable_invite_claims")
-		.upsert(
-			{
-				invite_id: inviteId,
-				profile_id: profileId,
-			},
-			{
-				onConflict: "invite_id,profile_id",
-			},
-		);
+	const { error } = await admin.from("shareable_invite_claims").upsert(
+		{
+			invite_id: inviteId,
+			profile_id: profileId,
+		},
+		{
+			onConflict: "invite_id,profile_id",
+		},
+	);
 
 	if (error) {
 		console.error("Error creating tender share claim:", error);

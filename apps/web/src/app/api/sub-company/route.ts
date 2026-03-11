@@ -6,7 +6,7 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getMySubCompany, assertSubCompanyAdmin } from "./lib/helpers";
+import { assertSubCompanyAdmin, getMySubCompany } from "./lib/helpers";
 
 export async function GET(req: NextRequest) {
 	try {
@@ -51,7 +51,10 @@ export async function GET(req: NextRequest) {
 	} catch (e) {
 		if (e instanceof NextResponse) return e;
 		console.error("GET /api/sub-company error:", e);
-		return NextResponse.json({ error: "Failed to load company" }, { status: 500 });
+		return NextResponse.json(
+			{ error: "Failed to load company" },
+			{ status: 500 },
+		);
 	}
 }
 

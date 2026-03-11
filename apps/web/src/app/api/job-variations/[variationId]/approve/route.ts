@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { getRequestIp } from "@/lib/server/request-ip";
+import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { generateVariationAddendum } from "@/lib/variation-addendum-pdf";
 
 interface ApprovalSnapshot {
@@ -23,41 +23,38 @@ async function rollbackApproval(admin: any, snapshot: ApprovalSnapshot) {
 	const rollbackSteps: Array<() => Promise<any>> = [
 		() =>
 			admin
-			.from("job_variations")
-			.update({
-				status: snapshot.originalStatus,
-				reviewed_at: snapshot.originalReviewedAt,
-				reviewed_by: snapshot.originalReviewedBy,
-				review_notes: snapshot.originalReviewNotes,
-				acceptor_ip_address: snapshot.originalAcceptorIpAddress,
-				milestone_id: snapshot.originalMilestoneId,
-			})
-			.eq("id", snapshot.variationId),
+				.from("job_variations")
+				.update({
+					status: snapshot.originalStatus,
+					reviewed_at: snapshot.originalReviewedAt,
+					reviewed_by: snapshot.originalReviewedBy,
+					review_notes: snapshot.originalReviewNotes,
+					acceptor_ip_address: snapshot.originalAcceptorIpAddress,
+					milestone_id: snapshot.originalMilestoneId,
+				})
+				.eq("id", snapshot.variationId),
 		() =>
 			admin
-			.from("jobs")
-			.update({ variation_total: snapshot.originalVariationTotal })
-			.eq("id", snapshot.jobId),
+				.from("jobs")
+				.update({ variation_total: snapshot.originalVariationTotal })
+				.eq("id", snapshot.jobId),
 	];
 
-	if (
-		snapshot.updatedMilestoneId &&
-		snapshot.originalMilestoneAmount != null
-	) {
+	if (snapshot.updatedMilestoneId && snapshot.originalMilestoneAmount != null) {
 		rollbackSteps.push(() =>
 			admin
-					.from("job_milestones")
-					.update({ amount: snapshot.originalMilestoneAmount })
-					.eq("id", snapshot.updatedMilestoneId),
+				.from("job_milestones")
+				.update({ amount: snapshot.originalMilestoneAmount })
+				.eq("id", snapshot.updatedMilestoneId),
 		);
 	}
 
 	if (snapshot.createdMilestoneId) {
 		rollbackSteps.push(() =>
 			admin
-					.from("job_milestones")
-					.delete()
-					.eq("id", snapshot.createdMilestoneId),
+				.from("job_milestones")
+				.delete()
+				.eq("id", snapshot.createdMilestoneId),
 		);
 	}
 
@@ -83,7 +80,10 @@ async function rollbackApproval(admin: any, snapshot: ApprovalSnapshot) {
 	}
 
 	if (rollbackErrors.length > 0) {
-		console.error("Variation approval rollback encountered errors", rollbackErrors);
+		console.error(
+			"Variation approval rollback encountered errors",
+			rollbackErrors,
+		);
 	}
 }
 
@@ -117,11 +117,17 @@ export async function POST(
 			throw variationError;
 		}
 		if (!variation) {
-			return NextResponse.json({ error: "Variation not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Variation not found" },
+				{ status: 404 },
+			);
 		}
 		if (variation.status !== "pending") {
 			return NextResponse.json(
-				{ error: "Only variations awaiting counterparty final approval can be approved" },
+				{
+					error:
+						"Only variations awaiting counterparty final approval can be approved",
+				},
 				{ status: 400 },
 			);
 		}
@@ -132,20 +138,22 @@ export async function POST(
 			);
 		}
 
-		const [{ data: job, error: jobError }, { data: acceptedBid, error: bidError }] =
-			await Promise.all([
-				admin
-					.from("jobs")
-					.select("id, builder_id, variation_total")
-					.eq("id", variation.job_id)
-					.maybeSingle(),
-				admin
-					.from("bids")
-					.select("subcontractor_id")
-					.eq("job_id", variation.job_id)
-					.eq("status", "accepted")
-					.maybeSingle(),
-			]);
+		const [
+			{ data: job, error: jobError },
+			{ data: acceptedBid, error: bidError },
+		] = await Promise.all([
+			admin
+				.from("jobs")
+				.select("id, builder_id, variation_total")
+				.eq("id", variation.job_id)
+				.maybeSingle(),
+			admin
+				.from("bids")
+				.select("subcontractor_id")
+				.eq("job_id", variation.job_id)
+				.eq("status", "accepted")
+				.maybeSingle(),
+		]);
 
 		if (jobError) {
 			throw jobError;
@@ -203,7 +211,8 @@ export async function POST(
 
 			const nextOrderIndex = (maxOrder?.order_index ?? -1) + 1;
 			const newMilestoneTitle =
-				variation.new_milestone_title?.trim() || `Variation: ${variation.title}`;
+				variation.new_milestone_title?.trim() ||
+				`Variation: ${variation.title}`;
 
 			const { data: newMilestone, error: newMilestoneError } = await admin
 				.from("job_milestones")
@@ -224,12 +233,16 @@ export async function POST(
 
 			createdMilestoneId = newMilestone.id;
 			updatedMilestoneId = newMilestone.id;
-		} else if (variation.milestone_id && Number(variation.amount_change || 0) !== 0) {
-			const { data: currentMilestone, error: currentMilestoneError } = await admin
-				.from("job_milestones")
-				.select("id, amount")
-				.eq("id", variation.milestone_id)
-				.maybeSingle();
+		} else if (
+			variation.milestone_id &&
+			Number(variation.amount_change || 0) !== 0
+		) {
+			const { data: currentMilestone, error: currentMilestoneError } =
+				await admin
+					.from("job_milestones")
+					.select("id, amount")
+					.eq("id", variation.milestone_id)
+					.maybeSingle();
 
 			if (currentMilestoneError) {
 				throw currentMilestoneError;
@@ -273,25 +286,28 @@ export async function POST(
 		};
 
 		try {
-			const { data: updatedVariation, error: variationUpdateError } = await admin
-				.from("job_variations")
-				.update({
-					status: "approved",
-					reviewed_by: profile.id,
-					reviewed_at: reviewedAt,
-					acceptor_ip_address: acceptorIpAddress,
-					milestone_id: updatedMilestoneId,
-				})
-				.eq("id", variation.id)
-				.eq("status", "pending")
-				.select("id")
-				.maybeSingle();
+			const { data: updatedVariation, error: variationUpdateError } =
+				await admin
+					.from("job_variations")
+					.update({
+						status: "approved",
+						reviewed_by: profile.id,
+						reviewed_at: reviewedAt,
+						acceptor_ip_address: acceptorIpAddress,
+						milestone_id: updatedMilestoneId,
+					})
+					.eq("id", variation.id)
+					.eq("status", "pending")
+					.select("id")
+					.maybeSingle();
 
 			if (variationUpdateError) {
 				throw variationUpdateError;
 			}
 			if (!updatedVariation) {
-				throw new Error("Variation could not be approved because it is no longer pending.");
+				throw new Error(
+					"Variation could not be approved because it is no longer pending.",
+				);
 			}
 
 			const { error: jobUpdateError } = await admin

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DisputeDetails } from "@/components/disputes/DisputeStatusCard";
+import type { DisputeDetails } from "@/components/disputes/types";
 import { supabase } from "@/integrations/supabase/client";
 import { adminKeys } from "@/lib/query-keys";
 

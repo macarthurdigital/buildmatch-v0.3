@@ -21,7 +21,7 @@ function GetStartedContent() {
 			<section className="relative bg-gradient-hero pt-32 pb-20">
 				<div className="container relative z-10 mx-auto px-4">
 					<div className="mx-auto max-w-3xl text-center">
-						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground dark:text-primary md:text-5xl lg:text-6xl">
+						<h1 className="mb-6 font-extrabold text-4xl text-primary-foreground md:text-5xl lg:text-6xl dark:text-primary">
 							Get Started with <span className="text-gradient">BuildMatch</span>
 						</h1>
 						<p className="mx-auto max-w-2xl text-lg text-primary-foreground/80 dark:text-primary/80">
@@ -44,8 +44,8 @@ function GetStartedContent() {
 										{referralCode}
 									</span>{" "}
 									applied! When you complete your first job, your referrer gets
-									50% off their next commission (subcontractor referral) or 1 month
-									Premium (builder referral).
+									50% off their next commission (subcontractor referral) or 1
+									month Premium (builder referral).
 								</p>
 							</div>
 						</div>

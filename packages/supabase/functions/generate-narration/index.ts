@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+	"Access-Control-Allow-Origin": "*",
+	"Access-Control-Allow-Headers":
+		"authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 // Professional male voice - "Brian"
@@ -31,65 +32,67 @@ And here's the kicker — builders are incentivised to pay on time. If they dela
 That's BuildMatch. Built by a chippy with 12 years on the tools, for the builders and subbies who are tired of the runaround. Apply for membership today.`;
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+	if (req.method === "OPTIONS") {
+		return new Response("ok", { headers: corsHeaders });
+	}
 
-  try {
-    const ELEVENLABS_API_KEY = Deno.env.get("ELEVENLABS_API_KEY");
-    if (!ELEVENLABS_API_KEY) {
-      throw new Error("ELEVENLABS_API_KEY is not configured");
-    }
+	try {
+		const ELEVENLABS_API_KEY = Deno.env.get("ELEVENLABS_API_KEY");
+		if (!ELEVENLABS_API_KEY) {
+			throw new Error("ELEVENLABS_API_KEY is not configured");
+		}
 
-    console.log("Generating narration audio with ElevenLabs TTS...");
+		console.log("Generating narration audio with ElevenLabs TTS...");
 
-    const response = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}?output_format=mp3_44100_128`,
-      {
-        method: "POST",
-        headers: {
-          "xi-api-key": ELEVENLABS_API_KEY,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          text: NARRATION_SCRIPT,
-          model_id: "eleven_multilingual_v2",
-          voice_settings: {
-            stability: 0.6,
-            similarity_boost: 0.75,
-            style: 0.3,
-            use_speaker_boost: true,
-            speed: 0.95,
-          },
-        }),
-      }
-    );
+		const response = await fetch(
+			`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}?output_format=mp3_44100_128`,
+			{
+				method: "POST",
+				headers: {
+					"xi-api-key": ELEVENLABS_API_KEY,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({
+					text: NARRATION_SCRIPT,
+					model_id: "eleven_multilingual_v2",
+					voice_settings: {
+						stability: 0.6,
+						similarity_boost: 0.75,
+						style: 0.3,
+						use_speaker_boost: true,
+						speed: 0.95,
+					},
+				}),
+			},
+		);
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("ElevenLabs API error:", response.status, errorText);
-      throw new Error(`ElevenLabs API error: ${response.status}`);
-    }
+		if (!response.ok) {
+			const errorText = await response.text();
+			console.error("ElevenLabs API error:", response.status, errorText);
+			throw new Error(`ElevenLabs API error: ${response.status}`);
+		}
 
-    console.log("Narration audio generated successfully");
+		console.log("Narration audio generated successfully");
 
-    const audioBuffer = await response.arrayBuffer();
+		const audioBuffer = await response.arrayBuffer();
 
-    return new Response(audioBuffer, {
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "audio/mpeg",
-        "Cache-Control": "public, max-age=86400",
-      },
-    });
-  } catch (error) {
-    console.error("Narration generation error:", error);
-    return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      }
-    );
-  }
+		return new Response(audioBuffer, {
+			headers: {
+				...corsHeaders,
+				"Content-Type": "audio/mpeg",
+				"Cache-Control": "public, max-age=86400",
+			},
+		});
+	} catch (error) {
+		console.error("Narration generation error:", error);
+		return new Response(
+			JSON.stringify({
+				error: error instanceof Error ? error.message : "Unknown error",
+			}),
+			{
+				status: 500,
+				headers: { ...corsHeaders, "Content-Type": "application/json" },
+			},
+		);
+	}
 });

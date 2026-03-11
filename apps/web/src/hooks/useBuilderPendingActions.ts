@@ -39,7 +39,9 @@ export function useBuilderPendingActions() {
 					.select("id", { count: "exact", head: true })
 					.in("job_id", jobIds)
 					.eq("status", "pending")
-					.or("response_required_from.eq.builder,response_required_from.is.null"),
+					.or(
+						"response_required_from.eq.builder,response_required_from.is.null",
+					),
 				supabase
 					.from("time_logs")
 					.select("id", { count: "exact", head: true })

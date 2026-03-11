@@ -12,11 +12,7 @@ export interface LetterheadProps {
 	address?: string | null;
 }
 
-export function Letterhead({
-	companyName,
-	abn,
-	address,
-}: LetterheadProps) {
+export function Letterhead({ companyName, abn, address }: LetterheadProps) {
 	const hasLetterhead = Boolean(companyName || abn || address);
 	if (!hasLetterhead) return <View />;
 

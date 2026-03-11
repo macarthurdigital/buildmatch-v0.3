@@ -23,7 +23,10 @@ export async function DELETE(
 			.maybeSingle();
 
 		if (fetchError || !assignment) {
-			return NextResponse.json({ error: "Assignment not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Assignment not found" },
+				{ status: 404 },
+			);
 		}
 
 		const { data: mem, error: memError } = await admin
@@ -33,7 +36,10 @@ export async function DELETE(
 			.maybeSingle();
 
 		if (memError || !mem) {
-			return NextResponse.json({ error: "Assignment not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Assignment not found" },
+				{ status: 404 },
+			);
 		}
 
 		await assertSubCompanyAdmin(admin, mem.company_id, profile.id);

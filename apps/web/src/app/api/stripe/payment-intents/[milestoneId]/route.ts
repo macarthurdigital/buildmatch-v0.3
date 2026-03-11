@@ -60,7 +60,8 @@ export async function GET(
 			.maybeSingle();
 
 		// Verify user has access to this milestone
-		const isBuilder = profile.role === "builder" && job.builder_id === profile.id;
+		const isBuilder =
+			profile.role === "builder" && job.builder_id === profile.id;
 		const isSubcontractor =
 			profile.role === "subcontractor" &&
 			acceptedBid &&

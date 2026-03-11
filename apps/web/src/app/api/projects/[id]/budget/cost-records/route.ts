@@ -5,8 +5,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 import type { BudgetCostRecord } from "@/lib/types";
+import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 
 export async function GET(
 	req: NextRequest,
@@ -37,7 +37,13 @@ export async function GET(
 			(inv: { file_url?: string | null }) => inv.file_url !== "auto-generated",
 		);
 		for (const inv of invoices) {
-			const row = inv as { id: string; description: string; amount: number; budget_item_id: string | null; invoice_date: string };
+			const row = inv as {
+				id: string;
+				description: string;
+				amount: number;
+				budget_item_id: string | null;
+				invoice_date: string;
+			};
 			records.push({
 				id: row.id,
 				source: "invoice",
@@ -55,7 +61,14 @@ export async function GET(
 				.eq("status", "paid")
 				.in("job_id", ids);
 			for (const m of milestones ?? []) {
-				const row = m as { id: string; title: string; amount: number; budget_item_id: string | null; created_at: string; job_id: string };
+				const row = m as {
+					id: string;
+					title: string;
+					amount: number;
+					budget_item_id: string | null;
+					created_at: string;
+					job_id: string;
+				};
 				const jobTitle = jobMap.get(row.job_id) ?? "";
 				records.push({
 					id: row.id,
@@ -73,7 +86,13 @@ export async function GET(
 				.in("job_id", ids)
 				.eq("status", "approved");
 			for (const tl of logs ?? []) {
-				const row = tl as { id: string; total_amount: number | null; budget_item_id: string | null; work_date: string; job_id: string };
+				const row = tl as {
+					id: string;
+					total_amount: number | null;
+					budget_item_id: string | null;
+					work_date: string;
+					job_id: string;
+				};
 				const jobTitle = jobMap.get(row.job_id) ?? "";
 				records.push({
 					id: row.id,

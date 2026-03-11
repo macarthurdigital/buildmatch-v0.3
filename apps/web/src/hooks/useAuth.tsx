@@ -1,4 +1,5 @@
 import type { Session, User } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -6,13 +7,12 @@ import {
 	useEffect,
 	useState,
 } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
 import {
 	fetchSubcontractorSubscription,
 	subcontractorSubscriptionQueryKey,
 } from "@/lib/subscriptions/subcontractor-subscription";
-import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
 import { syncSessionToCookies } from "@/lib/supabase/sync-session";
 
 interface Profile {
@@ -58,7 +58,10 @@ const AUTH_PROFILE_STALE_MS = 2 * 60 * 1000; // 2 min
 /** React Query throws CancelledError when a query is removed while in-flight; ignore in auth flow. */
 function isCancelledError(err: unknown): boolean {
 	if (!err || typeof err !== "object") return false;
-	const msg = typeof (err as Error).message === "string" ? (err as Error).message.toLowerCase() : "";
+	const msg =
+		typeof (err as Error).message === "string"
+			? (err as Error).message.toLowerCase()
+			: "";
 	const name = (err as Error).name?.toLowerCase() ?? "";
 	return (
 		name === "cancellederror" ||
@@ -81,7 +84,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const [initializedRef] = useState({ current: false });
 	const [fetchingRef] = useState({ current: false });
 
-	const fetchProfileAndDualAccess = async (userId: string): Promise<Profile | null> => {
+	const fetchProfileAndDualAccess = async (
+		userId: string,
+	): Promise<Profile | null> => {
 		if (fetchingRef.current) return null;
 		fetchingRef.current = true;
 
@@ -139,8 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			if (result.profile?.role === "subcontractor" && result.profile?.id) {
 				queryClient.prefetchQuery({
 					queryKey: [...subcontractorSubscriptionQueryKey, result.profile.id],
-					queryFn: () =>
-						fetchSubcontractorSubscription(result.profile!.id),
+					queryFn: () => fetchSubcontractorSubscription(result.profile!.id),
 					staleTime: AUTH_PROFILE_STALE_MS,
 				});
 			}

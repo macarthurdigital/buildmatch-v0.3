@@ -3,8 +3,8 @@
  * All authorization is done in Next.js; these query the DB via admin client.
  */
 
-import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
 
 export async function isSubCompanyAdmin(
 	admin: SupabaseClient,

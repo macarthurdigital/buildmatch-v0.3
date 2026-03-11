@@ -19,7 +19,7 @@ const DEFAULT_SUPABASE_TIMEOUT_MS = 25_000;
  */
 export function createFetchWithTimeout(
 	timeoutMs: number = DEFAULT_SUPABASE_TIMEOUT_MS,
-	maxRetries: number = 1,
+	maxRetries = 1,
 ): typeof fetch {
 	return createFetchWithRetry({
 		timeoutMs,

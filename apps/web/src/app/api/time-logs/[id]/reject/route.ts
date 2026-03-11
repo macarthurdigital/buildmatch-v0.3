@@ -46,10 +46,7 @@ export async function POST(
 			.maybeSingle();
 
 		if (jobError || !job) {
-			return NextResponse.json(
-				{ error: "Job not found" },
-				{ status: 404 },
-			);
+			return NextResponse.json({ error: "Job not found" }, { status: 404 });
 		}
 
 		if ((job as { builder_id: string }).builder_id !== profile.id) {

@@ -4,20 +4,22 @@
  * Data is cached via TanStack Query.
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import type {
-	SubCompany,
-	SubCompanyMembership,
-	SubCompanyInvite,
-	SubCompanyRole,
-} from "@/lib/types";
 import { useAuthHeaders } from "@/hooks/useAuthHeaders";
 import { subCompanyKeys } from "@/lib/query-keys";
+import type {
+	SubCompany,
+	SubCompanyInvite,
+	SubCompanyMembership,
+	SubCompanyRole,
+} from "@/lib/types";
 
 interface SubCompanyDataResponse {
 	company: SubCompany;
-	members: (SubCompanyMembership & { profile?: { id: string; full_name: string; email: string } | null })[];
+	members: (SubCompanyMembership & {
+		profile?: { id: string; full_name: string; email: string } | null;
+	})[];
 	invites: SubCompanyInvite[];
 	myMembershipId: string;
 }
@@ -54,7 +56,11 @@ export function useSubCompanyData() {
 	const invites = query.data?.invites ?? [];
 	const myMembershipId = query.data?.myMembershipId ?? null;
 	const loading = query.isLoading;
-	const error = query.error ? (query.error instanceof Error ? query.error.message : "Failed to load company") : null;
+	const error = query.error
+		? query.error instanceof Error
+			? query.error.message
+			: "Failed to load company"
+		: null;
 
 	const invalidate = useCallback(() => {
 		queryClient.invalidateQueries({ queryKey: subCompanyKeys.all });
@@ -93,7 +99,11 @@ export function useSubCompanyData() {
 			email,
 			role,
 			companyId,
-		}: { email: string; role: SubCompanyRole; companyId: string }) => {
+		}: {
+			email: string;
+			role: SubCompanyRole;
+			companyId: string;
+		}) => {
 			const headers = (await getHeaders()) as Record<string, string>;
 			const res = await fetch("/api/sub-company/invite", {
 				method: "POST",
@@ -178,7 +188,11 @@ export function useSubCompanyData() {
 	const createInvite = useCallback(
 		async (email: string, role: SubCompanyRole = "foreman") => {
 			if (!company?.id) throw new Error("No company");
-			return createInviteMutation.mutateAsync({ email, role, companyId: company.id });
+			return createInviteMutation.mutateAsync({
+				email,
+				role,
+				companyId: company.id,
+			});
 		},
 		[company?.id, createInviteMutation],
 	);
@@ -214,7 +228,8 @@ export function useSubCompanyData() {
 	const isAdmin =
 		myMembershipId &&
 		members.some(
-			(m) => m.id === myMembershipId && m.role === "admin" && m.status === "active",
+			(m) =>
+				m.id === myMembershipId && m.role === "admin" && m.status === "active",
 		);
 
 	return {

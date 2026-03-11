@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/integrations/supabase/types";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { sendTransactionalEmail } from "@/lib/email-server";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 const SUPABASE_URL =
 	process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -33,7 +33,10 @@ export async function POST(req: NextRequest) {
 		} = await supabase.auth.getUser(token);
 
 		if (userError || !user?.email) {
-			return NextResponse.json({ error: "Invalid or expired token" }, { status: 401 });
+			return NextResponse.json(
+				{ error: "Invalid or expired token" },
+				{ status: 401 },
+			);
 		}
 
 		const email = user.email;

@@ -31,10 +31,7 @@ export interface ProjectDefectRow {
 	assignee_name: string | null;
 }
 
-type SupabaseRow = Omit<
-	ProjectDefectRow,
-	"creator_name" | "assignee_name"
-> & {
+type SupabaseRow = Omit<ProjectDefectRow, "creator_name" | "assignee_name"> & {
 	creator?: { full_name?: string | null } | null;
 	assignee?: { full_name?: string | null } | null;
 };

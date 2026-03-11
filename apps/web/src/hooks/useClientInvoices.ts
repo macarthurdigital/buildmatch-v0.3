@@ -65,17 +65,19 @@ async function fetchClientInvoices(
 	const { data: allItems } = (await (supabase as any)
 		.from("client_invoice_items")
 		.select("*")
-		.in("client_invoice_id", clientIds)) as { data: ClientInvoiceItemRow[] | null };
+		.in("client_invoice_id", clientIds)) as {
+		data: ClientInvoiceItemRow[] | null;
+	};
 
-	const itemsByInvoice = (allItems ?? []).reduce<Record<string, ClientInvoiceItemRow[]>>(
-		(acc, item) => {
-			const cid = (item as unknown as { client_invoice_id: string }).client_invoice_id;
-			if (!acc[cid]) acc[cid] = [];
-			acc[cid].push(item as ClientInvoiceItemRow);
-			return acc;
-		},
-		{},
-	);
+	const itemsByInvoice = (allItems ?? []).reduce<
+		Record<string, ClientInvoiceItemRow[]>
+	>((acc, item) => {
+		const cid = (item as unknown as { client_invoice_id: string })
+			.client_invoice_id;
+		if (!acc[cid]) acc[cid] = [];
+		acc[cid].push(item as ClientInvoiceItemRow);
+		return acc;
+	}, {});
 
 	return list.map((ci) => ({
 		...ci,

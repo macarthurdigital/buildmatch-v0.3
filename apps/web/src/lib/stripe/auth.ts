@@ -97,10 +97,7 @@ export async function getAuthenticatedUser(
 ): Promise<AuthenticatedUser> {
 	// Check server configuration
 	if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-		throw NextResponse.json(
-			{ error: "Server misconfigured" },
-			{ status: 500 },
-		);
+		throw NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
 	}
 
 	// Extract and validate JWT

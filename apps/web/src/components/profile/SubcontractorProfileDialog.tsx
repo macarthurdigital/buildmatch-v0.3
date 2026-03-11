@@ -1,3 +1,4 @@
+"use client";
 import { Briefcase, Clock, Image as ImageIcon, Star, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import ProfileRatingBadge from "@/components/reviews/ProfileRatingBadge";
@@ -16,14 +17,24 @@ import { useProfileRating } from "@/hooks/useProfileRating";
 import { supabase } from "@/integrations/supabase/client";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
 
+// 'limited' = pre-site-visit (no company name, email, phone)
+// 'partial' = site visit confirmed (show company, email)
+// 'full' = bid accepted / preferred contact (show everything)
+type ContactAccessLevel = "limited" | "partial" | "full";
+
 interface SubcontractorProfileDialogProps {
-	profileId: string;
-	profileName: string;
+	profileId: string | null;
+	profileName?: string;
 	companyName?: string | null;
-	trigger: React.ReactNode;
+	trigger?: React.ReactNode;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
+	accessLevel?: ContactAccessLevel;
 }
 
 interface SubcontractorData {
+	full_name: string;
+	company_name: string | null;
 	bio: string | null;
 	trades: TradeType[];
 	years_experience: number | null;
@@ -36,11 +47,22 @@ export default function SubcontractorProfileDialog({
 	profileName,
 	companyName,
 	trigger,
+	open: controlledOpen,
+	onOpenChange: controlledOnOpenChange,
+	accessLevel = "full",
 }: SubcontractorProfileDialogProps) {
-	const [open, setOpen] = useState(false);
+	const [internalOpen, setInternalOpen] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [subData, setSubData] = useState<SubcontractorData | null>(null);
-	const profileRating = useProfileRating(profileId);
+
+	// Support both controlled and uncontrolled modes
+	const isControlled = controlledOpen !== undefined;
+	const open = isControlled ? controlledOpen : internalOpen;
+	const setOpen = isControlled
+		? controlledOnOpenChange || (() => {})
+		: setInternalOpen;
+
+	const profileRating = useProfileRating(profileId || "");
 
 	useEffect(() => {
 		if (open && profileId) {
@@ -49,22 +71,44 @@ export default function SubcontractorProfileDialog({
 	}, [open, profileId]);
 
 	const fetchSubcontractorData = async () => {
+		if (!profileId) return;
 		setLoading(true);
 		try {
-			const { data, error } = await supabase
-				.from("subcontractor_profiles_public")
-				.select("bio, trades, years_experience, hourly_rate, portfolio_images")
-				.eq("profile_id", profileId)
-				.maybeSingle();
+			// Fetch both profile and subcontractor data
+			const [profileResult, subProfileResult] = await Promise.all([
+				supabase
+					.from("profiles_public")
+					.select("full_name, company_name")
+					.eq("id", profileId)
+					.maybeSingle(),
+				supabase
+					.from("subcontractor_profiles_public")
+					.select(
+						"bio, trades, years_experience, hourly_rate, portfolio_images",
+					)
+					.eq("profile_id", profileId)
+					.maybeSingle(),
+			]);
 
-			if (error) throw error;
-			if (data) {
-				// Filter out any trades that are no longer valid (e.g., 'hvac' was removed)
-				const validTrades = (data.trades || []).filter(
+			if (profileResult.error) throw profileResult.error;
+			if (subProfileResult.error) throw subProfileResult.error;
+
+			if (subProfileResult.data || profileResult.data) {
+				// Filter out any trades that are no longer valid
+				const validTrades = (subProfileResult.data?.trades || []).filter(
 					(t: string) =>
 						t !== "hvac" && Object.keys(TRADE_TYPE_LABELS).includes(t),
 				) as TradeType[];
-				setSubData({ ...data, trades: validTrades });
+
+				setSubData({
+					full_name: profileResult.data?.full_name || profileName || "Unknown",
+					company_name: profileResult.data?.company_name || companyName || null,
+					bio: subProfileResult.data?.bio || null,
+					trades: validTrades,
+					years_experience: subProfileResult.data?.years_experience || null,
+					hourly_rate: subProfileResult.data?.hourly_rate || null,
+					portfolio_images: subProfileResult.data?.portfolio_images || [],
+				});
 			} else {
 				setSubData(null);
 			}
@@ -75,9 +119,13 @@ export default function SubcontractorProfileDialog({
 		}
 	};
 
+	const displayName = subData?.full_name || profileName || "Subcontractor";
+	const displayCompany =
+		accessLevel !== "limited" ? subData?.company_name || companyName : null;
+
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>{trigger}</DialogTrigger>
+			{trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
 			<DialogContent className="max-h-[85vh] max-w-2xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-3">
@@ -86,20 +134,20 @@ export default function SubcontractorProfileDialog({
 						</div>
 						<div>
 							<div className="flex items-center gap-2">
-								<span>{profileName}</span>
-								{!profileRating.loading && (
+								<span>{displayName}</span>
+								{!profileRating.loading && profileId && (
 									<ProfileRatingBadge
 										avgRating={profileRating.avgRating}
 										totalReviews={profileRating.totalReviews}
 										size="sm"
 										profileId={profileId}
-										profileName={profileName}
+										profileName={displayName}
 									/>
 								)}
 							</div>
-							{companyName && (
+							{displayCompany && (
 								<p className="font-normal text-muted-foreground text-sm">
-									{companyName}
+									{displayCompany}
 								</p>
 							)}
 						</div>

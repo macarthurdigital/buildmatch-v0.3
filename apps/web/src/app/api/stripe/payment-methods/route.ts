@@ -106,10 +106,7 @@ export async function GET(req: NextRequest) {
 			);
 		}
 		if (!profile) {
-			return NextResponse.json(
-				{ error: "Profile not found" },
-				{ status: 404 },
-			);
+			return NextResponse.json({ error: "Profile not found" }, { status: 404 });
 		}
 
 		if (profile.role !== "builder") {

@@ -1,55 +1,72 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import SubcontractorInvoicesTab from './SubcontractorInvoicesTab';
-import ClientInvoicesTab from './ClientInvoicesTab';
-import FeatureGate from '@/components/portal/FeatureGate';
+import { useEffect, useState } from "react";
+import FeatureGate from "@/components/portal/FeatureGate";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/integrations/supabase/client";
+import ClientInvoicesTab from "./ClientInvoicesTab";
+import SubcontractorInvoicesTab from "./SubcontractorInvoicesTab";
 
 interface ProjectInvoicesSectionProps {
-  projectId: string;
-  projectName: string;
+	projectId: string;
+	projectName: string;
 }
 
-export default function ProjectInvoicesSection({ projectId, projectName }: ProjectInvoicesSectionProps) {
-  const [activeTab, setActiveTab] = useState('subcontractor');
+export default function ProjectInvoicesSection({
+	projectId,
+	projectName,
+}: ProjectInvoicesSectionProps) {
+	const [budgetItems, setBudgetItems] = useState<
+		{ id: string; label: string }[]
+	>([]);
 
-  return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-      {/* Mobile: dropdown */}
-      <div className="mb-4 w-full sm:hidden">
-        <Select value={activeTab} onValueChange={setActiveTab}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Invoices" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="subcontractor">Subcontractor Invoices</SelectItem>
-            <SelectItem value="client">Client Invoices</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      {/* Desktop: tab list */}
-      <TabsList className="mb-4 hidden sm:inline-flex">
-        <TabsTrigger value="subcontractor">Subcontractor Invoices</TabsTrigger>
-        <TabsTrigger value="client">Client Invoices</TabsTrigger>
-      </TabsList>
+	useEffect(() => {
+		const fetchBudgetItems = async () => {
+			const [catRes, itemRes] = await Promise.all([
+				supabase
+					.from("project_budget_categories")
+					.select("id, name")
+					.eq("project_id", projectId)
+					.order("sort_order"),
+				supabase
+					.from("project_budget_items")
+					.select("id, category_id, cost_code, description")
+					.eq("project_id", projectId)
+					.order("sort_order"),
+			]);
+			const cats = catRes.data || [];
+			const items = itemRes.data || [];
+			const options = items.map((item: any) => {
+				const cat = cats.find((c: any) => c.id === item.category_id);
+				return {
+					id: item.id,
+					label: `${cat?.name || ""} → ${item.cost_code ? `[${item.cost_code}] ` : ""}${item.description}`,
+				};
+			});
+			setBudgetItems(options);
+		};
+		fetchBudgetItems();
+	}, [projectId]);
 
-      <TabsContent value="subcontractor" className="mt-4 sm:mt-4">
-        <SubcontractorInvoicesTab projectId={projectId} />
-      </TabsContent>
+	return (
+		<Tabs defaultValue="subcontractor" className="w-full">
+			<TabsList className="mb-4">
+				<TabsTrigger value="subcontractor">Subcontractor Invoices</TabsTrigger>
+				<TabsTrigger value="client">Client Invoices</TabsTrigger>
+			</TabsList>
 
-      <TabsContent value="client" className="mt-4 sm:mt-4">
-        <FeatureGate feature="client_invoicing">
-          <ClientInvoicesTab projectId={projectId} projectName={projectName} />
-        </FeatureGate>
-      </TabsContent>
-    </Tabs>
-  );
+			<TabsContent value="subcontractor">
+				<SubcontractorInvoicesTab
+					projectId={projectId}
+					budgetItems={budgetItems}
+				/>
+			</TabsContent>
+
+			<TabsContent value="client">
+				<FeatureGate feature="client_invoicing">
+					<ClientInvoicesTab projectId={projectId} projectName={projectName} />
+				</FeatureGate>
+			</TabsContent>
+		</Tabs>
+	);
 }

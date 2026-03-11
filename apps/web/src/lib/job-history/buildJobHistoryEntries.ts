@@ -91,7 +91,9 @@ export type JobHistoryRawInput = {
  * Pure function that converts pre-fetched raw job data into a sorted
  * chronological activity timeline. Can run on server or client.
  */
-export function buildJobHistoryEntries(input: JobHistoryRawInput): JobHistoryEntry[] {
+export function buildJobHistoryEntries(
+	input: JobHistoryRawInput,
+): JobHistoryEntry[] {
 	const {
 		jobCreatedAt,
 		bids,
@@ -119,7 +121,8 @@ export function buildJobHistoryEntries(input: JobHistoryRawInput): JobHistoryEnt
 	}
 
 	for (const b of bids) {
-		const name = nameBySubcontractorId.get(b.subcontractor_id) ?? "Subcontractor";
+		const name =
+			nameBySubcontractorId.get(b.subcontractor_id) ?? "Subcontractor";
 		result.push({
 			id: `bid-${b.id}-submitted`,
 			date: b.created_at,
@@ -243,7 +246,9 @@ export function buildJobHistoryEntries(input: JobHistoryRawInput): JobHistoryEnt
 	}
 
 	for (const pi of paymentIntents) {
-		const milestone = pi.milestone_id ? milestoneById.get(pi.milestone_id) : null;
+		const milestone = pi.milestone_id
+			? milestoneById.get(pi.milestone_id)
+			: null;
 		const date = milestone?.paid_at ?? pi.updated_at;
 		const description = milestone?.title ?? "Timesheet payment";
 		result.push({
@@ -257,7 +262,9 @@ export function buildJobHistoryEntries(input: JobHistoryRawInput): JobHistoryEnt
 
 	for (const r of refunds) {
 		const pi = paymentIntents.find((p) => p.id === r.payment_intent_id);
-		const milestone = pi?.milestone_id ? milestoneById.get(pi.milestone_id) : null;
+		const milestone = pi?.milestone_id
+			? milestoneById.get(pi.milestone_id)
+			: null;
 		const label = milestone?.title ?? "Timesheet payment";
 		result.push({
 			id: `refund-${r.id}`,

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { JobHistoryEntry } from "@/lib/types";
 import { buildJobHistoryEntries } from "@/lib/job-history/buildJobHistoryEntries";
 import { logger } from "@/lib/logger";
+import type { JobHistoryEntry } from "@/lib/types";
 
 const sb = supabase as {
 	from: (table: string) => ReturnType<typeof supabase.from>;
@@ -13,7 +13,9 @@ export function useJobHistory(
 	options?: { initialEntries?: JobHistoryEntry[] | null },
 ): { entries: JobHistoryEntry[]; loading: boolean } {
 	const initialEntries = options?.initialEntries ?? null;
-	const [entries, setEntries] = useState<JobHistoryEntry[]>(initialEntries ?? []);
+	const [entries, setEntries] = useState<JobHistoryEntry[]>(
+		initialEntries ?? [],
+	);
 	const [loading, setLoading] = useState(initialEntries == null);
 
 	useEffect(() => {
@@ -165,9 +167,12 @@ export function useJobHistory(
 						? await sb.from("profiles").select("id, full_name").in("id", subIds)
 						: { data: [] };
 				const nameBySubcontractorId = new Map(
-					((profilesRes.data ?? []) as unknown as { id: string; full_name: string }[]).map(
-						(p) => [p.id, p.full_name ?? "Subcontractor"] as const,
-					),
+					(
+						(profilesRes.data ?? []) as unknown as {
+							id: string;
+							full_name: string;
+						}[]
+					).map((p) => [p.id, p.full_name ?? "Subcontractor"] as const),
 				);
 
 				const result = buildJobHistoryEntries({

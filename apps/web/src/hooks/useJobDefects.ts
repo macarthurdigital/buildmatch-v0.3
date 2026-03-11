@@ -1,14 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { ProjectDefectRow } from "@/hooks/useProjectDefects";
 import { supabase } from "@/integrations/supabase/client";
 import { jobKeys } from "@/lib/query-keys";
-import type { ProjectDefectRow } from "@/hooks/useProjectDefects";
 
-type SupabaseRow = Omit<
-	ProjectDefectRow,
-	"creator_name" | "assignee_name"
-> & {
+type SupabaseRow = Omit<ProjectDefectRow, "creator_name" | "assignee_name"> & {
 	creator?: { full_name?: string | null } | null;
 	assignee?: { full_name?: string | null } | null;
 };

@@ -1,10 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
 import {
 	BookOpen,
 	Calendar,
@@ -18,14 +14,19 @@ import {
 	User,
 	Wind,
 } from "lucide-react";
-import { format } from "date-fns";
-import { logger } from "@/lib/logger";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import SiteDiaryDialog from "@/components/calendar/SiteDiaryDialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
 
 interface DiaryEntry {
 	id: string;
@@ -50,7 +51,7 @@ const weatherOptions = [
 	{ value: "snowy", label: "Snowy", icon: Snowflake },
 ];
 
-function getWeatherIcon(weather: string | null) {
+const getWeatherIcon = (weather: string | null) => {
 	if (!weather) return <Cloud className="h-4 w-4" />;
 	const opt = weatherOptions.find((w) => w.value === weather);
 	if (opt) {
@@ -58,18 +59,20 @@ function getWeatherIcon(weather: string | null) {
 		return <Icon className="h-4 w-4" />;
 	}
 	return <Cloud className="h-4 w-4" />;
-}
+};
 
 export default function BuilderSiteDiaryTab({
 	projectId,
 	projectName,
 }: BuilderSiteDiaryTabProps) {
+	const { profile } = useAuth();
 	const [entries, setEntries] = useState<DiaryEntry[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [diaryDialogOpen, setDiaryDialogOpen] = useState(false);
 	const [selectedDate, setSelectedDate] = useState(new Date());
 	const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
 
+	// Group entries by month
 	const groupedEntries = useMemo(() => {
 		const groups: Record<string, DiaryEntry[]> = {};
 		for (const entry of entries) {
@@ -83,12 +86,13 @@ export default function BuilderSiteDiaryTab({
 		return groups;
 	}, [entries]);
 
+	// Auto-expand first month
 	useEffect(() => {
 		const months = Object.keys(groupedEntries);
 		if (months.length > 0 && !expandedMonth) {
 			setExpandedMonth(months[0]);
 		}
-	}, [groupedEntries, expandedMonth]);
+	}, [groupedEntries]);
 
 	const fetchEntries = useCallback(async () => {
 		try {
@@ -100,13 +104,14 @@ export default function BuilderSiteDiaryTab({
 
 			if (error) throw error;
 
+			// Get attendee counts
 			const entriesWithCounts = await Promise.all(
 				(data || []).map(async (entry) => {
 					const { count } = await supabase
 						.from("site_diary_attendees")
 						.select("*", { count: "exact", head: true })
 						.eq("diary_entry_id", entry.id);
-					return { ...entry, attendee_count: count ?? 0 };
+					return { ...entry, attendee_count: count || 0 };
 				}),
 			);
 
@@ -134,7 +139,7 @@ export default function BuilderSiteDiaryTab({
 
 	return (
 		<div className="space-y-6">
-			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex items-center justify-between">
 				<div>
 					<h3 className="font-semibold text-lg">Site Diary</h3>
 					<p className="text-muted-foreground text-sm">
@@ -150,10 +155,7 @@ export default function BuilderSiteDiaryTab({
 			{loading ? (
 				<div className="space-y-3">
 					{[1, 2, 3].map((i) => (
-						<div
-							key={i}
-							className="h-24 animate-pulse rounded-lg bg-muted"
-						/>
+						<div key={i} className="h-24 animate-pulse rounded-lg bg-muted" />
 					))}
 				</div>
 			) : entries.length === 0 ? (
@@ -176,9 +178,7 @@ export default function BuilderSiteDiaryTab({
 						<Collapsible
 							key={month}
 							open={expandedMonth === month}
-							onOpenChange={(open) =>
-								setExpandedMonth(open ? month : null)
-							}
+							onOpenChange={(open) => setExpandedMonth(open ? month : null)}
 						>
 							<CollapsibleTrigger asChild>
 								<Card className="cursor-pointer transition-shadow hover:shadow-md">
@@ -199,7 +199,7 @@ export default function BuilderSiteDiaryTab({
 									</CardContent>
 								</Card>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="ml-2 mt-2 space-y-2">
+							<CollapsibleContent className="mt-2 ml-2 space-y-2">
 								{monthEntries.map((entry) => (
 									<Card
 										key={entry.id}
@@ -213,20 +213,13 @@ export default function BuilderSiteDiaryTab({
 														<Calendar className="h-4 w-4 text-primary" />
 														<span className="font-semibold">
 															{format(
-																new Date(
-																	entry.entry_date + "T00:00:00",
-																),
+																new Date(entry.entry_date + "T00:00:00"),
 																"EEEE, MMMM d, yyyy",
 															)}
 														</span>
 														{entry.weather_conditions && (
-															<Badge
-																variant="secondary"
-																className="gap-1"
-															>
-																{getWeatherIcon(
-																	entry.weather_conditions,
-																)}
+															<Badge variant="secondary" className="gap-1">
+																{getWeatherIcon(entry.weather_conditions)}
 																{entry.weather_conditions}
 															</Badge>
 														)}
@@ -237,13 +230,12 @@ export default function BuilderSiteDiaryTab({
 														</p>
 													)}
 													<div className="mt-2 flex items-center gap-4">
-														{entry.photos &&
-															entry.photos.length > 0 && (
-																<span className="flex items-center gap-1 text-muted-foreground text-sm">
-																	<Camera className="h-4 w-4" />
-																	{entry.photos.length} photo(s)
-																</span>
-															)}
+														{entry.photos && entry.photos.length > 0 && (
+															<span className="flex items-center gap-1 text-muted-foreground text-sm">
+																<Camera className="h-4 w-4" />
+																{entry.photos.length} photo(s)
+															</span>
+														)}
 														{(entry.attendee_count ?? 0) > 0 && (
 															<span className="flex items-center gap-1 text-muted-foreground text-sm">
 																<User className="h-4 w-4" />
@@ -266,8 +258,9 @@ export default function BuilderSiteDiaryTab({
 				open={diaryDialogOpen}
 				onOpenChange={setDiaryDialogOpen}
 				date={selectedDate}
-				defaultProjectId={projectId}
-				onSaved={() => fetchEntries()}
+				onSaved={() => {
+					fetchEntries();
+				}}
 			/>
 		</div>
 	);

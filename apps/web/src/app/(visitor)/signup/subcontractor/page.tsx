@@ -18,9 +18,9 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { hasValidABNLength } from "@/lib/abnValidation";
 import { logger } from "@/lib/logger";
 import { TRADE_TYPE_LABELS, type TradeType } from "@/lib/types";
-import { hasValidABNLength } from "@/lib/abnValidation";
 
 const signupSchema = z
 	.object({
@@ -126,7 +126,8 @@ function SubcontractorSignupContent() {
 							</h1>
 							<p className="mb-6 text-muted-foreground">
 								We've sent a confirmation link to your email address. Click it
-								to verify your account, then our team will review your application.
+								to verify your account, then our team will review your
+								application.
 							</p>
 							<div className="mb-6 rounded-lg bg-muted/50 p-4 text-muted-foreground text-sm">
 								<p className="mb-1 font-medium text-foreground">

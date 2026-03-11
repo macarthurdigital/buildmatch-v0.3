@@ -1,12 +1,7 @@
-import type { Metadata } from "next";
-import BuilderLayoutClient from "./BuilderLayoutClient";
+"use client";
+import type { ReactNode } from "react";
+import PortalLayout from "@/components/portal/PortalLayout";
 
-export const metadata: Metadata = {
-	title: "Builder",
-};
-
-export default function BuilderLayout({
-	children,
-}: Readonly<{ children: React.ReactNode }>) {
-	return <BuilderLayoutClient>{children}</BuilderLayoutClient>;
+export default function BuilderLayout({ children }: { children: ReactNode }) {
+	return <PortalLayout type="builder">{children}</PortalLayout>;
 }

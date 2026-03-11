@@ -4,27 +4,27 @@
  */
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
-import { formatCurrency, formatDate, sanitizeText } from "./pdf-utils";
 import {
-	INVOICE_TITLE,
-	BILL_TO_LABEL,
-	SUBTOTAL_LABEL,
-	TOTAL_MARGIN_LABEL,
-	GST_LABEL,
-	TOTAL_DUE_LABEL,
-	NOTES_LABEL,
-	PAYMENT_DETAILS_LABEL,
-	DATE_LABEL,
-	DUE_DATE_LABEL,
-} from "./invoice-template";
-import {
-	Letterhead,
+	colStyles,
 	HeaderRow,
 	InvoiceTable,
-	TotalsBlock,
 	invoicePdfStylesheet,
-	colStyles,
+	Letterhead,
+	TotalsBlock,
 } from "./components";
+import {
+	BILL_TO_LABEL,
+	DATE_LABEL,
+	DUE_DATE_LABEL,
+	GST_LABEL,
+	INVOICE_TITLE,
+	NOTES_LABEL,
+	PAYMENT_DETAILS_LABEL,
+	SUBTOTAL_LABEL,
+	TOTAL_DUE_LABEL,
+	TOTAL_MARGIN_LABEL,
+} from "./invoice-template";
+import { formatCurrency, formatDate, sanitizeText } from "./pdf-utils";
 
 export interface ClientInvoiceLineItem {
 	description?: string | null;
@@ -85,7 +85,9 @@ export function ClientInvoicePDF(props: ClientInvoicePDFProps) {
 
 	const datePairs = [
 		{ label: DATE_LABEL, value: formatDate(invoiceDate) },
-		...(dueDate ? [{ label: DUE_DATE_LABEL, value: formatDate(dueDate) }] as const : []),
+		...(dueDate
+			? ([{ label: DUE_DATE_LABEL, value: formatDate(dueDate) }] as const)
+			: []),
 	];
 
 	const rows = (lineItems ?? []).map((item) => {
@@ -111,10 +113,14 @@ export function ClientInvoicePDF(props: ClientInvoicePDFProps) {
 			? [{ label: GST_LABEL, value: gstAmount }]
 			: []),
 	];
-	const totalLabel = gstIncluded && gstAmount > 0 ? TOTAL_DUE_LABEL : "Total Due";
+	const totalLabel =
+		gstIncluded && gstAmount > 0 ? TOTAL_DUE_LABEL : "Total Due";
 
 	const hasPaymentDetails =
-		paymentAccountName || paymentBsb || paymentAccountNumber || paymentInstructions;
+		paymentAccountName ||
+		paymentBsb ||
+		paymentAccountNumber ||
+		paymentInstructions;
 
 	return (
 		<Document>
@@ -142,10 +148,7 @@ export function ClientInvoicePDF(props: ClientInvoicePDFProps) {
 					</View>
 				)}
 
-				<InvoiceTable
-					columns={clientTableColumns}
-					rows={rows}
-				/>
+				<InvoiceTable columns={clientTableColumns} rows={rows} />
 
 				<TotalsBlock
 					rows={totalsRows}
@@ -160,10 +163,7 @@ export function ClientInvoicePDF(props: ClientInvoicePDFProps) {
 							.split(/\r?\n/)
 							.slice(0, 3)
 							.map((line, i) => (
-								<Text
-									key={i}
-									style={invoicePdfStylesheet.sectionValue}
-								>
+								<Text key={i} style={invoicePdfStylesheet.sectionValue}>
 									{line.slice(0, 80)}
 								</Text>
 							))}
@@ -203,12 +203,7 @@ export function ClientInvoicePDF(props: ClientInvoicePDFProps) {
 					</View>
 				)}
 
-				<Text
-					style={[
-						invoicePdfStylesheet.letterheadLine,
-						{ marginTop: 320 },
-					]}
-				>
+				<Text style={[invoicePdfStylesheet.letterheadLine, { marginTop: 320 }]}>
 					Supporting documentation attached
 				</Text>
 			</Page>

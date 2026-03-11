@@ -38,7 +38,10 @@ export async function PATCH(
 			.maybeSingle();
 
 		if (!existing) {
-			return NextResponse.json({ error: "Time log not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Time log not found" },
+				{ status: 404 },
+			);
 		}
 
 		const body = await req.json().catch(() => ({}));
@@ -57,10 +60,21 @@ export async function PATCH(
 		] as const;
 		for (const key of allowed) {
 			if (body[key] === undefined) continue;
-			if (key === "work_date" || key === "description" || key === "timesheet_url") {
+			if (
+				key === "work_date" ||
+				key === "description" ||
+				key === "timesheet_url"
+			) {
 				update[key] = body[key] != null ? String(body[key]) : null;
-			} else if (key === "hours_worked" || key === "total_amount" || key === "materials_margin_applied") {
-				update[key] = typeof body[key] === "number" && Number.isFinite(body[key]) ? body[key] : null;
+			} else if (
+				key === "hours_worked" ||
+				key === "total_amount" ||
+				key === "materials_margin_applied"
+			) {
+				update[key] =
+					typeof body[key] === "number" && Number.isFinite(body[key])
+						? body[key]
+						: null;
 			} else if (key === "workers_count") {
 				update[key] = typeof body[key] === "number" ? body[key] : 1;
 			} else if (key === "worker_details" || key === "material_items") {
@@ -79,10 +93,14 @@ export async function PATCH(
 		].some((key) => body[key] !== undefined);
 		if (shouldRecalculateDerivedFields) {
 			const workerDetails = parseWorkerDetails(
-				body.worker_details !== undefined ? body.worker_details : existing.worker_details,
+				body.worker_details !== undefined
+					? body.worker_details
+					: existing.worker_details,
 			);
 			const materialItems = parseMaterialItems(
-				body.material_items !== undefined ? body.material_items : existing.material_items,
+				body.material_items !== undefined
+					? body.material_items
+					: existing.material_items,
 			);
 			const materialsMarginApplied = sanitizeMarginPercent(
 				body.materials_margin_applied !== undefined
@@ -123,7 +141,10 @@ export async function PATCH(
 				: fallbackTotalAmount;
 		}
 		if (Object.keys(update).length === 0) {
-			return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "No fields to update" },
+				{ status: 400 },
+			);
 		}
 
 		const { data: log, error } = await admin

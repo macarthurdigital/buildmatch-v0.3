@@ -4,13 +4,14 @@
  * Summary page is generated with @react-pdf/renderer; append uses pdf-lib.
  */
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import React, { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
-import { appendFileToPdfDocument } from "./pdf-utils";
-import { ClientInvoicePDF } from "./ClientInvoicePDF";
+import type React from "react";
+import { createElement } from "react";
 import type { ClientInvoiceLineItem } from "./ClientInvoicePDF";
+import { ClientInvoicePDF } from "./ClientInvoicePDF";
+import { appendFileToPdfDocument } from "./pdf-utils";
 
 const BUCKET = "project-invoices";
 
@@ -29,7 +30,7 @@ export interface MergeClientInvoiceResult {
 
 export async function mergeClientInvoicePdf(
 	admin: SupabaseClient,
-	params: MergeClientInvoiceParams
+	params: MergeClientInvoiceParams,
 ): Promise<MergeClientInvoiceResult> {
 	const { clientInvoiceId, projectId, invoiceNumber, fileUrls } = params;
 
@@ -61,21 +62,28 @@ export async function mergeClientInvoicePdf(
 	const inv = invoiceData as Record<string, unknown>;
 
 	const clientInvoiceProps = {
-		issuerCompanyName: builderProfile?.company_name ?? (inv.builder_company_name as string | null) ?? null,
+		issuerCompanyName:
+			builderProfile?.company_name ??
+			(inv.builder_company_name as string | null) ??
+			null,
 		issuerAbn: inv.builder_abn != null ? String(inv.builder_abn) : null,
 		issuerAddress:
-			inv.builder_company_address != null && String(inv.builder_company_address).trim()
+			inv.builder_company_address != null &&
+			String(inv.builder_company_address).trim()
 				? String(inv.builder_company_address).trim()
 				: null,
 		invoiceNumber: String(invoiceData.invoice_number),
 		invoiceDate: String(invoiceData.invoice_date),
 		dueDate: invoiceData.due_date != null ? String(invoiceData.due_date) : null,
-		clientName: invoiceData.client_name != null ? String(invoiceData.client_name) : null,
+		clientName:
+			invoiceData.client_name != null ? String(invoiceData.client_name) : null,
 		lineItems: (lineItems ?? []).map((item: Record<string, unknown>) => ({
 			description: item.description != null ? String(item.description) : null,
 			amount: item.amount != null ? Number(item.amount) : 0,
-			margin_percent: item.margin_percent != null ? Number(item.margin_percent) : 0,
-			total: item.total != null ? Number(item.total) : Number(item.amount) ?? 0,
+			margin_percent:
+				item.margin_percent != null ? Number(item.margin_percent) : 0,
+			total:
+				item.total != null ? Number(item.total) : (Number(item.amount) ?? 0),
 		})) as ClientInvoiceLineItem[],
 		subtotal: Number(invoiceData.subtotal),
 		marginAmount: Number(invoiceData.margin_amount),
@@ -83,15 +91,23 @@ export async function mergeClientInvoicePdf(
 		gstAmount: Number(inv.gst_amount ?? 0),
 		total: Number(invoiceData.total),
 		notes: invoiceData.notes != null ? String(invoiceData.notes) : null,
-		paymentAccountName: inv.payment_account_name != null ? String(inv.payment_account_name) : null,
+		paymentAccountName:
+			inv.payment_account_name != null
+				? String(inv.payment_account_name)
+				: null,
 		paymentBsb: inv.payment_bsb != null ? String(inv.payment_bsb) : null,
-		paymentAccountNumber: inv.payment_account_number != null ? String(inv.payment_account_number) : null,
+		paymentAccountNumber:
+			inv.payment_account_number != null
+				? String(inv.payment_account_number)
+				: null,
 		paymentInstructions:
-			inv.payment_instructions != null ? String(inv.payment_instructions) : null,
+			inv.payment_instructions != null
+				? String(inv.payment_instructions)
+				: null,
 	};
 
 	const summaryBuffer = await renderToBuffer(
-		createElement(ClientInvoicePDF, clientInvoiceProps) as React.ReactElement
+		createElement(ClientInvoicePDF, clientInvoiceProps) as React.ReactElement,
 	);
 
 	const mergedPdf = await PDFDocument.load(summaryBuffer);

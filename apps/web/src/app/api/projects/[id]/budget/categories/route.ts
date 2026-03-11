@@ -9,8 +9,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
-import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 import type { ProjectBudgetCategory } from "@/lib/types";
+import { getProjectAndAssertBudgetAccess } from "../lib/assert-budget-access";
 
 export async function GET(
 	req: NextRequest,
@@ -69,10 +69,7 @@ export async function POST(
 		const body = await req.json().catch(() => ({}));
 		const name = typeof body.name === "string" ? body.name.trim() : "";
 		if (!name) {
-			return NextResponse.json(
-				{ error: "name is required" },
-				{ status: 400 },
-			);
+			return NextResponse.json({ error: "name is required" }, { status: 400 });
 		}
 		const sort_order =
 			typeof body.sort_order === "number" && Number.isFinite(body.sort_order)

@@ -14,9 +14,9 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
-import { isSupabaseConnectionTimeout } from "@/lib/supabase-api";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { stripe } from "@/lib/stripe/server";
+import { isSupabaseConnectionTimeout } from "@/lib/supabase-api";
 
 export async function GET(req: NextRequest) {
 	try {
@@ -69,8 +69,11 @@ export async function GET(req: NextRequest) {
 			);
 
 			// Determine onboarding status based on Stripe account state
-			let onboardingStatus: "pending" | "in_progress" | "complete" | "rejected" =
-				stripeAccount.onboarding_status as any;
+			let onboardingStatus:
+				| "pending"
+				| "in_progress"
+				| "complete"
+				| "rejected" = stripeAccount.onboarding_status as any;
 
 			if (account.details_submitted && account.charges_enabled) {
 				onboardingStatus = "complete";

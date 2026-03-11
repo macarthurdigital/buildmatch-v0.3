@@ -1,8 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/integrations/supabase/types";
-import { sendTransactionalEmail } from "@/lib/transactional-email";
 import { createFetchWithTimeout } from "@/lib/supabase-api";
+import { sendTransactionalEmail } from "@/lib/transactional-email";
 
 const SUPABASE_URL =
 	process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -113,21 +113,25 @@ export async function POST(req: NextRequest) {
 
 		const callerUserId = jwtPayload.sub;
 
-		const admin = createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-			auth: {
-				persistSession: false,
-				autoRefreshToken: false,
-			},
-			db: {
-				schema: "public",
-			},
-			global: {
-				fetch: createFetchWithTimeout(),
-				headers: {
-					apikey: SUPABASE_SERVICE_ROLE_KEY,
+		const admin = createClient<Database>(
+			SUPABASE_URL,
+			SUPABASE_SERVICE_ROLE_KEY,
+			{
+				auth: {
+					persistSession: false,
+					autoRefreshToken: false,
+				},
+				db: {
+					schema: "public",
+				},
+				global: {
+					fetch: createFetchWithTimeout(),
+					headers: {
+						apikey: SUPABASE_SERVICE_ROLE_KEY,
+					},
 				},
 			},
-		});
+		);
 
 		const body: NotifyMatchingSubsRequest = await req.json();
 		const {

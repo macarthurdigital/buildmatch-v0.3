@@ -13,7 +13,7 @@ const Index = () => {
 			<Hero />
 
 			{/* Builder Dashboard Preview */}
-			<section className="bg-muted/30 py-12 sm:py-16 lg:py-20 w-full">
+			<section className="w-full bg-muted/30 py-12 sm:py-16 lg:py-20">
 				<div className="container mx-auto px-4">
 					<div className="mx-auto max-w-6xl">
 						<div className="mb-8 text-center sm:mb-12">

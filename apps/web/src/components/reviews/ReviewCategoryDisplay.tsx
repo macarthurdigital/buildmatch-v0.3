@@ -11,6 +11,19 @@ interface ReviewCategoryDisplayProps {
 	reviewerRole: "builder" | "subcontractor";
 }
 
+// Valid categories for each role
+const VALID_BUILDER_CATEGORIES = [
+	"site_readiness",
+	"communication",
+	"payment_on_time",
+];
+const VALID_SUBCONTRACTOR_CATEGORIES = [
+	"job_quality",
+	"cleanliness",
+	"reliability_timeliness",
+	"communication",
+];
+
 export default function ReviewCategoryDisplay({
 	categories,
 	reviewerRole,
@@ -25,9 +38,20 @@ export default function ReviewCategoryDisplay({
 		site_readiness_communication: "Site Readiness / Communication",
 	};
 
+	// Filter to only valid categories for the reviewer role
+	const validCategories =
+		reviewerRole === "builder"
+			? VALID_SUBCONTRACTOR_CATEGORIES
+			: VALID_BUILDER_CATEGORIES;
+
+	const filteredCategories = categories.filter(
+		(cat) =>
+			validCategories.includes(cat.category) || legacyLabels[cat.category],
+	);
+
 	return (
 		<div className="grid grid-cols-2 gap-2">
-			{categories.map((cat) => {
+			{filteredCategories.map((cat) => {
 				const config = (categoryLabels as any)[cat.category];
 				const label =
 					config?.label || legacyLabels[cat.category] || cat.category;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, type useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 const STORAGE_URL_REGEX = /\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/;

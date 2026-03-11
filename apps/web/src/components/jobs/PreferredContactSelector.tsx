@@ -1,3 +1,5 @@
+"use client";
+
 import { Building2, Search, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -7,7 +9,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
-import { SubcontractorProfileLink } from "@/components/profile/SubcontractorProfileLink";
 
 interface PreferredContact {
 	id: string;
@@ -22,11 +23,14 @@ interface PreferredContact {
 interface PreferredContactSelectorProps {
 	selectedIds: string[];
 	onSelectionChange: (ids: string[]) => void;
+	/** Extra profile IDs to always include (e.g. from capacity panel) */
+	extraProfileIds?: string[];
 }
 
 export default function PreferredContactSelector({
 	selectedIds,
 	onSelectionChange,
+	extraProfileIds = [],
 }: PreferredContactSelectorProps) {
 	const { profile } = useAuth();
 	const [contacts, setContacts] = useState<PreferredContact[]>([]);
@@ -37,7 +41,7 @@ export default function PreferredContactSelector({
 		if (profile) {
 			fetchContacts();
 		}
-	}, [profile]);
+	}, [profile, extraProfileIds.join(",")]);
 
 	const fetchContacts = async () => {
 		if (!profile) return;
@@ -58,7 +62,34 @@ export default function PreferredContactSelector({
 				.order("created_at", { ascending: false });
 
 			if (error) throw error;
-			setContacts(data as PreferredContact[]);
+			const result = (data as PreferredContact[]) || [];
+
+			// Merge extra profiles that aren't already preferred contacts
+			const existingIds = new Set(result.map((c) => c.subcontractor_id));
+			const missingIds = extraProfileIds.filter((id) => !existingIds.has(id));
+
+			if (missingIds.length > 0) {
+				const { data: extraProfiles } = await supabase
+					.from("profiles")
+					.select("id, full_name, company_name")
+					.in("id", missingIds);
+
+				if (extraProfiles) {
+					for (const ep of extraProfiles) {
+						result.unshift({
+							id: `extra-${ep.id}`,
+							subcontractor_id: ep.id,
+							subcontractor: {
+								id: ep.id,
+								full_name: ep.full_name,
+								company_name: ep.company_name,
+							},
+						});
+					}
+				}
+			}
+
+			setContacts(result);
 		} catch (error) {
 			logger.error("Error fetching preferred contacts:", error);
 		} finally {
@@ -159,24 +190,12 @@ export default function PreferredContactSelector({
 							/>
 							<div className="flex-1">
 								<div className="font-medium text-sm">
-									{contact.subcontractor?.id ? (
-										<SubcontractorProfileLink
-											profileId={contact.subcontractor.id}
-											displayName={contact.subcontractor.full_name ?? "Subcontractor"}
-											companyName={contact.subcontractor.company_name}
-										/>
-									) : (
-										contact.subcontractor?.full_name
-									)}
+									{contact.subcontractor?.full_name}
 								</div>
 								{contact.subcontractor?.company_name && (
 									<div className="flex items-center gap-1 text-muted-foreground text-xs">
 										<Building2 className="h-3 w-3" />
-										<SubcontractorProfileLink
-											profileId={contact.subcontractor_id}
-											displayName={contact.subcontractor.company_name}
-											className="text-muted-foreground hover:text-primary"
-										/>
+										{contact.subcontractor.company_name}
 									</div>
 								)}
 							</div>

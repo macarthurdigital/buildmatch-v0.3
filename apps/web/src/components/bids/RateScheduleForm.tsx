@@ -1,5 +1,7 @@
 "use client";
 
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +13,6 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/gst";
-import { Plus, Trash2 } from "lucide-react";
 
 export interface RateItem {
 	description: string;
@@ -71,7 +72,7 @@ export default function RateScheduleForm({
 	return (
 		<div className="space-y-3">
 			<div className="flex items-center justify-between">
-				<Label className="text-sm font-medium">Rate Schedule</Label>
+				<Label className="font-medium text-sm">Rate Schedule</Label>
 				<Button type="button" variant="outline" size="sm" onClick={addItem}>
 					<Plus className="mr-1 h-3.5 w-3.5" />
 					Add Item
@@ -79,7 +80,7 @@ export default function RateScheduleForm({
 			</div>
 
 			{items.length === 0 && (
-				<p className="rounded-lg border border-dashed py-4 text-center text-sm text-muted-foreground">
+				<p className="rounded-lg border border-dashed py-4 text-center text-muted-foreground text-sm">
 					Add rate items to define your pricing schedule
 				</p>
 			)}
@@ -112,7 +113,7 @@ export default function RateScheduleForm({
 					</div>
 					<div className="grid grid-cols-3 gap-2">
 						<div className="space-y-1">
-							<Label className="text-xs text-muted-foreground">Unit</Label>
+							<Label className="text-muted-foreground text-xs">Unit</Label>
 							<Select
 								value={item.unit}
 								onValueChange={(v) => updateItem(index, "unit", v)}
@@ -130,7 +131,7 @@ export default function RateScheduleForm({
 							</Select>
 						</div>
 						<div className="space-y-1">
-							<Label className="text-xs text-muted-foreground">
+							<Label className="text-muted-foreground text-xs">
 								Rate ($/{item.unit})
 							</Label>
 							<Input
@@ -141,18 +142,16 @@ export default function RateScheduleForm({
 									updateItem(
 										index,
 										"unit_rate",
-										parseFloat(e.target.value) || 0,
+										Number.parseFloat(e.target.value) || 0,
 									)
 								}
-								min={0}
+								min="0"
 								step="0.01"
 								className="h-9"
 							/>
 						</div>
 						<div className="space-y-1">
-							<Label className="text-xs text-muted-foreground">
-								Est. Qty
-							</Label>
+							<Label className="text-muted-foreground text-xs">Est. Qty</Label>
 							<Input
 								type="number"
 								placeholder="0"
@@ -161,17 +160,17 @@ export default function RateScheduleForm({
 									updateItem(
 										index,
 										"estimated_quantity",
-										parseFloat(e.target.value) || 0,
+										Number.parseFloat(e.target.value) || 0,
 									)
 								}
-								min={0}
+								min="0"
 								step="0.01"
 								className="h-9"
 							/>
 						</div>
 					</div>
 					{item.unit_rate > 0 && item.estimated_quantity > 0 && (
-						<div className="text-right text-xs text-muted-foreground">
+						<div className="text-right text-muted-foreground text-xs">
 							Line total:{" "}
 							<span className="font-medium text-foreground">
 								{formatCurrency(item.unit_rate * item.estimated_quantity)}
@@ -184,12 +183,12 @@ export default function RateScheduleForm({
 			{items.length > 0 && total > 0 && (
 				<div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/20 dark:bg-amber-500/10">
 					<div className="flex items-center justify-between">
-						<span className="text-sm font-medium">Estimated Total</span>
-						<span className="text-lg font-bold tabular-nums">
+						<span className="font-medium text-sm">Estimated Total</span>
+						<span className="font-bold text-lg tabular-nums">
 							{formatCurrency(total)}
 						</span>
 					</div>
-					<p className="text-xs text-muted-foreground">
+					<p className="text-muted-foreground text-xs">
 						Estimate only — final amount based on actual quantities completed
 					</p>
 				</div>

@@ -7,7 +7,12 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { getExternalJobAndAssertOwnership } from "../../../lib/get-job";
 
-const PATCH_KEYS = ["entry_date", "notes", "weather_conditions", "photos"] as const;
+const PATCH_KEYS = [
+	"entry_date",
+	"notes",
+	"weather_conditions",
+	"photos",
+] as const;
 
 export async function PATCH(
 	req: NextRequest,
@@ -35,7 +40,10 @@ export async function PATCH(
 			}
 		}
 		if (Object.keys(update).length === 0) {
-			return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+			return NextResponse.json(
+				{ error: "No fields to update" },
+				{ status: 400 },
+			);
 		}
 
 		const { data: entry, error } = await admin
@@ -48,14 +56,20 @@ export async function PATCH(
 			.single();
 
 		if (error) {
-			console.error("PATCH /api/external-jobs/[id]/diary/[entryId] error:", error);
+			console.error(
+				"PATCH /api/external-jobs/[id]/diary/[entryId] error:",
+				error,
+			);
 			return NextResponse.json(
 				{ error: "Failed to update diary entry" },
 				{ status: 500 },
 			);
 		}
 		if (!entry) {
-			return NextResponse.json({ error: "Diary entry not found" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Diary entry not found" },
+				{ status: 404 },
+			);
 		}
 		return NextResponse.json({ entry });
 	} catch (e) {
@@ -88,7 +102,10 @@ export async function DELETE(
 			.eq("subcontractor_id", profile.id);
 
 		if (error) {
-			console.error("DELETE /api/external-jobs/[id]/diary/[entryId] error:", error);
+			console.error(
+				"DELETE /api/external-jobs/[id]/diary/[entryId] error:",
+				error,
+			);
 			return NextResponse.json(
 				{ error: "Failed to delete diary entry" },
 				{ status: 500 },

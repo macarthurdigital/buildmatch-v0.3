@@ -17,12 +17,7 @@ export async function POST(req: NextRequest) {
 		});
 
 		const body = await req.json();
-		const {
-			job_id,
-			payment_intent_id,
-			amount_dollars,
-			reason,
-		} = body as {
+		const { job_id, payment_intent_id, amount_dollars, reason } = body as {
 			job_id?: string;
 			payment_intent_id?: string;
 			amount_dollars?: number;
