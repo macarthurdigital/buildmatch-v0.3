@@ -5,8 +5,8 @@
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { formatCurrency, formatDate, sanitizeText } from "./pdf-utils";
-import { INVOICE_TITLE } from "./invoice-template";
-import { invoicePdfColors } from "./invoice-pdf-styles";
+import { INVOICE_TITLE, DATE_LABEL, REFERENCE_LABEL } from "./invoice-template";
+import { invoicePdfColors, invoicePdfSpacing } from "./invoice-pdf-styles";
 import {
 	PLATFORM_FEE_LABEL,
 	platformFeeCentsToDollars,
@@ -18,7 +18,6 @@ import type {
 import {
 	Letterhead,
 	invoicePdfStylesheet,
-	colStyles,
 } from "./components";
 
 export interface PaymentInvoiceLineItem {
@@ -48,7 +47,7 @@ function FieldPair({
 }: { label: string; value: string }) {
 	const safe = sanitizeText(value).slice(0, 60) || "—";
 	return (
-		<View style={{ marginBottom: 8 }}>
+		<View style={{ marginBottom: invoicePdfSpacing.headerGap }}>
 			<Text style={invoicePdfStylesheet.sectionLabel}>{label}</Text>
 			<Text style={invoicePdfStylesheet.sectionValue}>{safe}</Text>
 		</View>
@@ -57,13 +56,13 @@ function FieldPair({
 
 function SectionHeader({ title }: { title: string }) {
 	return (
-		<View style={{ marginTop: 8, marginBottom: 8 }}>
+		<View style={invoicePdfStylesheet.sectionHeaderWrap}>
 			<View
 				style={{
 					width: 3,
 					height: 14,
 					backgroundColor: invoicePdfColors.border,
-					marginBottom: 4,
+					marginBottom: invoicePdfSpacing.headerGap,
 				}}
 			/>
 			<Text style={invoicePdfStylesheet.sectionHeader}>
@@ -71,10 +70,10 @@ function SectionHeader({ title }: { title: string }) {
 			</Text>
 			<View
 				style={{
-					height: 1,
+					height: invoicePdfSpacing.dividerThickness,
 					backgroundColor: invoicePdfColors.border,
-					marginTop: 4,
-					marginBottom: 8,
+					marginTop: invoicePdfSpacing.headerGap,
+					marginBottom: invoicePdfSpacing.headerGap,
 				}}
 			/>
 		</View>
@@ -82,11 +81,11 @@ function SectionHeader({ title }: { title: string }) {
 }
 
 const paymentTableColumns = [
-	{ header: "Description", style: colStyles.colDesc },
-	{ header: "Unit", style: colStyles.colUnit },
-	{ header: "Rate", style: colStyles.colRate },
-	{ header: "Qty", style: colStyles.colQty },
-	{ header: "Amount", style: colStyles.colTotal },
+	{ header: "Description", style: invoicePdfStylesheet.colDesc },
+	{ header: "Unit", style: invoicePdfStylesheet.colUnit },
+	{ header: "Rate", style: invoicePdfStylesheet.colRate },
+	{ header: "Qty", style: invoicePdfStylesheet.colQty },
+	{ header: "Amount", style: invoicePdfStylesheet.colTotal },
 ];
 
 export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
@@ -153,7 +152,8 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 
 				<View style={invoicePdfStylesheet.headerRow}>
 					<View style={invoicePdfStylesheet.headerLeft}>
-						<Text style={invoicePdfStylesheet.title}>{INVOICE_TITLE}</Text>
+						<Text style={invoicePdfStylesheet.title}>{INVOICE_TITLE.toUpperCase()}</Text>
+						<Text style={invoicePdfStylesheet.invoiceNumber}>{shortRef}</Text>
 						{builder?.company_name && (
 							<Text style={invoicePdfStylesheet.subtitle}>
 								{sanitizeText(builder.company_name)}
@@ -161,9 +161,9 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 						)}
 					</View>
 					<View style={invoicePdfStylesheet.headerRight}>
-						<Text style={invoicePdfStylesheet.subtitle}>BuildMatch</Text>
-						<Text style={invoicePdfStylesheet.dateLabel}>Platform Verified</Text>
-						<Text style={invoicePdfStylesheet.dateLabel}>{shortRef}</Text>
+						<Text style={invoicePdfStylesheet.dateLabel}>{REFERENCE_LABEL}</Text>
+						<Text style={invoicePdfStylesheet.dateValue}>{shortRef}</Text>
+						<Text style={invoicePdfStylesheet.dateLabel}>{DATE_LABEL}</Text>
 						<Text style={invoicePdfStylesheet.dateValue}>{formattedDate}</Text>
 					</View>
 				</View>
@@ -222,7 +222,7 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 									key={i}
 									style={[
 										invoicePdfStylesheet.tableHeaderCell,
-										col.style as Record<string, unknown>,
+										col.style,
 									]}
 								>
 									{col.header}
@@ -238,7 +238,7 @@ export function PaymentInvoicePDF(props: PaymentInvoicePDFProps) {
 											row.boldIndex === cellIdx
 												? invoicePdfStylesheet.tableCellBold
 												: invoicePdfStylesheet.tableCell,
-											paymentTableColumns[cellIdx]?.style as Record<string, unknown>,
+											paymentTableColumns[cellIdx]?.style ?? {},
 										]}
 									>
 										{cell}

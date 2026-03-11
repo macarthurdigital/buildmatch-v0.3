@@ -163,8 +163,18 @@ export const invoicePdfStylesheet = StyleSheet.create({
 		fontWeight: "bold",
 		color: invoicePdfColors.body,
 		marginBottom: invoicePdfSpacing.headerGap,
-		marginTop: 8,
+		marginTop: invoicePdfSpacing.headerGap,
 	},
+	/** Wrapper for section headers (e.g. FROM/TO) – consistent vertical rhythm with External invoice */
+	sectionHeaderWrap: {
+		marginTop: invoicePdfSpacing.sectionGap,
+		marginBottom: invoicePdfSpacing.sectionGap,
+	},
+	colDesc: { flex: 2, paddingRight: 8 },
+	colUnit: { width: 50, paddingRight: 8 },
+	colRate: { width: 70, textAlign: "right" as const },
+	colQty: { width: 60, textAlign: "right" as const },
+	colTotal: { width: 90, textAlign: "right" as const },
 });
 
 /** Column layout variants for tables */

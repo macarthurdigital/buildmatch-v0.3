@@ -21,6 +21,7 @@ export const NOTES_LABEL = "Notes";
 export const PAYMENT_DETAILS_LABEL = "Payment Details";
 export const DATE_LABEL = "Date";
 export const DUE_DATE_LABEL = "Due Date";
+export const REFERENCE_LABEL = "Reference";
 
 /** PDF layout constants (match pdf-utils A4 and generate-payment-invoice-pdf) */
 export const PDF_MARGIN = 50;

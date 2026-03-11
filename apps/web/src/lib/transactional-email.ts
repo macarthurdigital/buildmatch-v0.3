@@ -49,6 +49,7 @@ export const TRANSACTIONAL_EMAIL_TYPES = [
 	"subscription_activated",
 	"subscription_renewed",
 	"subscription_canceled",
+	"payment_failed",
 ] as const;
 
 export type TransactionalEmailType = (typeof TRANSACTIONAL_EMAIL_TYPES)[number];
@@ -136,6 +137,7 @@ function getSubject(type: TransactionalEmailType): string {
 		subscription_activated: "Your subscription is active",
 		subscription_renewed: "Subscription renewed",
 		subscription_canceled: "Subscription ended",
+		payment_failed: "Payment failed",
 	};
 	return subjects[type] ?? "BuildMatch notification";
 }
