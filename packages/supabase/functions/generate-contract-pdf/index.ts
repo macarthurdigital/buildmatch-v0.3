@@ -376,8 +376,20 @@ Deno.serve(async (req) => {
       "Payment terms",
       job.payment_terms_days != null
         ? `${job.payment_terms_days} days (non-standard)`
-        : "Standard (14 days)"
+        : "7 days"
     );
+
+    checkNewPage(20);
+    const paymentDueDays = job.payment_terms_days != null ? job.payment_terms_days : 7;
+    drawText(
+      `Approved payments are due within ${paymentDueDays} days.`,
+      margin + 10,
+      y,
+      9,
+      helvetica,
+      darkColor
+    );
+    y -= 14;
 
     if (job.description) {
       checkNewPage(30);

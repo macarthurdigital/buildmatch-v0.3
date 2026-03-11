@@ -235,8 +235,7 @@ export default function Pricing() {
 						</div>
 						<p className="text-muted-foreground text-sm">
 						Commission is tiered based on job size - bigger jobs mean lower rates. Plus, you earn
-						discounted rates for repeat work with the same builder. The more you use BuildMatch, the less
-						you pay.
+						discounted rates for repeat work with the same builder.
 						</p>
 					</div>
 				</div>
