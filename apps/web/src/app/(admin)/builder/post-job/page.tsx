@@ -114,6 +114,7 @@ function PostJobContent() {
 	const [postedJob, setPostedJob] = useState<{
 		id: string;
 		tradeType: TradeType;
+		paymentTermsDays: number;
 	} | null>(null);
 	const [showConfirmDialog, setShowConfirmDialog] = useState(false);
 	const [pendingFormData, setPendingFormData] = useState<JobFormData | null>(
@@ -127,7 +128,7 @@ function PostJobContent() {
 	);
 	const [loadingProjects, setLoadingProjects] = useState(true);
 	const [hasNonStandardTerms, setHasNonStandardTerms] = useState(false);
-	const [paymentTermsDays, setPaymentTermsDays] = useState<string>("30");
+	const [paymentTermsDays, setPaymentTermsDays] = useState<string>("14");
 	const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
 	const router = useRouter();
 	const { profile } = useAuth();
@@ -187,6 +188,9 @@ function PostJobContent() {
 						: []) as unknown as ProjectDocument[],
 					photos: (Array.isArray(p.photos)
 						? p.photos
+						: []) as unknown as ProjectDocument[],
+					receipts: (Array.isArray(p.receipts)
+						? p.receipts
 						: []) as unknown as ProjectDocument[],
 				})) as BuilderProject[];
 
@@ -414,9 +418,11 @@ function PostJobContent() {
 
 			// Show recommendations for the posted job (only for public jobs)
 			if (!isPrivateJob) {
+				const termsDays = hasNonStandardTerms ? parseInt(paymentTermsDays, 10) : 7;
 				setPostedJob({
 					id: insertedJob.id,
 					tradeType: data.trade_type as TradeType,
+					paymentTermsDays: termsDays,
 				});
 			} else {
 				router.push(`/builder/jobs/${insertedJob.id}`);
@@ -478,6 +484,9 @@ function PostJobContent() {
 									</h2>
 									<p className="mt-1 text-muted-foreground">
 										Subcontractors can now view and submit bids on your job.
+									</p>
+									<p className="mt-2 text-muted-foreground text-sm">
+										Payment terms: {postedJob.paymentTermsDays} days
 									</p>
 								</div>
 								<div className="flex justify-center gap-3 pt-2">
@@ -593,12 +602,6 @@ function PostJobContent() {
 						<CardDescription>
 							Fill in the details below to post a job and start receiving bids
 							from subcontractors.
-							{subscriptionStatus?.current_tier === "starter" && (
-								<span className="mt-1 block font-medium text-accent">
-									{3 - subscriptionStatus.job_count} free job
-									{3 - subscriptionStatus.job_count !== 1 ? "s" : ""} remaining
-								</span>
-							)}
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
@@ -892,11 +895,11 @@ function PostJobContent() {
 
 										{/* Non-Standard Payment Terms */}
 										<div className="space-y-4 rounded-lg border p-4">
-											<div
-												className="flex cursor-pointer flex-row items-center justify-between"
-												onClick={() => setHasNonStandardTerms(!hasNonStandardTerms)}
-											>
-												<div className="space-y-0.5">
+											<div className="flex flex-row items-center justify-between">
+												<div
+													className="cursor-pointer space-y-0.5"
+													onClick={() => setHasNonStandardTerms((prev) => !prev)}
+												>
 													<div className="flex items-center gap-2">
 														<Clock className="h-4 w-4 text-muted-foreground" />
 														<span className="font-medium text-base">
@@ -904,13 +907,12 @@ function PostJobContent() {
 														</span>
 													</div>
 													<p className="text-muted-foreground text-sm">
-														Set payment terms other than the standard 14 days
+														Set non-standard payment terms
 													</p>
 												</div>
 												<Switch
 													checked={hasNonStandardTerms}
 													onCheckedChange={setHasNonStandardTerms}
-													onClick={(e) => e.stopPropagation()}
 												/>
 											</div>
 											{hasNonStandardTerms && (
@@ -926,6 +928,7 @@ function PostJobContent() {
 															<SelectValue />
 														</SelectTrigger>
 														<SelectContent>
+															<SelectItem value="14">14 Days</SelectItem>
 															<SelectItem value="30">30 Days</SelectItem>
 															<SelectItem value="45">45 Days</SelectItem>
 															<SelectItem value="60">60 Days</SelectItem>
@@ -936,6 +939,12 @@ function PostJobContent() {
 													</p>
 												</div>
 											)}
+											<p className="text-muted-foreground text-sm">
+												Payment terms on job post:{" "}
+												{!hasNonStandardTerms || paymentTermsDays === "14"
+													? "7 days"
+													: `${paymentTermsDays} days`}
+											</p>
 										</div>
 
 										{/* Private Job Toggle */}

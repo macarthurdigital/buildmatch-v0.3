@@ -156,8 +156,19 @@ export default function SubcontractorDefectsSection({ jobId }: SubcontractorDefe
               {planViewDefect.plan_image_url.toLowerCase().endsWith(".pdf") ? (
                 <PdfPlanViewer
                   pdfUrl={planViewDisplayUrl}
-                  pins={[{ id: planViewDefect.id, x: planViewDefect.pin_x, y: planViewDefect.pin_y }]}
-                  onPinClick={() => { setSelectedDefect(planViewDefect); setDetailOpen(true); }}
+                  pins={[
+                    {
+                      id: planViewDefect.id,
+                      x: planViewDefect.pin_x,
+                      y: planViewDefect.pin_y,
+                      page: planViewDefect.pin_page ?? 1,
+                    },
+                  ]}
+                  selectedPage={planViewDefect.pin_page ?? 1}
+                  onPinClick={() => {
+                    setSelectedDefect(planViewDefect);
+                    setDetailOpen(true);
+                  }}
                   className="w-full min-w-0"
                 />
               ) : (

@@ -27,7 +27,8 @@ export type NotificationType =
   | 'job_completion_approved'
   | 'no_show_reported'
   | 'review_received'
-  | 'document_revision';
+  | 'document_revision'
+  | 'payment_failed';
 
 interface CreateNotificationParams {
   userId: string;

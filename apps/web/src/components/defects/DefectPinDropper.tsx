@@ -12,14 +12,17 @@ interface DefectPin {
   title: string;
   status: 'open' | 'in_progress' | 'resolved' | 'closed';
   priority: 'low' | 'medium' | 'high' | 'critical';
+  page?: number;
 }
 
 interface DefectPinDropperProps {
   imageUrl: string;
   pins: DefectPin[];
-  onPinDrop?: (x: number, y: number) => void;
+  onPinDrop?: (x: number, y: number, page?: number) => void;
   onPinClick?: (pin: DefectPin) => void;
   isDropMode?: boolean;
+  selectedPage?: number;
+  onPageChange?: (page: number) => void;
 }
 
 export default function DefectPinDropper({
@@ -28,6 +31,8 @@ export default function DefectPinDropper({
   onPinDrop,
   onPinClick,
   isDropMode = false,
+  selectedPage,
+  onPageChange,
 }: DefectPinDropperProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -43,7 +48,7 @@ export default function DefectPinDropper({
       if (!rect) return;
       const x = ((e.clientX - rect.left) / rect.width) * 100;
       const y = ((e.clientY - rect.top) / rect.height) * 100;
-      onPinDrop(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
+      onPinDrop(Math.round(x * 100) / 100, Math.round(y * 100) / 100, 1);
       setPreviewPin(null);
     },
     [isDropMode, onPinDrop]
@@ -102,7 +107,7 @@ export default function DefectPinDropper({
         return;
       const x = Math.round(((touch.clientX - rect.left) / rect.width) * 10000) / 100;
       const y = Math.round(((touch.clientY - rect.top) / rect.height) * 10000) / 100;
-      onPinDrop(x, y);
+      onPinDrop(x, y, 1);
       setPreviewPin(null);
       e.preventDefault();
     };
@@ -124,25 +129,23 @@ export default function DefectPinDropper({
       onTouchMove={isImage ? handleTouchMove : undefined}
     >
       {imageUrl.toLowerCase().endsWith('.pdf') ? (
-        <>
-          <PdfPlanViewer
-            pdfUrl={imageUrl}
-            pins={pins.map((p) => ({ id: p.id, x: p.pin_x, y: p.pin_y }))}
-            onPinClick={(id) => {
-              const pin = pins.find((p) => p.id === id);
-              if (pin) onPinClick?.(pin);
-            }}
-            onPinDrop={isDropMode ? onPinDrop : undefined}
-            className="min-h-[480px] w-full"
-          />
-          {isDropMode && (
-            <div className="absolute top-3 left-3 z-20 pointer-events-none">
-              <Badge className="bg-primary text-primary-foreground shadow-md text-xs">
-                📌 Click on the plan to place defect pin
-              </Badge>
-            </div>
-          )}
-        </>
+        <PdfPlanViewer
+          pdfUrl={imageUrl}
+          pins={pins.map((p) => ({ id: p.id, x: p.pin_x, y: p.pin_y, page: p.page ?? 1 }))}
+          onPinClick={(id) => {
+            const pin = pins.find((p) => p.id === id);
+            if (pin) onPinClick?.(pin);
+          }}
+          onPinDrop={
+            isDropMode && onPinDrop
+              ? (x, y, page) => onPinDrop(x, y, page)
+              : undefined
+          }
+          selectedPage={selectedPage}
+          onPageChange={onPageChange}
+          isDropMode={isDropMode}
+          className="min-h-[480px] w-full"
+        />
       ) : (
         <>
           <img

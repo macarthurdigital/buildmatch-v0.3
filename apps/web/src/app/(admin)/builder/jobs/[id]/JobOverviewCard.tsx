@@ -1,4 +1,4 @@
-import { Calendar, MapPin, Shield } from "lucide-react";
+import { Calendar, CreditCard, MapPin, Shield } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -83,6 +83,18 @@ export function JobOverviewCard({ job }: JobOverviewCardProps) {
 							</div>
 						</div>
 					)}
+
+					<div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
+						<CreditCard className="h-5 w-5 text-primary" />
+						<div>
+							<p className="text-muted-foreground text-sm">Payment terms</p>
+							<p className="font-medium">
+								{job.payment_terms_days != null
+									? `${job.payment_terms_days} days`
+									: "7 days"}
+							</p>
+						</div>
+					</div>
 				</div>
 			</CardContent>
 		</Card>

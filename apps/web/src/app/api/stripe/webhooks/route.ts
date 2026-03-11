@@ -313,18 +313,52 @@ async function handlePaymentIntentFailed(admin: any, event: Stripe.Event) {
 			.eq("id", milestoneId);
 	}
 
-	// Send notification to builder
+	// Notify builder (in-app + email)
 	const builderId = paymentIntent.metadata?.builder_id;
+	const jobId = paymentIntent.metadata?.job_id;
 	if (builderId) {
 		const { data: builderProfile } = await admin
 			.from("profiles")
 			.select("user_id")
 			.eq("id", builderId)
-			.single();
+			.maybeSingle();
 
 		if (builderProfile?.user_id) {
-			// Send notification - integrate with your notification API
-			// await fetch('/api/notifications', { ... })
+			let jobTitle: string | null = null;
+			if (jobId) {
+				const { data: jobRow } = await admin
+					.from("jobs")
+					.select("title")
+					.eq("id", jobId)
+					.maybeSingle();
+				jobTitle = jobRow?.title ?? null;
+			}
+			const titleSuffix = jobTitle ? ` — "${jobTitle}"` : "";
+			const title = `Payment failed${titleSuffix}`;
+			const message =
+				"A payment for this job could not be processed. Please check your payment method and try again.";
+			const link = jobId ? `/builder/jobs/${jobId}` : undefined;
+
+			await admin.from("notifications").insert({
+				user_id: builderProfile.user_id,
+				type: "payment_failed",
+				title,
+				message,
+				link: link ?? null,
+				read: false,
+			});
+
+			try {
+				await sendTransactionalEmail(admin, {
+					recipientUserId: builderProfile.user_id,
+					type: "payment_failed",
+					title,
+					message,
+					link,
+				});
+			} catch (e) {
+				console.error("[webhook] Payment failed email error:", e);
+			}
 		}
 	}
 }

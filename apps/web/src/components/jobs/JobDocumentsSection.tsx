@@ -1,10 +1,19 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { projectKeys } from "@/lib/query-keys";
+import { useAuth } from "@/hooks/useAuth";
 import { useSignedUrlCached } from "@/hooks/useSignedUrlCached";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,10 +24,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { FileText, Image, Calendar, ExternalLink, FolderOpen, X, Loader2, Receipt, FileCheck } from 'lucide-react';
+import { FileText, Image, Calendar, ExternalLink, FolderOpen, X, Loader2, Receipt, FileCheck, Upload, RotateCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { logger } from '@/lib/logger';
 import { toast } from "sonner";
+import { validateFile } from '@/lib/fileValidation';
 
 const STORAGE_URL_PATTERN = /\/storage\/v1\/object\/public\//;
 const STALE_TIME_MS = 60 * 1000;
@@ -146,9 +156,16 @@ function DocumentList({
 
 export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: JobDocumentsSectionProps) {
   const queryClient = useQueryClient();
+  const { user, profile } = useAuth();
   const [removing, setRemoving] = useState<string | null>(null);
   const [deleteConfirmDoc, setDeleteConfirmDoc] = useState<JobDocumentAssignment | null>(null);
   const [activeTab, setActiveTab] = useState('plan');
+  const [uploading, setUploading] = useState(false);
+  const [revisionDialogOpen, setRevisionDialogOpen] = useState(false);
+  const [revisionTargetId, setRevisionTargetId] = useState<string | null>(null);
+  const [revisionFile, setRevisionFile] = useState<File | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const revisionInputRef = useRef<HTMLInputElement>(null);
 
   const { data: documents = [], isLoading: loading } = useQuery({
     queryKey: projectKeys.jobDocumentAssignments(jobId),
@@ -194,6 +211,104 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
     }
   };
 
+  const uploadFileToStorage = async (file: File): Promise<string | null> => {
+    if (!user) return null;
+    const validation = validateFile(file, 'documents');
+    if (!validation.valid) {
+      toast.error(validation.error ?? 'Invalid file');
+      return null;
+    }
+    const ext = file.name.split('.').pop() ?? 'pdf';
+    const path = `${user.id}/job-${jobId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const { data, error } = await supabase.storage
+      .from('project-documents')
+      .upload(path, file);
+    if (error) {
+      logger.error('Error uploading file:', error);
+      toast.error('Failed to upload file');
+      return null;
+    }
+    const { data: urlData } = supabase.storage
+      .from('project-documents')
+      .getPublicUrl(data.path);
+    return urlData.publicUrl;
+  };
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files?.length || !profile) return;
+    const docType = activeTab === 'contract' ? 'plan' : activeTab;
+    setUploading(true);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const url = await uploadFileToStorage(file);
+        if (url) {
+          const { error } = await supabase.from('job_document_assignments').insert({
+            job_id: jobId,
+            document_id: crypto.randomUUID(),
+            document_name: file.name,
+            document_url: url,
+            document_type: docType,
+            assigned_by: profile.id,
+          });
+          if (error) throw error;
+          toast.success(`"${file.name}" added`);
+        }
+      }
+      queryClient.invalidateQueries({ queryKey: projectKeys.jobDocumentAssignments(jobId) });
+      onRefresh?.();
+    } catch (err) {
+      logger.error('Error adding document:', err);
+      toast.error('Failed to add document');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const openRevisionDialog = () => {
+    setRevisionTargetId(documents[0]?.id ?? null);
+    setRevisionFile(null);
+    revisionInputRef.current?.click();
+  };
+
+  const handleRevisionFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setRevisionFile(file);
+      setRevisionDialogOpen(true);
+    }
+    e.target.value = '';
+  };
+
+  const submitRevision = async () => {
+    if (!revisionFile || !revisionTargetId || !profile) return;
+    const target = documents.find((d) => d.id === revisionTargetId);
+    if (!target) return;
+    setUploading(true);
+    try {
+      const url = await uploadFileToStorage(revisionFile);
+      if (!url) return;
+      const { error } = await supabase
+        .from('job_document_assignments')
+        .update({ document_name: revisionFile.name, document_url: url })
+        .eq('id', revisionTargetId);
+      if (error) throw error;
+      toast.success('Revision uploaded');
+      queryClient.invalidateQueries({ queryKey: projectKeys.jobDocumentAssignments(jobId) });
+      onRefresh?.();
+      setRevisionDialogOpen(false);
+      setRevisionFile(null);
+      setRevisionTargetId(null);
+    } catch (err) {
+      logger.error('Error uploading revision:', err);
+      toast.error('Failed to upload revision');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   if (loading) {
     return (
       <Card>
@@ -214,13 +329,56 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
     <>
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg flex items-center gap-2">
-          <FolderOpen className="h-5 w-5" />
-          Project Documents{documents.length > 0 ? ` (${documents.length})` : ''}
-        </CardTitle>
-        <CardDescription>
-          Documents from the project assigned to this job
-        </CardDescription>
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <FolderOpen className="h-5 w-5" />
+              Project Documents{documents.length > 0 ? ` (${documents.length})` : ''}
+            </CardTitle>
+            <CardDescription>
+              Documents and files for this job
+            </CardDescription>
+          </div>
+          {isBuilder && (
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="default"
+                size="sm"
+                disabled={uploading}
+                onClick={() => uploadInputRef.current?.click()}
+              >
+                <Upload className="h-4 w-4 shrink-0" />
+                Upload
+              </Button>
+              <input
+                ref={uploadInputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.doc,.docx,.dwg,.jpg,.jpeg,.png,.webp,.gif,.xlsx,.xls"
+                multiple
+                onChange={handleUpload}
+              />
+              {documents.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={uploading}
+                  onClick={openRevisionDialog}
+                >
+                  <RotateCw className="h-4 w-4 shrink-0" />
+                  New Revision
+                </Button>
+              )}
+              <input
+                ref={revisionInputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.doc,.docx,.dwg,.jpg,.jpeg,.png,.webp,.gif,.xlsx,.xls"
+                onChange={handleRevisionFileSelect}
+              />
+            </div>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -299,6 +457,51 @@ export default function JobDocumentsSection({ jobId, isBuilder, onRefresh }: Job
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={revisionDialogOpen} onOpenChange={setRevisionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New revision</DialogTitle>
+            <DialogDescription>
+              Replace an existing document with an updated file. Select which document to replace.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <label className="text-sm font-medium">Replace document</label>
+            <Select
+              value={revisionTargetId ?? ''}
+              onValueChange={(v) => setRevisionTargetId(v || null)}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select document" />
+              </SelectTrigger>
+              <SelectContent>
+                {documents.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.document_name} ({typeConfig[d.document_type]?.label ?? d.document_type})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {revisionFile && (
+              <p className="text-sm text-muted-foreground">
+                New file: {revisionFile.name}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRevisionDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={submitRevision}
+              disabled={!revisionFile || !revisionTargetId || uploading}
+            >
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Upload revision'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

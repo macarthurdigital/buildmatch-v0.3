@@ -20,6 +20,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe/server";
 import { getAuthenticatedUser } from "@/lib/stripe/auth";
 import { canCapturePaymentIntent } from "@/lib/stripe/payment-intents";
+import { ensureStripeInvoiceInDepot } from "@/lib/invoices/ensure-stripe-invoice-in-depot";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -142,6 +143,16 @@ export async function POST(req: NextRequest) {
 					updated_at: new Date().toISOString(),
 				})
 				.eq("id", paymentIntent.milestone_id);
+		}
+
+		// Ensure invoice is stored for Invoices tab (idempotent; also runs on webhook)
+		if (capturedIntent.status === "succeeded") {
+			try {
+				await ensureStripeInvoiceInDepot(admin, capturedIntent.id);
+			} catch (e) {
+				console.error("[Stripe capture] ensureStripeInvoiceInDepot failed:", e);
+				// Don't fail the request; payment succeeded and webhook may still run
+			}
 		}
 
 		// Consume one-time referral discount from builder profile on first payment

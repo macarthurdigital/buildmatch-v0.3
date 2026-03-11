@@ -1,12 +1,16 @@
 /**
  * Builds the bundled client invoice PDF (summary page + appended subcontractor PDFs),
  * uploads to project-invoices storage, and updates client_invoices.
- * Shared logic for the Next.js API route (replaces the Supabase Edge Function).
+ * Summary page is generated with @react-pdf/renderer; append uses pdf-lib.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
-import { formatCurrency, formatDate, A4_SIZE, appendFileToPdfDocument } from "./pdf-utils";
+import React, { createElement } from "react";
+import { renderToBuffer } from "@react-pdf/renderer";
+import { PDFDocument } from "pdf-lib";
+import { appendFileToPdfDocument } from "./pdf-utils";
+import { ClientInvoicePDF } from "./ClientInvoicePDF";
+import type { ClientInvoiceLineItem } from "./ClientInvoicePDF";
 
 const BUCKET = "project-invoices";
 
@@ -48,14 +52,6 @@ export async function mergeClientInvoicePdf(
 		// non-fatal
 	}
 
-	const mergedPdf = await PDFDocument.create();
-	const helvetica = await mergedPdf.embedFont(StandardFonts.Helvetica);
-	const helveticaBold = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
-
-	const summaryPage = mergedPdf.addPage([A4_SIZE.width, A4_SIZE.height]);
-	const { width, height } = summaryPage.getSize();
-	let y = height - 50;
-
 	const { data: builderProfile } = await admin
 		.from("profiles")
 		.select("company_name")
@@ -63,305 +59,45 @@ export async function mergeClientInvoicePdf(
 		.single();
 
 	const inv = invoiceData as Record<string, unknown>;
-	if (builderProfile?.company_name) {
-		summaryPage.drawText(builderProfile.company_name, {
-			x: 50,
-			y,
-			size: 16,
-			font: helveticaBold,
-			color: rgb(0.2, 0.2, 0.2),
-		});
-		if (inv.builder_abn) {
-			summaryPage.drawText(`ABN: ${String(inv.builder_abn)}`, {
-				x: 50,
-				y: y - 18,
-				size: 10,
-				font: helvetica,
-				color: rgb(0.5, 0.5, 0.5),
-			});
-			y -= 40;
-		} else {
-			y -= 28;
-		}
-	}
 
-	summaryPage.drawText("INVOICE", {
-		x: 50,
-		y,
-		size: 28,
-		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
-	});
-	summaryPage.drawText(String(invoiceData.invoice_number), {
-		x: 50,
-		y: y - 25,
-		size: 14,
-		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
-	});
+	const clientInvoiceProps = {
+		issuerCompanyName: builderProfile?.company_name ?? (inv.builder_company_name as string | null) ?? null,
+		issuerAbn: inv.builder_abn != null ? String(inv.builder_abn) : null,
+		issuerAddress:
+			inv.builder_company_address != null && String(inv.builder_company_address).trim()
+				? String(inv.builder_company_address).trim()
+				: null,
+		invoiceNumber: String(invoiceData.invoice_number),
+		invoiceDate: String(invoiceData.invoice_date),
+		dueDate: invoiceData.due_date != null ? String(invoiceData.due_date) : null,
+		clientName: invoiceData.client_name != null ? String(invoiceData.client_name) : null,
+		lineItems: (lineItems ?? []).map((item: Record<string, unknown>) => ({
+			description: item.description != null ? String(item.description) : null,
+			amount: item.amount != null ? Number(item.amount) : 0,
+			margin_percent: item.margin_percent != null ? Number(item.margin_percent) : 0,
+			total: item.total != null ? Number(item.total) : Number(item.amount) ?? 0,
+		})) as ClientInvoiceLineItem[],
+		subtotal: Number(invoiceData.subtotal),
+		marginAmount: Number(invoiceData.margin_amount),
+		gstIncluded: Boolean(inv.gst_included),
+		gstAmount: Number(inv.gst_amount ?? 0),
+		total: Number(invoiceData.total),
+		notes: invoiceData.notes != null ? String(invoiceData.notes) : null,
+		paymentAccountName: inv.payment_account_name != null ? String(inv.payment_account_name) : null,
+		paymentBsb: inv.payment_bsb != null ? String(inv.payment_bsb) : null,
+		paymentAccountNumber: inv.payment_account_number != null ? String(inv.payment_account_number) : null,
+		paymentInstructions:
+			inv.payment_instructions != null ? String(inv.payment_instructions) : null,
+	};
 
-	summaryPage.drawText("Date", {
-		x: width - 150,
-		y,
-		size: 10,
-		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
-	});
-	summaryPage.drawText(formatDate(String(invoiceData.invoice_date)), {
-		x: width - 150,
-		y: y - 14,
-		size: 12,
-		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
-	});
-	if (invoiceData.due_date) {
-		summaryPage.drawText("Due Date", {
-			x: width - 150,
-			y: y - 35,
-			size: 10,
-			font: helvetica,
-			color: rgb(0.4, 0.4, 0.4),
-		});
-		summaryPage.drawText(formatDate(String(invoiceData.due_date)), {
-			x: width - 150,
-			y: y - 49,
-			size: 12,
-			font: helveticaBold,
-			color: rgb(0.1, 0.1, 0.1),
-		});
-	}
-	y -= 80;
-
-	if (invoiceData.client_name) {
-		summaryPage.drawText("Bill To", {
-			x: 50,
-			y,
-			size: 10,
-			font: helvetica,
-			color: rgb(0.4, 0.4, 0.4),
-		});
-		summaryPage.drawText(String(invoiceData.client_name), {
-			x: 50,
-			y: y - 16,
-			size: 14,
-			font: helveticaBold,
-			color: rgb(0.1, 0.1, 0.1),
-		});
-		y -= 50;
-	}
-
-	y -= 20;
-	summaryPage.drawRectangle({
-		x: 50,
-		y: y - 5,
-		width: width - 100,
-		height: 25,
-		color: rgb(0.95, 0.95, 0.95),
-	});
-	summaryPage.drawText("Description", {
-		x: 55,
-		y: y + 5,
-		size: 10,
-		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
-	});
-	summaryPage.drawText("Amount", {
-		x: 280,
-		y: y + 5,
-		size: 10,
-		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
-	});
-	summaryPage.drawText("Margin", {
-		x: 370,
-		y: y + 5,
-		size: 10,
-		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
-	});
-	summaryPage.drawText("Total", {
-		x: 470,
-		y: y + 5,
-		size: 10,
-		font: helveticaBold,
-		color: rgb(0.3, 0.3, 0.3),
-	});
-	y -= 30;
-
-	const items = lineItems ?? [];
-	for (const item of items) {
-		const desc = (item as { description?: string }).description ?? "-";
-		const truncatedDesc =
-			desc.length > 35 ? desc.substring(0, 32) + "..." : desc;
-		const amount = Number((item as { amount?: number }).amount);
-		const marginPercent = (item as { margin_percent?: number }).margin_percent ?? 0;
-		const total = Number((item as { total?: number }).total ?? amount);
-		summaryPage.drawText(truncatedDesc, {
-			x: 55,
-			y,
-			size: 10,
-			font: helvetica,
-			color: rgb(0.1, 0.1, 0.1),
-		});
-		summaryPage.drawText(formatCurrency(amount), {
-			x: 280,
-			y,
-			size: 10,
-			font: helvetica,
-			color: rgb(0.1, 0.1, 0.1),
-		});
-		summaryPage.drawText(`${marginPercent}%`, {
-			x: 370,
-			y,
-			size: 10,
-			font: helvetica,
-			color: rgb(0.5, 0.5, 0.5),
-		});
-		summaryPage.drawText(formatCurrency(total), {
-			x: 470,
-			y,
-			size: 10,
-			font: helveticaBold,
-			color: rgb(0.1, 0.1, 0.1),
-		});
-		y -= 22;
-	}
-
-	y -= 20;
-	summaryPage.drawLine({
-		start: { x: 350, y: y + 10 },
-		end: { x: width - 50, y: y + 10 },
-		thickness: 1,
-		color: rgb(0.8, 0.8, 0.8),
-	});
-	summaryPage.drawText("Subtotal", {
-		x: 370,
-		y,
-		size: 10,
-		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
-	});
-	summaryPage.drawText(
-		formatCurrency(Number(invoiceData.subtotal)),
-		{ x: 470, y, size: 10, font: helvetica, color: rgb(0.1, 0.1, 0.1) }
+	const summaryBuffer = await renderToBuffer(
+		createElement(ClientInvoicePDF, clientInvoiceProps) as React.ReactElement
 	);
-	y -= 18;
-	summaryPage.drawText("Total Margin", {
-		x: 370,
-		y,
-		size: 10,
-		font: helvetica,
-		color: rgb(0.4, 0.4, 0.4),
-	});
-	summaryPage.drawText(
-		formatCurrency(Number(invoiceData.margin_amount)),
-		{ x: 470, y, size: 10, font: helvetica, color: rgb(0.1, 0.1, 0.1) }
-	);
-	y -= 25;
-	summaryPage.drawLine({
-		start: { x: 350, y: y + 10 },
-		end: { x: width - 50, y: y + 10 },
-		thickness: 2,
-		color: rgb(0.1, 0.1, 0.1),
-	});
-	summaryPage.drawText("Total Due", {
-		x: 370,
-		y,
-		size: 12,
-		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
-	});
-	summaryPage.drawText(formatCurrency(Number(invoiceData.total)), {
-		x: 470,
-		y,
-		size: 12,
-		font: helveticaBold,
-		color: rgb(0.1, 0.1, 0.1),
-	});
 
-	if (invoiceData.notes) {
-		y -= 50;
-		summaryPage.drawText("Notes", {
-			x: 50,
-			y,
-			size: 10,
-			font: helvetica,
-			color: rgb(0.4, 0.4, 0.4),
-		});
-		y -= 16;
-		const noteLines = String(invoiceData.notes).split("\n").slice(0, 3);
-		for (const line of noteLines) {
-			summaryPage.drawText(line.substring(0, 80), {
-				x: 50,
-				y,
-				size: 10,
-				font: helvetica,
-				color: rgb(0.3, 0.3, 0.3),
-			});
-			y -= 14;
-		}
-	}
+	const mergedPdf = await PDFDocument.load(summaryBuffer);
 
-	if (
-		inv.payment_account_name ||
-		inv.payment_bsb ||
-		inv.payment_account_number
-	) {
-		y -= 40;
-		summaryPage.drawText("Payment Details", {
-			x: 50,
-			y,
-			size: 11,
-			font: helveticaBold,
-			color: rgb(0.2, 0.2, 0.2),
-		});
-		y -= 18;
-		if (inv.payment_account_name) {
-			summaryPage.drawText(
-				`Account Name: ${String(inv.payment_account_name)}`,
-				{ x: 50, y, size: 10, font: helvetica, color: rgb(0.3, 0.3, 0.3) }
-			);
-			y -= 14;
-		}
-		if (inv.payment_bsb) {
-			summaryPage.drawText(`BSB: ${String(inv.payment_bsb)}`, {
-				x: 50,
-				y,
-				size: 10,
-				font: helvetica,
-				color: rgb(0.3, 0.3, 0.3),
-			});
-			y -= 14;
-		}
-		if (inv.payment_account_number) {
-			summaryPage.drawText(
-				`Account Number: ${String(inv.payment_account_number)}`,
-				{ x: 50, y, size: 10, font: helvetica, color: rgb(0.3, 0.3, 0.3) }
-			);
-			y -= 14;
-		}
-		if (inv.payment_instructions) {
-			summaryPage.drawText(
-				String(inv.payment_instructions).substring(0, 80),
-				{ x: 50, y, size: 10, font: helvetica, color: rgb(0.3, 0.3, 0.3) }
-			);
-			y -= 14;
-		}
-	}
-
-	summaryPage.drawText("Supporting documentation attached", {
-		x: 50,
-		y: 40,
-		size: 9,
-		font: helvetica,
-		color: rgb(0.5, 0.5, 0.5),
-	});
-
-	// Append subcontractor invoice files
-	if (fileUrls?.length) {
-		for (const fileUrl of fileUrls) {
-			await appendFileToPdfDocument(mergedPdf, fileUrl);
-		}
+	for (const fileUrl of fileUrls ?? []) {
+		await appendFileToPdfDocument(mergedPdf, fileUrl);
 	}
 
 	const pdfBytes = await mergedPdf.save();

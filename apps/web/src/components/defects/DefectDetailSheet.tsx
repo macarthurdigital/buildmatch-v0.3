@@ -41,6 +41,7 @@ interface Defect {
   created_by: string;
   pin_x: number;
   pin_y: number;
+  pin_page?: number | null;
   plan_image_url: string;
   job_id: string | null;
   published_at: string | null;
@@ -449,6 +450,9 @@ export default function DefectDetailSheet({
             <span className="flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" />
               Pin ({Math.round(defect.pin_x)}%, {Math.round(defect.pin_y)}%)
+              {defect.pin_page != null && defect.pin_page > 1 && (
+                <span className="text-muted-foreground">· Page {defect.pin_page}</span>
+              )}
             </span>
           </div>
 

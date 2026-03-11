@@ -372,6 +372,24 @@ Deno.serve(async (req) => {
     drawFieldPair("Job Title", job.title || "—");
     drawFieldPair("Trade", job.trade_type || "—");
     drawFieldPair("Location", `${job.suburb || ""}, ${job.state || ""}`.trim().replace(/^,|,$/g, "") || "—");
+    drawFieldPair(
+      "Payment terms",
+      job.payment_terms_days != null
+        ? `${job.payment_terms_days} days (non-standard)`
+        : "7 days"
+    );
+
+    checkNewPage(20);
+    const paymentDueDays = job.payment_terms_days != null ? job.payment_terms_days : 7;
+    drawText(
+      `Approved payments are due within ${paymentDueDays} days.`,
+      margin + 10,
+      y,
+      9,
+      helvetica,
+      darkColor
+    );
+    y -= 14;
 
     if (job.description) {
       checkNewPage(30);

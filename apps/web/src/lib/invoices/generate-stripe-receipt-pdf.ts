@@ -2,6 +2,9 @@
  * Generates a single-page payment receipt PDF for a Stripe payment (milestone or hourly).
  * Superseded for the webhook flow by generate-payment-invoice-pdf.ts (invoice with builder/subcontractor details).
  * Kept for reference; no longer called from ensure-stripe-invoice-in-depot.
+ *
+ * @deprecated Use generate-payment-invoice-pdf for payment invoices. This legacy receipt is not
+ * imported anywhere; migrate to React PDF (e.g. StripeReceiptPDF) if needed for consistency.
  */
 
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";

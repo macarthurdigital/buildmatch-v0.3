@@ -65,17 +65,33 @@ export async function ensureStripeInvoiceInDepot(
 
 	const { data: builder } = await admin
 		.from("profiles")
-		.select("id, full_name, company_name, email, phone, abn, builder_license_number")
+		.select("id, full_name, company_name, email, phone, abn, builder_license_number, company_address")
 		.eq("id", job.builder_id)
 		.single();
 
-	const { data: subcontractor } = bid
+	const { data: subcontractorProfile } = bid
 		? await admin
 				.from("profiles")
 				.select("id, full_name, company_name, email, phone, abn")
 				.eq("id", bid.subcontractor_id)
 				.single()
 		: { data: null };
+
+	const { data: subProfile } = bid
+		? await admin
+				.from("subcontractor_profiles")
+				.select("business_address")
+				.eq("profile_id", bid.subcontractor_id)
+				.maybeSingle()
+		: { data: null };
+
+	const subcontractor: ContractPdfSubcontractor | null =
+		subcontractorProfile && bid
+			? {
+					...subcontractorProfile,
+					address: subProfile?.business_address ?? null,
+				}
+			: null;
 
 	let description: string;
 	if (piRow.milestone_id) {
@@ -141,7 +157,7 @@ export async function ensureStripeInvoiceInDepot(
 		applicationFeeAmountCents: Number(piRow.application_fee_amount ?? 0) as PlatformFeeCents,
 		stripeFeeAmountCents,
 		builder: (builder as ContractPdfBuilder | null) ?? null,
-		subcontractor: (subcontractor as ContractPdfSubcontractor | null) ?? null,
+		subcontractor,
 		jobId: piRow.job_id,
 		lineItems,
 	});

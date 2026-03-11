@@ -23,6 +23,11 @@ export function formatDate(date: Date | string): string {
   });
 }
 
+/** Sanitize text for PDF rendering (strip non-printable chars). */
+export function sanitizeText(text: string): string {
+  return text.replace(/[^\x20-\x7e]/g, " ").trim();
+}
+
 /**
  * Fetches a file from the given URL and appends it to the PDF document.
  * PDFs: copies all pages. Images (jpg/png/webp): embeds on a new A4 page.

@@ -34,19 +34,35 @@ export function usePdfDownload() {
         allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
-        onclone: (clonedDocument) => {
-          const clonedElement = clonedDocument.getElementById(elementId);
-          if (!(clonedElement instanceof HTMLElement)) {
+        onclone: (clonedDocument, clonedElement) => {
+          const target = (clonedElement ?? clonedDocument.getElementById(elementId)) as HTMLElement | null;
+          if (!target) {
             return;
           }
 
-          clonedElement
+          target
             .querySelectorAll<HTMLElement>('.print\\:hidden')
             .forEach((clonedNode) => {
               clonedNode.style.display = 'none';
             });
 
-          sanitizePdfCloneColors(element, clonedElement);
+          sanitizePdfCloneColors(element, target);
+
+          // Override oklch/oklab CSS variables so html2canvas never parses them from stylesheets
+          const docEl = clonedDocument.documentElement;
+          const oklchFallbacks: Record<string, string> = {
+            '--sidebar': '#fafafa',
+            '--sidebar-foreground': '#737373',
+            '--sidebar-primary': '#22c55e',
+            '--sidebar-primary-foreground': '#171717',
+            '--sidebar-accent': '#f5f5f5',
+            '--sidebar-accent-foreground': '#171717',
+            '--sidebar-border': '#e5e5e5',
+            '--sidebar-ring': '#22c55e',
+          };
+          Object.entries(oklchFallbacks).forEach(([key, value]) => {
+            docEl.style.setProperty(key, value, 'important');
+          });
         },
       });
 

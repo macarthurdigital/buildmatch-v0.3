@@ -69,7 +69,7 @@ export function HourlyJobSection({
 }: HourlyJobSectionProps) {
 	if (
 		!acceptedBid ||
-		acceptedBid.pricing_type !== "hourly" ||
+		(acceptedBid.pricing_type !== "hourly" && acceptedBid.pricing_type !== "cost_plus") ||
 		!acceptedBid.hourly_rate
 	) {
 		return null;

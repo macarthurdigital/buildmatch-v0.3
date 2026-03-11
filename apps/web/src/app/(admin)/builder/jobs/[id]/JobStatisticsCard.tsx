@@ -77,7 +77,9 @@ export function JobStatisticsCard({
 						</div>
 					</>
 				)}
-				{acceptedBid?.pricing_type === "hourly" && timeLogs.length > 0 && (
+				{(acceptedBid?.pricing_type === "hourly" ||
+					acceptedBid?.pricing_type === "cost_plus") &&
+					timeLogs.length > 0 && (
 					<>
 						<div className="mt-4 border-t pt-4">
 							<div className="flex items-center justify-between">
