@@ -106,6 +106,8 @@ const styles = StyleSheet.create({
 	tableRow: {
 		flexDirection: "row" as const,
 		padding: invoicePdfSpacing.tableHeaderPadding,
+		borderBottomWidth: invoicePdfSpacing.dividerThickness,
+		borderBottomColor: invoicePdfColors.border,
 	},
 	tableCell: {
 		fontSize: invoicePdfFontSizes.tableCellSize,

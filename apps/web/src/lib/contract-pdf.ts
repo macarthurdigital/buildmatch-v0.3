@@ -354,7 +354,7 @@ export async function generateContractPdf(
     "Payment terms",
     job.payment_terms_days != null
       ? `${job.payment_terms_days} days (non-standard)`
-      : "Standard (14 days)"
+      : "7 days"
   );
 
   if (job.description) {

@@ -163,7 +163,7 @@ export function SubcontractorJobOverviewCard({
 							<p className="font-medium">
 								{job.payment_terms_days != null
 									? `${job.payment_terms_days} days`
-									: "Standard (14 days)"}
+									: "7 days"}
 							</p>
 							{job.payment_terms_days != null && (
 								<p className="text-muted-foreground text-xs">Non-standard</p>

@@ -496,104 +496,108 @@ export function ExternalInvoicesTab({
 
 			{/* Invoice Preview Dialog */}
 			<Dialog open={!!previewInvoice} onOpenChange={() => setPreviewInvoice(null)}>
-				<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-					<DialogHeader>
+				<DialogContent className="flex max-h-[90vh] max-w-2xl flex-col overflow-hidden">
+					<DialogHeader className="shrink-0">
 						<DialogTitle>Invoice Preview</DialogTitle>
 					</DialogHeader>
 					{previewInvoice && (
 						<>
-							<div id="ext-invoice-pdf" className="p-8 rounded-lg">
-								{/* Letterhead - match client shared invoice */}
-								{(profile?.company_name || (profile as { abn?: string })?.abn || (profile as { company_address?: string })?.company_address) && (
-									<div className="mb-4 border-b pb-4">
-										{profile?.company_name && (
-											<h1 className="text-xl font-bold tracking-tight">{profile.company_name}</h1>
-										)}
-										{(profile as { abn?: string })?.abn && (
-											<p className="text-xs text-muted-foreground mt-1">ABN: {(profile as { abn?: string }).abn}</p>
-										)}
-										{(profile as { company_address?: string })?.company_address && (
-											<p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">
-												{(profile as { company_address?: string }).company_address}
-											</p>
-										)}
-										<div className="mt-2 h-0.5 w-full bg-primary/20 rounded" aria-hidden />
-									</div>
-								)}
-
-								{/* Header - match client CardHeader */}
-								<div className="flex justify-between items-start border-b pb-4">
-									<div>
-										<h2 className="text-xl font-bold">{INVOICE_TITLE.toUpperCase()}</h2>
-										<p className="text-sm text-muted-foreground mt-1">{previewInvoice.invoice_number}</p>
-										<p className="mt-1 text-sm text-muted-foreground">
-											{clientCompany ? `${clientName} – ${clientCompany}` : clientName}
-										</p>
-									</div>
-									<div className="text-right">
-										<p className="text-xs text-muted-foreground">{DATE_LABEL}</p>
-										<p className="text-sm font-medium">{format(new Date(previewInvoice.invoice_date), "dd MMMM yyyy")}</p>
-										{previewInvoice.due_date && (
-											<>
-												<p className="text-xs text-muted-foreground mt-2">{DUE_DATE_LABEL}</p>
-												<p className="text-sm font-medium">{format(new Date(previewInvoice.due_date), "dd MMMM yyyy")}</p>
-											</>
-										)}
-									</div>
-								</div>
-
-								{/* Table - match client: border rounded-lg overflow-hidden, Tailwind only */}
-								<div className="border rounded-lg overflow-hidden mt-4">
-									<Table>
-										<TableHeader>
-											<TableRow>
-												<TableHead className="w-[50%] text-sm">Description</TableHead>
-												<TableHead className="text-right text-sm">Quantity</TableHead>
-												<TableHead className="text-right text-sm">Amount</TableHead>
-												<TableHead className="text-right text-sm">Total</TableHead>
-											</TableRow>
-										</TableHeader>
-										<TableBody>
-											{(Array.isArray(previewInvoice.line_items) ? previewInvoice.line_items : []).map(
-												(
-													item: {
-														description?: string;
-														amount?: number;
-														quantity?: number;
-														total?: number;
-													},
-													i: number
-												) => {
-													const qty = item.quantity ?? 1;
-													const amt = item.amount ?? 0;
-													const total = item.total ?? amt * qty;
-													return (
-														<TableRow key={i}>
-															<TableCell className="font-medium text-sm">{item.description ?? "-"}</TableCell>
-															<TableCell className="text-right text-sm">{qty}</TableCell>
-															<TableCell className="text-right text-sm">{formatCurrency(amt)}</TableCell>
-															<TableCell className="text-right font-medium text-sm">{formatCurrency(total)}</TableCell>
-														</TableRow>
-													);
-												}
+							<div className="min-h-0 flex-1 overflow-y-auto" aria-label="Invoice preview content">
+								<div id="ext-invoice-pdf" className="min-w-0 p-8 rounded-lg">
+									{/* Letterhead - match client shared invoice */}
+									{(profile?.company_name || (profile as { abn?: string })?.abn || (profile as { company_address?: string })?.company_address) && (
+										<div className="mb-4 border-b pb-4">
+											{profile?.company_name && (
+												<h1 className="text-xl font-bold tracking-tight">{profile.company_name}</h1>
 											)}
-										</TableBody>
-									</Table>
-								</div>
+											{(profile as { abn?: string })?.abn && (
+												<p className="text-xs text-muted-foreground mt-1">ABN: {(profile as { abn?: string }).abn}</p>
+											)}
+											{(profile as { company_address?: string })?.company_address && (
+												<p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap wrap-break-word">
+													{(profile as { company_address?: string }).company_address}
+												</p>
+											)}
+											<div className="mt-2 h-0.5 w-full bg-primary/20 rounded" aria-hidden />
+										</div>
+									)}
 
-								<div className="mt-4">
-									<InvoiceTotals
-										subtotal={Number(previewInvoice.amount)}
-										gstAmount={Number(previewInvoice.gst_amount)}
-										total={Number(previewInvoice.total_inc_gst)}
-										gstIncluded={(previewInvoice.gst_amount ?? 0) > 0}
-										showMargin={false}
-										alwaysShowGst
-									/>
+									{/* Header - match client CardHeader */}
+									<div className="flex justify-between items-start border-b pb-4 gap-4">
+										<div className="min-w-0">
+											<h2 className="text-xl font-bold">{INVOICE_TITLE.toUpperCase()}</h2>
+											<p className="text-sm text-muted-foreground mt-1">{previewInvoice.invoice_number}</p>
+											<p className="mt-1 text-sm text-muted-foreground wrap-break-word">
+												{clientCompany ? `${clientName} – ${clientCompany}` : clientName}
+											</p>
+										</div>
+										<div className="text-right shrink-0">
+											<p className="text-xs text-muted-foreground">{DATE_LABEL}</p>
+											<p className="text-sm font-medium">{format(new Date(previewInvoice.invoice_date), "dd MMMM yyyy")}</p>
+											{previewInvoice.due_date && (
+												<>
+													<p className="text-xs text-muted-foreground mt-2">{DUE_DATE_LABEL}</p>
+													<p className="text-sm font-medium">{format(new Date(previewInvoice.due_date), "dd MMMM yyyy")}</p>
+												</>
+											)}
+										</div>
+									</div>
+
+									{/* Table - match client: border rounded-lg overflow-hidden, Tailwind only */}
+									<div className="border rounded-lg overflow-hidden mt-4">
+										<Table>
+											<TableHeader>
+												<TableRow>
+													<TableHead className="w-[50%] text-sm">Description</TableHead>
+													<TableHead className="text-right text-sm">Quantity</TableHead>
+													<TableHead className="text-right text-sm">Amount</TableHead>
+													<TableHead className="text-right text-sm">Total</TableHead>
+												</TableRow>
+											</TableHeader>
+											<TableBody>
+												{(Array.isArray(previewInvoice.line_items) ? previewInvoice.line_items : []).map(
+													(
+														item: {
+															description?: string;
+															amount?: number;
+															quantity?: number;
+															total?: number;
+														},
+														i: number
+													) => {
+														const qty = item.quantity ?? 1;
+														const amt = item.amount ?? 0;
+														const total = item.total ?? amt * qty;
+														return (
+															<TableRow key={i}>
+																<TableCell className="font-medium text-sm wrap-break-word max-w-0">
+																	{item.description ?? "-"}
+																</TableCell>
+																<TableCell className="text-right text-sm shrink-0">{qty}</TableCell>
+																<TableCell className="text-right text-sm shrink-0">{formatCurrency(amt)}</TableCell>
+																<TableCell className="text-right font-medium text-sm shrink-0">{formatCurrency(total)}</TableCell>
+															</TableRow>
+														);
+													}
+												)}
+											</TableBody>
+										</Table>
+									</div>
+
+									<div className="mt-4">
+										<InvoiceTotals
+											subtotal={Number(previewInvoice.amount)}
+											gstAmount={Number(previewInvoice.gst_amount)}
+											total={Number(previewInvoice.total_inc_gst)}
+											gstIncluded={(previewInvoice.gst_amount ?? 0) > 0}
+											showMargin={false}
+											alwaysShowGst
+										/>
+									</div>
 								</div>
 							</div>
 
-							<DialogFooter className="print:hidden">
+							<DialogFooter className="shrink-0 print:hidden border-t pt-4">
 								<Button
 									variant="outline"
 									onClick={async () => {

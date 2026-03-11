@@ -1,10 +1,15 @@
 /**
  * Timesheet export PDF built with @react-pdf/renderer.
- * Summary page with shadcn-style bordered table.
+ * Styling and layout aligned with ExternalInvoicePDF (invoice-pdf-styles).
  */
 
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { formatCurrency, formatDate } from "@/lib/invoices/pdf-utils";
+import {
+	invoicePdfColors,
+	invoicePdfFontSizes,
+	invoicePdfSpacing,
+} from "@/lib/invoices/invoice-pdf-styles";
 import {
 	calculateLabourTotal,
 	calculateTimeLogTotal,
@@ -16,83 +21,129 @@ import type { TimesheetExportLog } from "./types";
 
 const MARGIN = 50;
 const ROWS_PER_PAGE = 25;
+const GENERATED_LABEL = "Generated";
 
 const styles = StyleSheet.create({
 	page: {
 		padding: MARGIN,
 		fontFamily: "Helvetica",
 	},
+	headerRow: {
+		flexDirection: "row" as const,
+		justifyContent: "space-between" as const,
+		alignItems: "flex-start" as const,
+		marginBottom: invoicePdfSpacing.sectionGap,
+	},
+	headerLeft: {},
+	headerRight: {
+		alignItems: "flex-end" as const,
+	},
 	title: {
-		fontSize: 18,
+		fontSize: invoicePdfFontSizes.titleSize,
 		fontWeight: "bold",
-		color: "#1a1a1a",
-		marginBottom: 24,
+		color: invoicePdfColors.body,
+		marginBottom: invoicePdfSpacing.headerGap,
 	},
 	subtitle: {
-		fontSize: 12,
-		color: "#666666",
-		marginBottom: 20,
+		fontSize: invoicePdfFontSizes.descriptionSize,
+		color: invoicePdfColors.muted,
+		marginBottom: invoicePdfSpacing.headerGap,
 	},
-	generated: {
-		fontSize: 10,
-		color: "#808080",
-		marginBottom: 28,
+	dateLabel: {
+		fontSize: invoicePdfFontSizes.dateLabelSize,
+		color: invoicePdfColors.muted,
+		marginBottom: invoicePdfSpacing.headerGap,
+	},
+	dateValue: {
+		fontSize: invoicePdfFontSizes.dateValueSize,
+		fontWeight: "bold",
+		color: invoicePdfColors.body,
+		marginBottom: invoicePdfSpacing.headerGap,
+	},
+	divider: {
+		height: invoicePdfSpacing.dividerThickness,
+		backgroundColor: invoicePdfColors.border,
+		marginBottom: invoicePdfSpacing.sectionGap,
 	},
 	table: {
-		borderWidth: 1,
-		borderColor: "#e0e0e0",
+		borderWidth: invoicePdfSpacing.dividerThickness,
+		borderColor: invoicePdfColors.border,
+		marginBottom: invoicePdfSpacing.tableToTotalsGap,
 		borderRadius: 4,
-		marginBottom: 24,
 	},
 	tableHeader: {
 		flexDirection: "row" as const,
-		padding: 12,
-		borderBottomWidth: 1,
-		borderBottomColor: "#e0e0e0",
+		padding: invoicePdfSpacing.tableHeaderPadding,
+		borderBottomWidth: invoicePdfSpacing.dividerThickness,
+		borderBottomColor: invoicePdfColors.border,
 	},
 	tableHeaderCell: {
-		fontSize: 10,
+		fontSize: invoicePdfFontSizes.tableHeaderSize,
 		fontWeight: "bold",
-		color: "#4d4d4d",
+		color: invoicePdfColors.body,
 	},
 	tableRow: {
 		flexDirection: "row" as const,
-		padding: 8,
-		borderBottomWidth: 1,
-		borderBottomColor: "#e0e0e0",
+		padding: invoicePdfSpacing.tableHeaderPadding,
 	},
 	tableCell: {
-		fontSize: 9,
-		color: "#333333",
+		fontSize: invoicePdfFontSizes.tableCellSize,
+		color: invoicePdfColors.body,
 	},
 	tableCellBold: {
-		fontSize: 9,
+		fontSize: invoicePdfFontSizes.tableCellSize,
 		fontWeight: "bold",
-		color: "#333333",
+		color: invoicePdfColors.body,
 	},
 	colDate: { width: 90, paddingRight: 8 },
 	colDesc: { flex: 1, paddingRight: 8 },
 	colHours: { width: 60, textAlign: "right" as const },
 	colAmount: { width: 80, textAlign: "right" as const },
-	divider: {
-		height: 1,
-		backgroundColor: "#d9d9d9",
-		marginVertical: 12,
+	totalsBlock: {
+		alignSelf: "flex-end" as const,
+		width: invoicePdfSpacing.totalsBlockWidth,
+		borderTopWidth: invoicePdfSpacing.dividerThickness,
+		borderTopColor: invoicePdfColors.border,
+		paddingTop: invoicePdfSpacing.totalsDividerMargin,
+		marginTop: invoicePdfSpacing.totalsDividerMargin,
 	},
 	totalsRow: {
 		flexDirection: "row" as const,
-		justifyContent: "flex-end",
-		gap: 80,
-		marginBottom: 8,
+		justifyContent: "space-between" as const,
+		marginBottom: invoicePdfSpacing.totalsGap,
 	},
 	totalsLabel: {
-		fontSize: 10,
-		color: "#666666",
+		fontSize: invoicePdfFontSizes.totalsLabelSize,
+		color: invoicePdfColors.muted,
 	},
 	totalsValue: {
-		fontSize: 10,
+		fontSize: invoicePdfFontSizes.totalsValueSize,
+		color: invoicePdfColors.body,
+	},
+	totalsDivider: {
+		height: invoicePdfSpacing.dividerThickness,
+		backgroundColor: invoicePdfColors.totalsTotalDivider,
+		marginVertical: invoicePdfSpacing.totalsDividerMargin,
+	},
+	totalRow: {
+		flexDirection: "row" as const,
+		justifyContent: "space-between" as const,
+		alignItems: "center" as const,
+	},
+	totalLabel: {
+		fontSize: invoicePdfFontSizes.totalDueSize,
 		fontWeight: "bold",
-		color: "#333333",
+		color: invoicePdfColors.body,
+	},
+	totalValue: {
+		fontSize: invoicePdfFontSizes.totalDueValueSize,
+		fontWeight: "bold",
+		color: invoicePdfColors.body,
+	},
+	attachmentsNote: {
+		fontSize: invoicePdfFontSizes.totalsLabelSize,
+		color: invoicePdfColors.muted,
+		marginTop: invoicePdfSpacing.sectionGap,
 	},
 	pageBreak: {
 		break: "page" as const,
@@ -149,15 +200,25 @@ export function TimesheetExportPDF({
 	}
 	if (pages.length === 0) pages.push({ rows: [] });
 
+	const generatedDate = formatDate(new Date());
+
 	return (
 		<Document>
 			{pages.map((page, pageIdx) => (
 				<Page key={pageIdx} size="A4" style={styles.page}>
 					{pageIdx === 0 && (
 						<>
-							<Text style={styles.title}>{title}</Text>
-							{subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-							<Text style={styles.generated}>Generated: {formatDate(new Date())}</Text>
+							<View style={styles.headerRow}>
+								<View style={styles.headerLeft}>
+									<Text style={styles.title}>{title.toUpperCase()}</Text>
+									{subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+								</View>
+								<View style={styles.headerRight}>
+									<Text style={styles.dateLabel}>{GENERATED_LABEL}</Text>
+									<Text style={styles.dateValue}>{generatedDate}</Text>
+								</View>
+							</View>
+							<View style={styles.divider} />
 						</>
 					)}
 
@@ -188,20 +249,22 @@ export function TimesheetExportPDF({
 
 					{pageIdx === pages.length - 1 && (
 						<>
-							<View style={styles.divider} />
-							<View style={styles.totalsRow}>
-								<Text style={styles.totalsLabel}>Total hours</Text>
-								<Text style={styles.totalsValue}>{totalHours.toFixed(1)}</Text>
-							</View>
-							<View style={styles.totalsRow}>
-								<Text style={styles.totalsLabel}>Total amount</Text>
-								<Text style={styles.totalsValue}>
-									{formatCurrency(totalAmount)}
-								</Text>
+							<View style={styles.totalsBlock}>
+								<View style={styles.totalsRow}>
+									<Text style={styles.totalsLabel}>Total hours</Text>
+									<Text style={styles.totalsValue}>{totalHours.toFixed(1)}</Text>
+								</View>
+								<View style={styles.totalsDivider} />
+								<View style={styles.totalRow}>
+									<Text style={styles.totalLabel}>Total amount</Text>
+									<Text style={styles.totalValue}>
+										{formatCurrency(totalAmount)}
+									</Text>
+								</View>
 							</View>
 
 							{attachmentUrls.length > 0 && (
-								<Text style={{ ...styles.totalsLabel, marginTop: 24 }}>
+								<Text style={styles.attachmentsNote}>
 									Supporting receipts and documents attached.
 								</Text>
 							)}
